@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
+from applypilot.discovery.targets import SearchCriteria
 from applypilot.profile.schema import Profile
 
 MAX_BULLETS = 4
@@ -57,3 +58,18 @@ def profile_summary(profile: Profile, today: date) -> dict[str, Any]:
         "skills": [s.name for s in profile.skills],
         "education": [f"{e.degree}, {e.institution}" for e in profile.education],
     }
+
+
+def effective_profile(profile: Profile, search: SearchCriteria) -> Profile:
+    """targets.yaml wins for roles/locations when set; dealbreakers from both are combined."""
+    prefs = profile.preferences.model_copy(deep=True)
+    if search.roles:
+        prefs.roles = list(search.roles)
+    if search.locations:
+        prefs.locations = list(search.locations)
+    seen = {d.lower() for d in prefs.dealbreakers}
+    prefs.dealbreakers = [
+        *prefs.dealbreakers,
+        *[d for d in search.dealbreakers if d.lower() not in seen],
+    ]
+    return profile.model_copy(update={"preferences": prefs})

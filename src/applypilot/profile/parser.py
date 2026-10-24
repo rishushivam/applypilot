@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import re
+import shutil
+import subprocess  # noqa: S404
 from pathlib import Path
 
+import structlog
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -165,6 +168,9 @@ def build_draft(parsed: ParsedResume, resume_text: str) -> ProfileDraft:
     unlinked: list[str] = []
     for s in parsed.skills:
         check("skill", s.name)
+        if not _mentions(source, s.name):  # never accept a skill the resume does not contain
+            unlinked.append(s.name)
+            continue
         exp_ids = {i for i, t in exp_text.items() if _mentions(t, s.name)}
         proj_ids = {i for i, t in proj_text.items() if _mentions(t, s.name)}
         for hint in s.used_in:  # the model's hint only counts if it names a real role/project
@@ -173,8 +179,8 @@ def build_draft(parsed: ParsedResume, resume_text: str) -> ProfileDraft:
                 exp_ids.add(target)
             elif target in proj_text:
                 proj_ids.add(target)
-        if not exp_ids and not proj_ids:
-            unlinked.append(s.name)
+        if not exp_ids and not proj_ids:  # only in the candidate's own skills list: untied
+            skills.append(Skill(name=s.name, listed=True))
             continue
         skills.append(
             Skill(
@@ -194,13 +200,34 @@ def build_draft(parsed: ParsedResume, resume_text: str) -> ProfileDraft:
     return ProfileDraft(profile=profile, warnings=warnings, unlinked_skills=unlinked)
 
 
+def _pdftotext(path: Path) -> str | None:
+    """Poppler's pdftotext keeps word spaces that pypdf drops on some resume PDFs."""
+    exe = shutil.which("pdftotext")
+    if exe is None:
+        return None
+    try:
+        done = subprocess.run(  # noqa: S603
+            [exe, "-enc", "UTF-8", str(path), "-"],
+            capture_output=True, text=True, timeout=60, check=False,
+        )  # fmt: skip
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.stdout if done.returncode == 0 and done.stdout.strip() else None
+
+
 def extract_text(path: Path) -> str:
     suffix = path.suffix.lower()
     if suffix in (".txt", ".md"):
         return path.read_text()
     if suffix == ".pdf":
+        text = _pdftotext(path)
+        if text is not None:
+            return text
         from pypdf import PdfReader
 
+        structlog.get_logger().warning(
+            "pdf.fallback", note="pdftotext not found; pypdf may merge words (install poppler)"
+        )
         return "\n".join(page.extract_text() or "" for page in PdfReader(path).pages)
     raise ValueError(f"Unsupported resume type {suffix!r}; use .pdf, .txt or .md")
 
@@ -260,11 +287,12 @@ def format_draft(draft: ProfileDraft) -> str:
             out += [f"      {b.id}: {b.text}" for b in pr.bullets]
     out.append("\nEDUCATION")
     out += [f"  [{ed.id}] {ed.degree}, {ed.institution}" for ed in p.education]
-    out.append("\nSKILLS (linked to)")
+    out.append("\nSKILLS (linked to; 'listed' = in your skills section, not tied to a role)")
     for s in p.skills:
-        out.append(f"  {s.name}: {', '.join([*s.experience_ids, *s.project_ids])}")
+        links = ", ".join([*s.experience_ids, *s.project_ids]) or "listed"
+        out.append(f"  {s.name}: {links}")
     if draft.unlinked_skills:
-        out.append("\nSKILLS NOT TIED TO ANY ROLE (excluded until you link them):")
+        out.append("\nSKILLS NOT FOUND IN THE RESUME TEXT (excluded):")
         out.append("  " + ", ".join(draft.unlinked_skills))
     if draft.warnings:
         out.append("\nWARNINGS (text the model produced that was not found in the resume):")

@@ -75,11 +75,13 @@ def test_skill_must_reference_existing_experience() -> None:
         Profile.model_validate(d)
 
 
-def test_skill_must_be_linked_to_something() -> None:
+def test_skill_must_be_linked_or_explicitly_listed() -> None:
     d = _profile()
     d["skills"][0] = {"name": "Rust"}
     with pytest.raises(ValidationError):
         Profile.model_validate(d)
+    d["skills"][0] = {"name": "Rust", "listed": True}  # in the candidate's own skills section
+    assert Profile.model_validate(d).skills[0].listed
 
 
 def test_skill_can_link_to_project() -> None:

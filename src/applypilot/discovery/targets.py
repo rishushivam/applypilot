@@ -31,6 +31,7 @@ class SearchCriteria(_Strict):
     seniority: list[str] = []
     excluded_companies: list[str] = []
     excluded_keywords: list[str] = []
+    dealbreakers: list[str] = []  # judged per job by the scorer (not keyword rules)
     max_posting_age_days: int | None = Field(default=None, ge=1)
     min_salary: int | None = Field(default=None, ge=0)
     salary_currency: str | None = None

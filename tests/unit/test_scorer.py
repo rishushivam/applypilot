@@ -389,3 +389,18 @@ def test_unavailable_decisions_propagate_type() -> None:
 
 
 def _q(_: Question) -> None: ...
+
+
+def test_effective_profile_overlays_targets_preferences() -> None:
+    from applypilot.discovery.targets import SearchCriteria
+    from applypilot.scoring.profile_summary import effective_profile
+
+    base = profile(dealbreakers=["needs relocation"])
+    merged = effective_profile(
+        base,
+        SearchCriteria(roles=["platform engineer"], dealbreakers=["Needs relocation", "unpaid"]),
+    )
+    assert merged.preferences.roles == ["platform engineer"]
+    assert merged.preferences.locations == ["India"]  # targets had none: profile value kept
+    assert merged.preferences.dealbreakers == ["needs relocation", "unpaid"]
+    assert base.preferences.roles == ["backend engineer"]  # original untouched

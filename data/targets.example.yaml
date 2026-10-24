@@ -17,6 +17,8 @@ search:
                              # a title with no level word counts as "mid"; empty = any level
   excluded_companies: []     # company names to never show
   excluded_keywords: []      # dropped if found in the title or description, e.g. ["clearance", "unpaid"]
+  dealbreakers: []           # things that make a job a no, judged from the posting text, e.g.
+                             # ["requires on-site work in the US", "requires a security clearance"]
   max_posting_age_days: null # e.g. 30; null = no limit
   min_salary: null           # yearly amount in salary_currency; only applied when a posting lists pay
   salary_currency: null      # e.g. INR or USD

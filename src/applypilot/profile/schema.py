@@ -97,11 +97,15 @@ class Skill(_Strict):
     name: Text
     experience_ids: list[Id] = []
     project_ids: list[Id] = []
+    # True = the candidate lists this skill in their own skills section without tying it to a role
+    listed: bool = False
 
     @model_validator(mode="after")
     def _linked(self) -> Self:
-        if not self.experience_ids and not self.project_ids:
-            raise ValueError(f"skill {self.name!r} must be linked to an experience or project")
+        if not self.experience_ids and not self.project_ids and not self.listed:
+            raise ValueError(
+                f"skill {self.name!r} must be linked to an experience or project, or be listed"
+            )
         return self
 
 

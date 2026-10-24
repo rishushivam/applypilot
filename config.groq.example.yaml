@@ -8,53 +8,61 @@ agent_step_cap: 25
 discovery_time: "07:00"
 
 # Groq preset (OpenAI-compatible API). Copy to config.yaml and put GROQ_API_KEY in .env.
-# Model ids and prices are from third-party price lists (2026-10-25) - check console.groq.com before
-# trusting cost reports. Cached input assumed at 50% off. structured_output is false on purpose:
-# the client asks for JSON, validates it with Pydantic and retries, which works on every model.
-# After a live test you can set it true for gpt-oss models (Groq supports json_schema there).
+# Verified 2026-10-25: model ids and prices from console.groq.com/docs/models; json_schema structured outputs
+# from /docs/structured-outputs; live-tested with a real key (see docs/groq.md). llama-3.1-8b-instant is NOT
+# usable here: the API returned 404 for this account (Groq lists it as enterprise/contact-sales).
+# reasoning_effort: low cuts tokens and latency by ~3x on the gpt-oss models with the same picks.
+# Cached input is assumed at 50% off (Groq prompt caching); check your bill.
 tiers:
   score:
     provider: openai_compat
-    model: llama-3.1-8b-instant
+    model: openai/gpt-oss-20b
     base_url: https://api.groq.com/openai/v1
     api_key_env: GROQ_API_KEY
-    input_price_per_mtok: 0.05
-    output_price_per_mtok: 0.08
-    cached_input_price_per_mtok: 0.025
+    input_price_per_mtok: 0.075
+    output_price_per_mtok: 0.3
+    cached_input_price_per_mtok: 0.0375
     temperature: 0.0
+    capabilities: {structured_output: true}
+    extra_params: {reasoning_effort: low}
   map:
     provider: openai_compat
-    model: llama-3.1-8b-instant
+    model: openai/gpt-oss-20b
     base_url: https://api.groq.com/openai/v1
     api_key_env: GROQ_API_KEY
-    input_price_per_mtok: 0.05
-    output_price_per_mtok: 0.08
-    cached_input_price_per_mtok: 0.025
+    input_price_per_mtok: 0.075
+    output_price_per_mtok: 0.3
+    cached_input_price_per_mtok: 0.0375
     temperature: 0.0
+    capabilities: {structured_output: true}
+    extra_params: {reasoning_effort: low}
   tailor:
     provider: openai_compat
     model: openai/gpt-oss-120b
     base_url: https://api.groq.com/openai/v1
     api_key_env: GROQ_API_KEY
     input_price_per_mtok: 0.15
-    output_price_per_mtok: 0.60
+    output_price_per_mtok: 0.6
     cached_input_price_per_mtok: 0.075
+    capabilities: {structured_output: true}
   agent:
     provider: openai_compat
     model: openai/gpt-oss-120b
     base_url: https://api.groq.com/openai/v1
     api_key_env: GROQ_API_KEY
     input_price_per_mtok: 0.15
-    output_price_per_mtok: 0.60
+    output_price_per_mtok: 0.6
     cached_input_price_per_mtok: 0.075
+    capabilities: {structured_output: true}
   parse:
     provider: openai_compat
     model: openai/gpt-oss-120b
     base_url: https://api.groq.com/openai/v1
     api_key_env: GROQ_API_KEY
     input_price_per_mtok: 0.15
-    output_price_per_mtok: 0.60
+    output_price_per_mtok: 0.6
     cached_input_price_per_mtok: 0.075
+    capabilities: {structured_output: true}
 
 decision:
   backend: auto          # auto | jev | fallback. auto = Jev only if a key exists AND the task is approved

@@ -87,14 +87,26 @@ def test_skills_linked_by_text_evidence_and_unlinked_reported() -> None:
     skills = {s.name: s.experience_ids for s in draft.profile.skills}
     assert skills["Python"] == ["acme-corp"]  # LLM hint confirmed + bullet mention
     assert skills["SQL"] == ["globex"]  # found in a bullet, even though the LLM gave no link
-    assert draft.unlinked_skills == ["Kubernetes"]  # listed but tied to no role: user decides
+    # Kubernetes is only in the candidate's own skills line: kept as "listed", not tied to a role
+    k8s = next(sk for sk in draft.profile.skills if sk.name == "Kubernetes")
+    assert k8s.listed and not k8s.experience_ids and draft.unlinked_skills == []
 
 
 def test_llm_hint_to_unknown_company_is_ignored() -> None:
     out = json.loads(json.dumps(LLM_OUT))
     out["skills"][2] = {"name": "Kubernetes", "used_in": ["Made Up Inc"]}
     draft = parse_resume(_llm(out)[0], RESUME)
-    assert draft.unlinked_skills == ["Kubernetes"]
+    k8s = next(sk for sk in draft.profile.skills if sk.name == "Kubernetes")
+    assert k8s.listed and k8s.experience_ids == []  # the made-up company link was dropped
+
+
+def test_skill_absent_from_the_resume_is_excluded_not_listed() -> None:
+    out = json.loads(json.dumps(LLM_OUT))
+    out["skills"].append({"name": "Haskell", "used_in": ["Acme Corp"]})  # not in the resume text
+    draft = parse_resume(_llm(out)[0], RESUME)
+    assert all(sk.name != "Haskell" for sk in draft.profile.skills)  # even with a company hint
+    assert draft.unlinked_skills == ["Haskell"]
+    assert any("Haskell" in w for w in draft.warnings)
 
 
 def test_ungrounded_text_is_flagged_not_silently_accepted() -> None:
@@ -220,5 +232,34 @@ def test_format_draft_shows_content_unlinked_skills_and_warnings() -> None:
     out["experiences"][0]["bullets"].append("Led a team of 12 engineers.")
     text = format_draft(parse_resume(_llm(out)[0], RESUME))
     assert "acme-corp" in text and "Built the billing service" in text
-    assert "Kubernetes" in text and "NOT TIED" in text
+    assert "Kubernetes: listed" in text
     assert "WARNINGS" in text and "Led a team of 12" in text
+
+
+def test_pdf_uses_pdftotext_when_available_and_falls_back_to_pypdf(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import applypilot.profile.parser as parser
+
+    f = tmp_path / "r.pdf"
+    f.write_bytes(b"%PDF-1.4")
+    monkeypatch.setattr(parser, "_pdftotext", lambda _p: "clean text with spaces")
+    assert extract_text(f) == "clean text with spaces"
+
+    from pypdf import PdfWriter
+
+    w = PdfWriter()
+    w.add_blank_page(100, 100)
+    with f.open("wb") as fh:
+        w.write(fh)
+    monkeypatch.setattr(parser, "_pdftotext", lambda _p: None)
+    assert extract_text(f).strip() == ""  # pypdf fallback still works
+
+
+def test_pdftotext_missing_returns_none(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    import shutil
+
+    import applypilot.profile.parser as parser
+
+    monkeypatch.setattr(shutil, "which", lambda _n: None)
+    assert parser._pdftotext(tmp_path / "x.pdf") is None

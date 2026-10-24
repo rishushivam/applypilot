@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import platform
 import subprocess  # noqa: S404
 import sys
 from pathlib import Path
@@ -18,6 +19,7 @@ from applypilot.core.db import (
     upgrade,
 )
 from applypilot.core.logging import configure_logging
+from applypilot.core.paths import detect_chrome
 from applypilot.llm.client import CallRecorder, LLMClient
 from applypilot.profile.parser import (
     extract_text,
@@ -26,6 +28,14 @@ from applypilot.profile.parser import (
     parse_resume,
     save_draft_file,
     save_profile,
+)
+from applypilot.service import (
+    host_checks,
+    install_hint,
+    keep_awake_command,
+    keep_awake_windows,
+    render_service,
+    service_filename,
 )
 
 app = typer.Typer(no_args_is_help=True, add_completion=False, help="ApplyPilot")
@@ -165,3 +175,58 @@ def profile_save(
     with session_scope(_factory(loaded)) as s:
         version = save_profile(s, draft.profile, confirmed=True)
     typer.echo(f"Saved profile version {version}.")
+
+
+@app.command("install-service")
+def install_service(
+    out_dir: Path = typer.Option(None, "--out-dir", help="Where to write the service file"),
+    os_name: str = typer.Option(None, "--os", help="Darwin | Linux | Windows (default: this OS)"),
+    config: Path = ConfigOpt,
+) -> None:
+    """Generate the boot-time service file for this OS. It is written, never loaded."""
+    system = os_name or platform.system()
+    base = config.resolve().parent
+    target_dir = out_dir or (base / "data" / "service")
+    log_dir = base / "data" / "logs"
+    try:
+        text = render_service(system, sys.executable, base, log_dir)
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from exc
+    target_dir.mkdir(parents=True, exist_ok=True)
+    log_dir.mkdir(parents=True, exist_ok=True)
+    path = target_dir / service_filename(system)
+    path.write_text(text)
+    typer.echo(f"Wrote {path}\nService NOT loaded. `applypilot run` arrives in Phase 4;")
+    typer.echo(f"when ready, install with:\n  {install_hint(system, path)}")
+
+
+@app.command("keep-awake")
+def keep_awake() -> None:
+    """Prevent sleep while this command runs (leave it running, or use the OS power settings)."""
+    system = platform.system()
+    cmd = keep_awake_command(system)
+    if cmd is None:
+        keep_awake_windows()
+        return
+    raise typer.Exit(subprocess.run(cmd, check=False).returncode)  # noqa: S603
+
+
+@app.command("host-check")
+def host_check(config: Path = ConfigOpt) -> None:
+    """Read-only host readiness report (python, chrome, disk encryption, sleep)."""
+    base = config.resolve().parent
+    override = None
+    if config.exists():
+        loaded = load_config(config, env_file=base / ".env")
+        cp = loaded.config.paths.chrome_path
+        override = Path(cp) if cp else None
+        base = loaded.data_dir
+    else:
+        base = base / "data"
+    chrome = detect_chrome(override)
+    bad = 0
+    for c in host_checks(platform.system(), base, chrome):
+        typer.echo(f"[{'ok' if c.ok else '!!'}] {c.name}: {c.detail}")
+        bad += not c.ok
+    raise typer.Exit(1 if bad else 0)

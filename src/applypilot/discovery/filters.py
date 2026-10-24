@@ -21,7 +21,7 @@ _LEVELS: list[tuple[str, re.Pattern[str]]] = [
     ),
     ("manager", re.compile(r"\b(manager|mgr)\b")),
     ("lead", re.compile(r"\b(lead|team lead|tech lead)\b")),
-    ("staff", re.compile(r"\b(staff|principal|distinguished|architect)\b")),
+    ("staff", re.compile(r"\b(staff|principal|distinguished)\b")),
     ("senior", re.compile(r"\b(senior|sr)\b")),
 ]
 _COMPANY_SUFFIX = re.compile(r"\b(inc|llc|ltd|limited|corp|corporation|gmbh|plc|co)\b")

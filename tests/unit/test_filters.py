@@ -48,6 +48,8 @@ def test_empty_criteria_keeps_everything() -> None:
         ("Senior Engineering Manager", "manager"),
         ("Tech Lead", "lead"),
         ("Staff Software Engineer", "staff"),
+        ("Solutions Architect", "mid"),  # architect is not a seniority signal
+        ("Senior Staff Software Engineer", "staff"),
         ("Principal Engineer", "staff"),
         ("Senior Backend Engineer", "senior"),
         ("Sr. Software Engineer", "senior"),

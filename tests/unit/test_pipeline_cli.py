@@ -416,3 +416,27 @@ def test_logs_go_to_a_file_not_the_terminal(env: dict[str, Any]) -> None:
     assert '"event": "decision"' not in r.output  # terminal stays readable
     log = Path("data/logs/applypilot.jsonl").read_text()
     assert '"event": "decision"' in log and '"backend": "fallback"' in log
+
+
+def test_discovery_closes_removed_postings_but_never_on_an_empty_answer(
+    env: dict[str, Any],
+) -> None:
+    targets = Targets(companies=[Company(name="Acme", ats="lever", board="acme")])
+    data: dict[str, Any] = {"acme": [post(1), post(2), post(3)]}
+
+    def factory(c: Company) -> Any:
+        return _Adapter(data[c.board])
+
+    with session_scope(env["factory"]) as s:
+        run_discovery(s, targets, factory=factory)
+    data["acme"] = [post(1)]  # postings 2 and 3 were taken down
+    with session_scope(env["factory"]) as s:
+        rep = run_discovery(s, targets, factory=factory)
+        assert rep.closed == 2
+        assert {j.id: j.state for j in s.query(Job).all()} == {
+            "lever:acme:1": "new", "lever:acme:2": "skipped", "lever:acme:3": "skipped",
+        }  # fmt: skip
+    data["acme"] = []  # an empty answer is a glitch until proven otherwise
+    with session_scope(env["factory"]) as s:
+        rep = run_discovery(s, targets, factory=factory)
+        assert rep.closed == 0 and s.get(Job, "lever:acme:1").state == "new"  # type: ignore[union-attr]

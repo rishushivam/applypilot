@@ -51,7 +51,8 @@ def test_greenhouse_list_maps_fields_and_unescapes_html() -> None:
     assert j.url.startswith("https://stripe.com/")
     assert "&lt;" not in j.description and "<h2>" not in j.description
     assert "Who we are" in j.description
-    assert j.posted_at and j.posted_at.startswith("2026-09-09")
+    # last update, not first_published (2026-09-09): evergreen reqs keep an old first_published
+    assert j.posted_at and j.posted_at.startswith("2026-10-22")
     assert j.departments
 
 

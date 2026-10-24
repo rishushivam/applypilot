@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from pydantic import BaseModel
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from applypilot.core.models import Job, utcnow_iso
@@ -57,6 +58,8 @@ def upsert_jobs(session: Session, postings: list[JobPosting]) -> UpsertResult:
             )  # fmt: skip
             result.new.append(p.id)
         elif job.content_hash == digest:
+            if job.meta_json != _meta(p):  # posted_at, salary etc. refresh without a "change"
+                job.meta_json = _meta(p)
             result.unchanged.append(p.id)
         else:
             job.company, job.title, job.location = p.company, p.title, p.location
@@ -77,12 +80,30 @@ def ingest(
     now = now or datetime.now(UTC)
     up = upsert_jobs(session, postings)
     dropped: dict[str, list[str]] = {}
-    for job_id in up.new:
+    # new jobs, and changed jobs that nobody has scored yet, get (re)filtered
+    for job_id in [*up.new, *up.changed]:
         job = session.get(Job, job_id)
-        if job is None:  # cannot happen: upsert just inserted it
+        if job is None or job.state != JobState.NEW.value:
             continue
         res = filter_posting(posting_from_job(job), criteria, now)
         if not res.keep:
             dropped[job_id] = res.reasons
             transition(session, job_id, JobState.SKIPPED, "system", note="; ".join(res.reasons))
     return IngestResult(upsert=up, dropped=dropped)
+
+
+def close_missing(session: Session, ats: str, board: str, seen_ids: set[str]) -> list[str]:
+    """Skip not-yet-applied jobs whose posting left the board (a closed job cannot be applied to).
+
+    Only `new` and `scored` jobs can be skipped by the state machine; later states are handled
+    when the application page is opened. Callers must only pass a complete, successful fetch.
+    """
+    prefix = f"{ats}:{board.lower()}:"
+    open_states = [JobState.NEW.value, JobState.SCORED.value]
+    rows = session.scalars(select(Job).where(Job.ats == ats, Job.state.in_(open_states))).all()
+    closed = [j.id for j in rows if j.id.startswith(prefix) and j.id not in seen_ids]
+    for job_id in closed:
+        transition(
+            session, job_id, JobState.SKIPPED, "system", note="posting no longer on the board"
+        )
+    return closed

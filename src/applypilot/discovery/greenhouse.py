@@ -75,7 +75,8 @@ class GreenhouseAdapter:
             url=j.get("absolute_url") or "",
             apply_url=f"https://boards.greenhouse.io/{board}/jobs/{job_id}",
             description=html_to_text(j.get("content") or "", unescape_first=True),
-            posted_at=j.get("first_published") or j.get("updated_at"),
+            # updated_at, not first_published: evergreen requisitions keep an old first_published
+            posted_at=j.get("updated_at") or j.get("first_published"),
             departments=[d["name"] for d in j.get("departments") or [] if d.get("name")],
         )
 

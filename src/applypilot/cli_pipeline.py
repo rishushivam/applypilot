@@ -108,10 +108,13 @@ def discover(config: Path = ConfigOpt) -> None:
         report = run_discovery(s, targets)
     for b in report.boards:
         status = f"ERROR {b.error}" if b.error else (
-            f"{b.fetched} fetched, {b.new} new, {b.changed} changed, {b.filtered_out} filtered out"
+            f"{b.fetched} fetched, {b.new} new, {b.changed} changed, "
+                f"{b.filtered_out} filtered out, {b.closed} closed"
         )  # fmt: skip
         typer.echo(f"  {b.company:20} {b.ats:10} {status}")
-    typer.echo(f"New jobs: {report.new}, filtered out: {report.filtered_out}")
+    typer.echo(
+        f"New jobs: {report.new}, filtered out: {report.filtered_out}, closed: {report.closed}"
+    )
     typer.echo(f"Board errors: {len(report.errors)}")
 
 

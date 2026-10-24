@@ -6,7 +6,7 @@ from typing import Any
 
 import anthropic
 
-from applypilot.llm.client import ProviderRequest, ProviderResponse
+from applypilot.llm.client import ProviderError, ProviderRequest, ProviderResponse
 from applypilot.llm.types import Usage
 
 
@@ -41,7 +41,12 @@ class AnthropicAdapter:
                     "schema": anthropic.transform_schema(request.json_schema),
                 }
             }
-        resp = self._client.messages.create(**kwargs)
+        if request.extra_params:
+            kwargs["extra_body"] = request.extra_params
+        try:
+            resp = self._client.messages.create(**kwargs)
+        except anthropic.AnthropicError as exc:
+            raise ProviderError(f"anthropic: {type(exc).__name__}: {exc}"[:300]) from exc
         text = "".join(b.text for b in resp.content if b.type == "text")
         u = resp.usage
         return ProviderResponse(

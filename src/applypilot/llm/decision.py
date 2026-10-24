@@ -28,6 +28,7 @@ from applypilot.llm.client import CallRecorder
 from applypilot.llm.types import CallRecord, Usage
 
 MAX_OPTIONS = 255  # Jev's Choice limit; longer lists use two stages (score, then choose)
+MAX_RUBRIC = 10  # Jev's Score takes 2 to 10 levels
 PROB_TOLERANCE = 0.05
 BackendName = Literal["jev", "fallback"]
 Flag = Literal["green", "yellow", "red"]
@@ -49,6 +50,10 @@ class StateTooLarge(DecisionError):
     pass
 
 
+class PrivacyViolation(DecisionError):
+    """The request contains a value that must never leave the machine (e.g. a FixedAnswer)."""
+
+
 class DecisionUnavailable(DecisionError):
     """Every backend failed. The caller sends the job to needs_attention; we never guess."""
 
@@ -62,6 +67,7 @@ class _Q(BaseModel):
 class ChoiceQuestion(_Q):
     kind: Literal["choice"] = "choice"
     options: list[str] = Field(min_length=1, max_length=MAX_OPTIONS)
+    descriptions: dict[str, str] = {}  # optional per-option help (Jev "criteria", fallback prompt)
 
     @field_validator("options")
     @classmethod
@@ -73,7 +79,7 @@ class ChoiceQuestion(_Q):
 
 class ScoreQuestion(_Q):
     kind: Literal["score"] = "score"
-    rubric: list[str] = Field(min_length=2, max_length=MAX_OPTIONS)  # ordered, low to high
+    rubric: list[str] = Field(min_length=2, max_length=MAX_RUBRIC)  # ordered, low to high
 
     @field_validator("rubric")
     @classmethod
@@ -105,13 +111,16 @@ class DecidedAnswer(Answer):
 
 class BackendResponse(BaseModel):
     answers: list[Answer]
+    model: str | None = None  # the model that actually answered (a backend may route by task)
     usage: Usage = Usage()
     cost_usd: float = 0.0
 
 
 class DecisionBackend(Protocol):
-    name: BackendName
-    model: str
+    @property
+    def name(self) -> BackendName: ...
+    @property
+    def model(self) -> str: ...
 
     def decide(
         self, task: DecisionTask, state: str | Mapping[str, Any], questions: Sequence[Question]
@@ -242,10 +251,12 @@ class DecisionClient:
         on_decision: Callable[[DecisionRecord], None] | None = None,
         clock: Callable[[], float] = time.monotonic,
         startup_reason: str | None = None,
+        forbidden: Sequence[str] = (),
     ) -> None:
         if config.backend == "jev" and jev is None:
             raise ConfigError("decision.backend=jev needs a Jev key (set the variable and retry)")
         self._cfg = config
+        self._forbidden = [f.lower() for f in forbidden if len(f.strip()) >= 4]
         self._fallback = fallback
         self._jev = None if config.backend == "fallback" else jev
         self._recorder = recorder
@@ -297,6 +308,12 @@ class DecisionClient:
             raise DecisionError("no questions")
         if len({q.id for q in qs}) != len(qs):
             raise DecisionError("duplicate question ids")
+        if self._forbidden:
+            blob = json.dumps(
+                [state, [q.model_dump() for q in qs]], default=str, ensure_ascii=False
+            ).lower()
+            if any(f in blob for f in self._forbidden):
+                raise PrivacyViolation("request contains a value that must stay local")
         if estimate_tokens(state) > self._cfg.max_state_tokens:
             raise StateTooLarge(
                 f"state is ~{estimate_tokens(state)} tokens; limit {self._cfg.max_state_tokens}"
@@ -309,7 +326,7 @@ class DecisionClient:
         state: str | Mapping[str, Any],
         qs: list[Question],
         job_id: str | None,
-    ) -> tuple[list[Answer], float, float]:
+    ) -> tuple[list[Answer], float, float, str]:
         if self._recorder:
             self._recorder.before(job_id)  # CostCapExceeded propagates; never falls back
         t0 = time.perf_counter()
@@ -320,13 +337,13 @@ class DecisionClient:
                 CallRecord(
                     job_id=job_id,
                     purpose=f"decision:{task.value}",
-                    model=backend.model,
+                    model=resp.model or backend.model,
                     usage=resp.usage,
                     cost_usd=resp.cost_usd,
                 )
             )
         validate_answers(qs, resp.answers)
-        return resp.answers, latency_ms, resp.cost_usd
+        return resp.answers, latency_ms, resp.cost_usd, resp.model or backend.model
 
     def _thresholds(self, backend: BackendName) -> Thresholds:
         return getattr(self._cfg.thresholds, backend)  # type: ignore[no-any-return]
@@ -338,6 +355,7 @@ class DecisionClient:
         answers: list[Answer],
         latency_ms: float,
         cost: float,
+        model: str,
         job_id: str | None,
         fell_back: bool,
         reason: str | None,
@@ -350,7 +368,7 @@ class DecisionClient:
             task=task.value,
             job_id=job_id,
             backend=backend.name,
-            model=backend.model,
+            model=model,
             latency_ms=round(latency_ms, 2),
             cost_usd=cost,
             confidences=[a.confidence for a in answers],
@@ -363,7 +381,7 @@ class DecisionClient:
         return DecisionResult(
             answers=decided,
             backend=backend.name,
-            model=backend.model,
+            model=model,
             latency_ms=latency_ms,
             cost_usd=cost,
             fell_back=fell_back,
@@ -383,12 +401,12 @@ class DecisionClient:
         last: DecisionError | None = None
         for _ in range(2):  # first try + one retry
             try:
-                answers, latency, cost = self._call(jev, task, state, qs, job_id)
+                answers, latency, cost, model = self._call(jev, task, state, qs, job_id)
             except (DecisionBackendError, InvalidDecisionAnswer) as exc:
                 last = exc
                 continue
             self._breaker.record_success()
-            return self._result(jev, task, answers, latency, cost, job_id, False, None), ""
+            return self._result(jev, task, answers, latency, cost, model, job_id, False, None), ""
         self._breaker.record_failure()
         reason = f"jev_failed:{type(last).__name__}"
         self._log.warning(
@@ -409,11 +427,13 @@ class DecisionClient:
         reason: str | None,
     ) -> DecisionResult:
         try:
-            answers, latency, cost = self._call(self._fallback, task, state, qs, job_id)
+            answers, latency, cost, model = self._call(self._fallback, task, state, qs, job_id)
         except (DecisionBackendError, InvalidDecisionAnswer) as exc:
             self._log.error("decision.unavailable", task=task.value, error=str(exc)[:200])
             raise DecisionUnavailable(f"no backend could answer {task.value}: {exc}") from exc
-        return self._result(self._fallback, task, answers, latency, cost, job_id, fell_back, reason)
+        return self._result(
+            self._fallback, task, answers, latency, cost, model, job_id, fell_back, reason
+        )
 
     def _shadow(
         self,
@@ -426,7 +446,7 @@ class DecisionClient:
     ) -> None:
         """Ask Jev too and log both answers for comparison. Never affects the result or breaker."""
         try:
-            answers, latency, cost = self._call(jev, task, state, qs, job_id)
+            answers, latency, cost, _model = self._call(jev, task, state, qs, job_id)
         except (DecisionBackendError, InvalidDecisionAnswer) as exc:
             self._log.info("decision.shadow", task=task.value, ok=False, error=str(exc)[:200])
             return
@@ -485,6 +505,7 @@ __all__ = [
     "DecisionUnavailable",
     "InvalidDecisionAnswer",
     "NoulQuestion",
+    "PrivacyViolation",
     "Question",
     "ScoreQuestion",
     "StateTooLarge",

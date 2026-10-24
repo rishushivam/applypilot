@@ -19,6 +19,10 @@ PROMPTS_DIR = Path(__file__).resolve().parents[3] / "prompts"
 _FENCE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL)
 
 
+class ProviderError(RuntimeError):
+    """A provider call failed (network, auth, rate limit, server). SDK errors never leak out."""
+
+
 class StructuredOutputError(RuntimeError):
     """The model never produced output that validates against the schema."""
 
@@ -32,6 +36,7 @@ class ProviderRequest(BaseModel):
     json_schema: dict[str, Any] | None = None
     native_structured: bool = False
     cache_system: bool = False
+    extra_params: dict[str, Any] = {}
 
 
 class ProviderResponse(BaseModel):
@@ -123,6 +128,7 @@ class LLMClient:
                     json_schema=json_schema,
                     native_structured=native,
                     cache_system=cfg.capabilities.prompt_caching,
+                    extra_params=cfg.extra_params,
                 )
             )
             cost = prices.cost(resp.usage)

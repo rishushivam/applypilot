@@ -118,3 +118,37 @@ def test_openai_compat_with_configured_key_var_fails_when_missing() -> None:
     loaded = load_config(ROOT / "config.groq.example.yaml", environ={})
     with pytest.raises(ConfigError, match="GROQ_API_KEY"):
         build_llm_client(loaded)
+
+
+def test_openai_compat_wraps_sdk_errors_and_passes_extra_params() -> None:
+    import openai
+
+    from applypilot.llm.client import ProviderError
+
+    c = _OpenAI()
+    OpenAICompatAdapter(client=c).complete(_req(extra_params={"reasoning_effort": "low"}))
+    assert c.kwargs["extra_body"] == {"reasoning_effort": "low"}
+
+    def raise_rate_limit(**_: Any) -> Any:
+        raise openai.APIConnectionError(request=None)  # type: ignore[arg-type]
+
+    c.chat.completions.create = raise_rate_limit
+    with pytest.raises(ProviderError):
+        OpenAICompatAdapter(client=c).complete(_req())
+
+
+def test_anthropic_wraps_sdk_errors_and_passes_extra_params() -> None:
+    import anthropic
+
+    from applypilot.llm.client import ProviderError
+
+    c = _Anthropic()
+    AnthropicAdapter(client=c).complete(_req(extra_params={"foo": 1}))
+    assert c.kwargs["extra_body"] == {"foo": 1}
+
+    def raise_err(**_: Any) -> Any:
+        raise anthropic.APIConnectionError(request=None)  # type: ignore[arg-type]
+
+    c.messages.create = raise_err
+    with pytest.raises(ProviderError):
+        AnthropicAdapter(client=c).complete(_req())

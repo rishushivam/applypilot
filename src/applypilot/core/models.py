@@ -52,6 +52,10 @@ class Score(Base):
     dealbreakers: Mapped[str] = mapped_column(Text, default="[]")
     model: Mapped[str] = mapped_column(String, default="")
     cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
+    bucket: Mapped[str] = mapped_column(String, default="", server_default="")
+    confidence: Mapped[float] = mapped_column(Float, default=0.0, server_default="0")
+    backend: Mapped[str] = mapped_column(String, default="", server_default="")
+    detail_json: Mapped[str] = mapped_column(Text, default="{}", server_default="{}")
     created_at: Mapped[str] = mapped_column(String, default=utcnow_iso)
 
 

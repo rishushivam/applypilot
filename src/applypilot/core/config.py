@@ -6,7 +6,7 @@ import os
 from collections.abc import Mapping
 from enum import StrEnum
 from pathlib import Path
-from typing import Literal, Self
+from typing import Any, Literal, Self
 
 import yaml
 from dotenv import dotenv_values
@@ -57,6 +57,8 @@ class TierConfig(_Strict):
     cached_input_price_per_mtok: float = Field(default=0.0, ge=0)
     temperature: float | None = Field(default=None, ge=0, le=2)
     capabilities: Capabilities = Capabilities()
+    # sent as-is in the request body, e.g. {reasoning_effort: low} for reasoning models
+    extra_params: dict[str, Any] = {}
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -130,6 +132,21 @@ class PathsConfig(_Strict):
     chrome_path: str | None = None
 
 
+class ScoringConfig(_Strict):
+    weights: dict[str, float] = {"role_fit": 0.4, "seniority": 0.2, "skills": 0.4}
+    uncertain_margin: int = Field(default=7, ge=0, le=50)  # scores within this of the threshold
+    max_description_chars: int = Field(default=6000, ge=500)  # keeps the call inside small limits
+    dealbreaker_threshold: float = Field(default=0.5, ge=0, le=1)
+
+    @model_validator(mode="after")
+    def _weights(self) -> Self:
+        if set(self.weights) != {"role_fit", "seniority", "skills"}:
+            raise ValueError("weights must be exactly role_fit, seniority, skills")
+        if any(w < 0 for w in self.weights.values()) or sum(self.weights.values()) <= 0:
+            raise ValueError("weights must be non-negative and not all zero")
+        return self
+
+
 class Config(_Strict):
     score_threshold: int = Field(default=70, ge=0, le=100)
     daily_apply_cap: int = Field(default=15, ge=0)
@@ -140,6 +157,7 @@ class Config(_Strict):
     discovery_time: str = Field(default="07:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     tiers: Tiers
     decision: DecisionConfig = DecisionConfig()
+    scoring: ScoringConfig = ScoringConfig()
     paths: PathsConfig = PathsConfig()
 
 

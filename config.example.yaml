@@ -1,0 +1,21 @@
+score_threshold: 70
+daily_apply_cap: 15
+daily_spend_cap_usd: 2.0
+per_job_token_budget: 150000
+dry_run: true
+agent_step_cap: 25
+discovery_time: "07:00"
+models:            # fill from current Anthropic docs at setup; never hardcode in code
+  small: ""
+  mid: ""
+paths:
+  data_dir: data
+search:
+  roles: []
+  locations: []
+  excluded_keywords: []
+  excluded_companies: []
+boards:
+  greenhouse: []
+  lever: []
+  ashby: []

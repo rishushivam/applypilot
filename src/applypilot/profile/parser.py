@@ -239,3 +239,34 @@ def save_profile(session: Session, profile: Profile, confirmed: bool) -> int:
 def load_latest_profile(session: Session) -> Profile | None:
     row = session.scalars(select(ProfileVersion).order_by(ProfileVersion.id.desc())).first()
     return Profile.model_validate_json(row.json) if row else None
+
+
+def format_draft(draft: ProfileDraft) -> str:
+    """Human-readable review text: everything that would be saved, plus what needs attention."""
+    p = draft.profile
+    out = [f"{p.contact.name} <{p.contact.email}>"]
+    if p.contact.phone or p.contact.location:
+        out.append(" | ".join(x for x in (p.contact.phone, p.contact.location) if x))
+    for lk in p.links:
+        out.append(f"  link: {lk.label} - {lk.url}")
+    out.append("\nEXPERIENCE")
+    for e in p.experiences:
+        out.append(f"  [{e.id}] {e.role}, {e.company} ({e.start} - {e.end or 'present'})")
+        out += [f"      {b.id}: {b.text}" for b in e.bullets]
+    if p.projects:
+        out.append("\nPROJECTS")
+        for pr in p.projects:
+            out.append(f"  [{pr.id}] {pr.name}")
+            out += [f"      {b.id}: {b.text}" for b in pr.bullets]
+    out.append("\nEDUCATION")
+    out += [f"  [{ed.id}] {ed.degree}, {ed.institution}" for ed in p.education]
+    out.append("\nSKILLS (linked to)")
+    for s in p.skills:
+        out.append(f"  {s.name}: {', '.join([*s.experience_ids, *s.project_ids])}")
+    if draft.unlinked_skills:
+        out.append("\nSKILLS NOT TIED TO ANY ROLE (excluded until you link them):")
+        out.append("  " + ", ".join(draft.unlinked_skills))
+    if draft.warnings:
+        out.append("\nWARNINGS (text the model produced that was not found in the resume):")
+        out += [f"  - {w}" for w in draft.warnings]
+    return "\n".join(out)

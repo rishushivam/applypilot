@@ -211,3 +211,14 @@ def test_build_draft_is_pure_and_deterministic() -> None:
 
     parsed = ParsedResume.model_validate(LLM_OUT)
     assert build_draft(parsed, RESUME) == build_draft(parsed, RESUME)
+
+
+def test_format_draft_shows_content_unlinked_skills_and_warnings() -> None:
+    from applypilot.profile.parser import format_draft
+
+    out = json.loads(json.dumps(LLM_OUT))
+    out["experiences"][0]["bullets"].append("Led a team of 12 engineers.")
+    text = format_draft(parse_resume(_llm(out)[0], RESUME))
+    assert "acme-corp" in text and "Built the billing service" in text
+    assert "Kubernetes" in text and "NOT TIED" in text
+    assert "WARNINGS" in text and "Led a team of 12" in text

@@ -1,0 +1,227 @@
+"""Typed configuration: config.yaml (behaviour) + environment/.env (secrets)."""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Mapping
+from enum import StrEnum
+from pathlib import Path
+from typing import Literal, Self
+
+import yaml
+from dotenv import dotenv_values
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
+
+from applypilot.core.paths import resolve_under
+
+Provider = Literal["anthropic", "openai", "openai_compat", "fake"]
+FIXED_SECRET_NAMES = (
+    "TELEGRAM_BOT_TOKEN",
+    "TELEGRAM_ALLOWED_CHAT_ID",
+    "WEB_PASSWORD_HASH",
+    "SESSION_SECRET",
+)
+
+
+class ConfigError(RuntimeError):
+    pass
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class DecisionTask(StrEnum):
+    SCORE = "score"
+    INTAKE = "intake"
+    FIELD_MAP = "field_map"
+    OPTIONS = "options"
+    AGENT_STEP = "agent_step"
+    TAILOR_SELECT = "tailor_select"
+    GUARDRAIL = "guardrail"
+
+
+class Capabilities(_Strict):
+    structured_output: bool = False
+    prompt_caching: bool = False
+    vision: bool = False
+
+
+class TierConfig(_Strict):
+    provider: Provider
+    model: str = Field(min_length=1)
+    base_url: str | None = None
+    api_key_env: str | None = None
+    input_price_per_mtok: float = Field(ge=0)
+    output_price_per_mtok: float = Field(ge=0)
+    cached_input_price_per_mtok: float = Field(default=0.0, ge=0)
+    temperature: float | None = Field(default=None, ge=0, le=2)
+    capabilities: Capabilities = Capabilities()
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        if self.provider == "openai_compat" and not self.base_url:
+            raise ValueError("openai_compat tiers need base_url")
+        if self.provider in ("anthropic", "openai") and not self.api_key_env:
+            raise ValueError(f"{self.provider} tiers need api_key_env")
+        return self
+
+
+class Tiers(_Strict):
+    score: TierConfig
+    map: TierConfig
+    tailor: TierConfig
+    agent: TierConfig
+    parse: TierConfig
+
+
+class Thresholds(_Strict):
+    """Confidence >= green is green, >= yellow is yellow, otherwise red."""
+
+    green: float = Field(ge=0, le=1)
+    yellow: float = Field(ge=0, le=1)
+
+    @model_validator(mode="after")
+    def _order(self) -> Self:
+        if self.green < self.yellow:
+            raise ValueError("green threshold must be >= yellow threshold")
+        return self
+
+
+class JevConfig(_Strict):
+    base_url: str | None = None
+    api_key_env: str = "JEV_API_KEY"
+    model: str = "jev-latest"
+    timeout_s: float = Field(default=10.0, gt=0)
+    input_price_per_mtok: float = Field(default=0.042, ge=0)
+
+
+class BreakerConfig(_Strict):
+    failure_threshold: int = Field(default=5, ge=1)
+    cooldown_s: float = Field(default=300.0, gt=0)
+
+
+class DecisionThresholds(_Strict):
+    jev: Thresholds = Thresholds(green=0.85, yellow=0.6)
+    fallback: Thresholds = Thresholds(green=0.92, yellow=0.75)
+
+
+class DecisionConfig(_Strict):
+    backend: Literal["auto", "jev", "fallback"] = "auto"
+    jev_tasks: list[DecisionTask] = []
+    shadow_mode: bool = False
+    # Jev context is 32k tokens; keep our state well below it.
+    max_state_tokens: int = Field(default=24_000, ge=1, le=32_000)
+    jev: JevConfig = JevConfig()
+    breaker: BreakerConfig = BreakerConfig()
+    thresholds: DecisionThresholds = DecisionThresholds()
+
+    @model_validator(mode="after")
+    def _fallback_is_stricter(self) -> Self:
+        j, f = self.thresholds.jev, self.thresholds.fallback
+        if f.green < j.green or f.yellow < j.yellow:
+            raise ValueError("fallback thresholds must be at least as strict as jev thresholds")
+        return self
+
+
+class SearchConfig(_Strict):
+    roles: list[str] = []
+    locations: list[str] = []
+    seniority: list[str] = []
+    excluded_keywords: list[str] = []
+    excluded_companies: list[str] = []
+
+
+class BoardsConfig(_Strict):
+    greenhouse: list[str] = []
+    lever: list[str] = []
+    ashby: list[str] = []
+
+
+class PathsConfig(_Strict):
+    data_dir: str = "data"
+    chrome_path: str | None = None
+
+
+class Config(_Strict):
+    score_threshold: int = Field(default=70, ge=0, le=100)
+    daily_apply_cap: int = Field(default=15, ge=0)
+    daily_spend_cap_usd: float = Field(default=2.0, ge=0)
+    per_job_token_budget: int = Field(default=150_000, ge=1)
+    dry_run: bool = True
+    agent_step_cap: int = Field(default=25, ge=1)
+    discovery_time: str = Field(default="07:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    tiers: Tiers
+    decision: DecisionConfig = DecisionConfig()
+    search: SearchConfig = SearchConfig()
+    boards: BoardsConfig = BoardsConfig()
+    paths: PathsConfig = PathsConfig()
+
+
+class Secrets:
+    """Holds secret values; repr/str never reveal them."""
+
+    def __init__(self, values: Mapping[str, str]) -> None:
+        self._values = {k: SecretStr(v) for k, v in values.items() if v}
+
+    def get(self, name: str) -> SecretStr | None:
+        return self._values.get(name)
+
+    def require(self, name: str) -> SecretStr:
+        value = self.get(name)
+        if value is None:
+            raise ConfigError(f"Missing required secret {name}; set it in .env")
+        return value
+
+    def values(self) -> list[str]:
+        """Raw values, for the log redactor only."""
+        return [v.get_secret_value() for v in self._values.values()]
+
+    def __repr__(self) -> str:
+        return f"Secrets(names={sorted(self._values)})"
+
+    __str__ = __repr__
+
+
+class LoadedConfig:
+    def __init__(self, config: Config, secrets: Secrets, base_dir: Path) -> None:
+        self.config = config
+        self.secrets = secrets
+        self.base_dir = base_dir
+
+    @property
+    def data_dir(self) -> Path:
+        return resolve_under(self.base_dir, self.config.paths.data_dir)
+
+    def api_key_for(self, tier: str) -> SecretStr:
+        env = getattr(self.config.tiers, tier).api_key_env
+        if env is None:
+            raise ConfigError(f"Tier {tier} has no api_key_env")
+        return self.secrets.require(env)
+
+    def jev_key(self) -> SecretStr | None:
+        return self.secrets.get(self.config.decision.jev.api_key_env)
+
+    def __repr__(self) -> str:
+        return f"LoadedConfig(base_dir={self.base_dir}, secrets={self.secrets!r})"
+
+    __str__ = __repr__
+
+
+def load_config(
+    path: Path,
+    env_file: Path | None = None,
+    environ: Mapping[str, str] | None = None,
+) -> LoadedConfig:
+    config = Config.model_validate(yaml.safe_load(path.read_text()) or {})
+    names = {*FIXED_SECRET_NAMES, config.decision.jev.api_key_env}
+    names.update(
+        t.api_key_env
+        for t in (config.tiers.score, config.tiers.map, config.tiers.tailor)
+        + (config.tiers.agent, config.tiers.parse)
+        if t.api_key_env
+    )
+    file_values = dict(dotenv_values(env_file)) if env_file and env_file.exists() else {}
+    env = os.environ if environ is None else environ
+    found = {n: (env.get(n) or file_values.get(n) or "") for n in names}
+    return LoadedConfig(config, Secrets(found), path.resolve().parent)

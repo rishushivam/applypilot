@@ -1,3 +1,4 @@
+# Copy to config.yaml. Behaviour lives here; secrets live in .env (never here).
 score_threshold: 70
 daily_apply_cap: 15
 daily_spend_cap_usd: 2.0
@@ -5,17 +6,90 @@ per_job_token_budget: 150000
 dry_run: true
 agent_step_cap: 25
 discovery_time: "07:00"
-models:            # fill from current Anthropic docs at setup; never hardcode in code
-  small: ""
-  mid: ""
-paths:
-  data_dir: data
+
+# Tiers: model names and per-million-token prices come from config only.
+# Prices below are Anthropic list prices checked 2026-10-24 (claude-api skill table);
+# cached_input for haiku is assumed at 0.1x input - verify before relying on cost reports.
+# score/map proposal: claude-haiku-4-5 (cheapest). Final pick after Phase 1 evals.
+tiers:
+  score:
+    provider: anthropic
+    model: claude-haiku-4-5
+    api_key_env: ANTHROPIC_API_KEY
+    input_price_per_mtok: 1.0
+    output_price_per_mtok: 5.0
+    cached_input_price_per_mtok: 0.10
+    temperature: 0.0
+    capabilities: {structured_output: true, prompt_caching: true, vision: true}
+  map:
+    provider: anthropic
+    model: claude-haiku-4-5
+    api_key_env: ANTHROPIC_API_KEY
+    input_price_per_mtok: 1.0
+    output_price_per_mtok: 5.0
+    cached_input_price_per_mtok: 0.10
+    temperature: 0.0
+    capabilities: {structured_output: true, prompt_caching: true, vision: true}
+  tailor:
+    provider: anthropic
+    model: claude-sonnet-5-5
+    api_key_env: ANTHROPIC_API_KEY
+    input_price_per_mtok: 2.0
+    output_price_per_mtok: 10.0
+    cached_input_price_per_mtok: 0.20
+    capabilities: {structured_output: true, prompt_caching: true, vision: true}
+  agent:
+    provider: anthropic
+    model: claude-sonnet-5-5
+    api_key_env: ANTHROPIC_API_KEY
+    input_price_per_mtok: 2.0
+    output_price_per_mtok: 10.0
+    cached_input_price_per_mtok: 0.20
+    capabilities: {structured_output: true, prompt_caching: true, vision: true}
+  parse:
+    provider: anthropic
+    model: claude-sonnet-5-5
+    api_key_env: ANTHROPIC_API_KEY
+    input_price_per_mtok: 2.0
+    output_price_per_mtok: 10.0
+    cached_input_price_per_mtok: 0.20
+    capabilities: {structured_output: true, prompt_caching: true, vision: true}
+  # Example of a local / gateway tier (OpenAI-compatible, no key needed locally):
+  # map:
+  #   provider: openai_compat
+  #   model: llama3.1:8b
+  #   base_url: http://localhost:11434/v1
+  #   input_price_per_mtok: 0
+  #   output_price_per_mtok: 0
+
+decision:
+  backend: auto          # auto | jev | fallback. auto = Jev only if a key exists AND the task is approved
+  jev_tasks: []          # tasks approved for Jev after evals: score, intake, field_map, options, agent_step, tailor_select, guardrail
+  shadow_mode: false     # true = also ask Jev on non-approved tasks and log both answers (sends data to Jev)
+  max_state_tokens: 24000   # Jev context is 32k; keep headroom
+  jev:
+    base_url: null       # set only if you choose a gateway route (OpenRouter / Cloudflare)
+    api_key_env: JEV_API_KEY
+    model: jev-latest
+    timeout_s: 10
+    input_price_per_mtok: 0.042
+  breaker:
+    failure_threshold: 5
+    cooldown_s: 300
+  thresholds:            # confidence >= green -> green, >= yellow -> yellow, else red
+    jev: {green: 0.85, yellow: 0.60}
+    fallback: {green: 0.92, yellow: 0.75}   # stricter than jev
+
 search:
   roles: []
   locations: []
+  seniority: []
   excluded_keywords: []
   excluded_companies: []
 boards:
   greenhouse: []
   lever: []
   ashby: []
+paths:
+  data_dir: data
+  chrome_path: null

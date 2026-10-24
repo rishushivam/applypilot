@@ -407,3 +407,12 @@ def test_json_output_is_valid_and_complete(env: dict[str, Any]) -> None:
     run(env, "eval", "run", "--top-k", "1")
     data = json.loads(next(Path("data/evals").glob("*.json")).read_text())
     assert data[0]["backend"] == "fallback" and data[0]["metrics"]["n_scored"] == 1
+
+
+def test_logs_go_to_a_file_not_the_terminal(env: dict[str, Any]) -> None:
+    save_profile_to_db(env)
+    seed(env, [post(1)])
+    r = run(env, "score")
+    assert '"event": "decision"' not in r.output  # terminal stays readable
+    log = Path("data/logs/applypilot.jsonl").read_text()
+    assert '"event": "decision"' in log and '"backend": "fallback"' in log

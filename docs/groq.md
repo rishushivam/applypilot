@@ -59,3 +59,12 @@ measured by `applypilot eval run`, not assumed.
 Parsing the real resume worked after switching PDF extraction to `pdftotext` (poppler). pypdf merged words
 ("bookings16x", "aRedis-backed"), which the model copied verbatim. `extract_text` now prefers `pdftotext` and
 falls back to pypdf with a logged warning.
+
+## Throughput on the free tier (LIVE, 12 real jobs, gpt-oss-20b, ~2-3K input tokens per job)
+Scoring took 2 min 28 s for 12 jobs: about 17-19 s per job, versus 0.5-1.2 s in the small smoke test. The delay is
+the per-minute token limit (TPM): the OpenAI SDK sleeps on `retry-after` and retries. Cost was ~$0.00022 per job
+(about $0.04 for all 191 filtered jobs), so the limit, not money, is the bottleneck:
+- A full daily run of ~200 jobs takes roughly an hour on the free tier. Options: a paid/developer tier, a smaller
+  `scoring.max_description_chars`, or a tighter rule filter (locations and roles in `data/targets.yaml`).
+- Latency in `eval run` includes these waits, so it overstates real model latency. Judge speed from the
+  single-call smoke test numbers above, or run the eval on a tier without the limit.

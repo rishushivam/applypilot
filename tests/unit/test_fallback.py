@@ -165,14 +165,27 @@ def test_forbidden_values_never_leave_the_machine() -> None:
     client = DecisionClient(
         DecisionConfig(), fallback(fake), None, forbidden=["Secret Visa Status", "ab"]
     )
-    with pytest.raises(PrivacyViolation):
-        client.decide(T.FIELD_MAP, {"profile": {}, "field": "my secret visa status is H1B"}, QS)
-    with pytest.raises(PrivacyViolation):
+    with pytest.raises(PrivacyViolation):  # in the trusted context we send
+        client.decide(
+            T.FIELD_MAP, {"profile": {"note": "my secret visa status is H1B"}, "field": "x"}, QS
+        )
+    with pytest.raises(PrivacyViolation):  # in a question
         client.decide(
             T.FIELD_MAP, "s", [ChoiceQuestion(id="x", options=["Secret Visa Status", "other"])]
         )
     assert fake.requests == []
     client.decide(T.FIELD_MAP, "ab is too short to count as a secret", QS)  # <4 chars ignored
+
+
+def test_public_text_may_contain_a_fixed_answer_value() -> None:
+    """A job post saying '30 days' must not crash scoring just because notice_period is '30 days'."""
+    fake = FakeLLM([GOOD])
+    client = DecisionClient(DecisionConfig(), fallback(fake), None, forbidden=["30 days"])
+    client.decide(
+        T.SCORE, {"candidate": {"x": 1}, "job": "notice period is 30 days"}, QS
+    )  # volatile
+    client.decide(T.INTAKE, "page says 30 days", QS)  # plain string state is public text
+    assert len(fake.requests) == 2
 
 
 def test_score_rubric_is_limited_to_ten_levels_like_jev() -> None:

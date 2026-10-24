@@ -23,10 +23,12 @@ from applypilot.core.models import Job, Score
 from applypilot.core.states import JobState, transition
 from applypilot.discovery.base import JobPosting
 from applypilot.discovery.dedupe import posting_from_job
+from applypilot.intake.integrity_gate import scan
 from applypilot.llm.decision import (
     DecidedAnswer,
     DecisionClient,
-    DecisionUnavailable,
+    DecisionError,
+    DecisionResult,
     NoulQuestion,
     Question,
     ScoreQuestion,
@@ -96,6 +98,8 @@ class ScoreResult(BaseModel):
     cost_usd: float
     latency_ms: float
     fell_back: bool = False
+    samples: int = 1
+    integrity_flags: list[str] = []
 
 
 def weighted_score(positions: dict[str, Fraction], weights: dict[str, float]) -> int:
@@ -138,6 +142,19 @@ def _job_state(p: JobPosting, max_chars: int) -> dict[str, Any]:
     }
 
 
+_FLAG_RANK = {"green": 0, "yellow": 1, "red": 2}
+
+
+def _worst(flags: list[str]) -> str:
+    return max(flags, key=lambda f: _FLAG_RANK[f])
+
+
+class _Sample:
+    def __init__(self, answers: dict[str, DecidedAnswer], res: DecisionResult) -> None:
+        self.answers = answers
+        self.res = res
+
+
 class JobScorer:
     def __init__(
         self,
@@ -165,73 +182,128 @@ class JobScorer:
         ]
         self._questions = qs
 
+    def _ask(self, state: dict[str, Any], order: list[Question], job_id: str | None) -> _Sample:
+        res = self._decisions.decide(DecisionTask.SCORE, state, order, job_id=job_id)
+        return _Sample({a.id: a for a in res.answers}, res)
+
+    def _is_borderline(self, r: ScoreResult) -> bool:
+        near = abs(r.score - self._threshold) <= self._cfg.resample_band
+        red = any(d.flag == "red" for d in r.dimensions)
+        return near or red or any(d.unsure for d in r.dealbreaker_details)
+
     def score(self, posting: JobPosting, job_id: str | None = None) -> ScoreResult:
+        gate = scan(posting.description)
+        title_gate = scan(posting.title)
+        flagged = [*title_gate.flagged, *gate.flagged]
+        safe = posting.model_copy(
+            update={"description": gate.text, "title": title_gate.text or "[title removed]"}
+        )
         state = {
             "candidate": self._summary,  # stable first: cacheable across jobs
-            "job": _job_state(posting, self._cfg.max_description_chars),
+            "job": _job_state(safe, self._cfg.max_description_chars),
         }
-        res = self._decisions.decide(DecisionTask.SCORE, state, self._questions, job_id=job_id)
-        answers: dict[str, DecidedAnswer] = {a.id: a for a in res.answers}
+        samples = [self._ask(state, self._questions, job_id)]
+        result = self._build(samples)
+        extra = self._cfg.borderline_samples - 1
+        if extra > 0 and self._is_borderline(result):
+            for k in range(1, extra + 1):  # reorder the questions: a real perturbation, not a retry
+                k_mod = k % len(self._questions)
+                order = self._questions[k_mod:] + self._questions[:k_mod]
+                samples.append(self._ask(state, order, job_id))
+            result = self._build(samples)
+        if flagged:
+            note = f"posting contains instruction-like text ({len(flagged)} line(s) removed)"
+            result = result.model_copy(
+                update={
+                    "bucket": "uncertain",
+                    "integrity_flags": flagged,
+                    "reasons": [note, *result.reasons][:3],
+                }
+            )
+        return result
 
+    def _build(self, samples: list[_Sample]) -> ScoreResult:
         dims: list[DimensionResult] = []
         positions: dict[str, Fraction] = {}
         for name, levels in LEVELS.items():
-            a = answers[name]
-            idx = levels.index(str(a.value))
-            positions[name] = Fraction(idx, len(levels) - 1)
+            idx = sorted(levels.index(str(sm.answers[name].value)) for sm in samples)
+            median = idx[len(idx) // 2]
+            agree = [
+                sm.answers[name]
+                for sm in samples
+                if levels.index(str(sm.answers[name].value)) == median
+            ]
+            spread = idx[-1] - idx[0]
+            flag = _worst([a.flag for a in agree])
+            if spread >= 2:
+                flag = "red"  # the samples disagree a lot: never trust the average
+            elif spread == 1 and flag == "green":
+                flag = "yellow"
+            positions[name] = Fraction(median, len(levels) - 1)
             dims.append(
                 DimensionResult(
                     name=name,
-                    level=idx,
-                    label=levels[idx],
+                    level=median,
+                    label=levels[median],
                     position=float(positions[name]),
-                    confidence=a.confidence,
-                    flag=a.flag,
+                    confidence=sum(a.confidence for a in agree) / len(agree),
+                    flag=flag,
                 )  # fmt: skip
             )
         score = weighted_score(positions, self._cfg.weights)
 
         dbs: list[DealbreakerResult] = []
         for i, text in enumerate(self._dealbreakers):
-            a = answers[f"dealbreaker_{i}"]
-            p_true = a.probabilities.get("true", 1.0 if a.value is True else 0.0)
-            says_true = a.value is True and p_true >= self._cfg.dealbreaker_threshold
+            per = []
+            for sm in samples:
+                a = sm.answers[f"dealbreaker_{i}"]
+                p_true = a.probabilities.get("true", 1.0 if a.value is True else 0.0)
+                says_true = a.value is True and p_true >= self._cfg.dealbreaker_threshold
+                per.append((a, p_true, says_true))
+            votes = sum(1 for _a, _p, t in per if t and _a.flag != "red")
+            triggered = votes * 2 > len(per)
+            mixed = 0 < sum(1 for _a, _p, t in per if t) < len(per)
+            unsure = mixed or any(
+                (t and a.flag == "red") or (not t and a.flag == "red" and p >= 0.3)
+                for a, p, t in per
+            )
             dbs.append(
                 DealbreakerResult(
                     text=text,
-                    p_true=p_true,
-                    confidence=a.confidence,
-                    flag=a.flag,
-                    triggered=says_true and a.flag != "red",
-                    unsure=(says_true and a.flag == "red")
-                    or (not says_true and a.flag == "red" and p_true >= 0.3),
-                )  # fmt: skip
+                    p_true=sum(p for _a, p, _t in per) / len(per),
+                    confidence=sum(a.confidence for a, _p, _t in per) / len(per),
+                    flag=_worst([a.flag for a, _p, _t in per]),
+                    triggered=triggered and not mixed,
+                    unsure=unsure or (triggered and mixed),
+                )
             )
-        triggered = [d for d in dbs if d.triggered]
+        triggered_dbs = [d for d in dbs if d.triggered]
         bucket = decide_bucket(
             score,
             self._threshold,
             self._cfg.uncertain_margin,
-            bool(triggered),
+            bool(triggered_dbs),
             any(d.flag == "red" for d in dims),
             any(d.unsure for d in dbs),
         )
         ordered = sorted(dims, key=lambda d: d.position, reverse=(bucket != "reject"))
-        reasons = [f"dealbreaker: {d.text}" for d in triggered]
+        reasons = [f"dealbreaker: {d.text}" for d in triggered_dbs]
         reasons += [f"{LABELS[d.name]}: {d.label}" for d in ordered]
+        first = samples[0].res
         return ScoreResult(
             score=score,
             bucket=bucket,
             reasons=reasons[:3],
-            dealbreakers=[d.text for d in triggered],
+            dealbreakers=[d.text for d in triggered_dbs],
             dimensions=dims,
             dealbreaker_details=dbs,
             confidence=min(d.confidence for d in dims),
-            backend=res.backend,
-            model=res.model,
-            cost_usd=res.cost_usd,
-            latency_ms=res.latency_ms,
-            fell_back=res.fell_back,
+            backend=first.backend,
+            model=first.model,
+            cost_usd=sum(sm.res.cost_usd for sm in samples),
+            latency_ms=sum(sm.res.latency_ms for sm in samples),
+            fell_back=any(sm.res.fell_back for sm in samples),
+            samples=len(samples),
         )
 
 
@@ -280,7 +352,7 @@ def score_pending(session: Session, scorer: JobScorer, limit: int | None = None)
             continue
         try:
             r = scorer.score(posting_from_job(job), job_id)
-        except DecisionUnavailable as exc:
+        except DecisionError as exc:  # unavailable backends, privacy guard, oversize state
             log.warning("score.failed", job_id=job_id, error=str(exc)[:200])
             out.failed.append(job_id)
             continue

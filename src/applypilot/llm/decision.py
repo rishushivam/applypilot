@@ -309,9 +309,13 @@ class DecisionClient:
         if len({q.id for q in qs}) != len(qs):
             raise DecisionError("duplicate question ids")
         if self._forbidden:
-            blob = json.dumps(
-                [state, [q.model_dump() for q in qs]], default=str, ensure_ascii=False
-            ).lower()
+            # Only user data that WE send out is checked: the trusted context entries and the
+            # questions. The last mapping entry (job, form, page) and plain-string states are
+            # public text from outside and may legitimately contain any word.
+            trusted: list[object] = [q.model_dump() for q in qs]
+            if isinstance(state, Mapping):
+                trusted.append(list(state.items())[:-1])
+            blob = json.dumps(trusted, default=str, ensure_ascii=False).lower()
             if any(f in blob for f in self._forbidden):
                 raise PrivacyViolation("request contains a value that must stay local")
         if estimate_tokens(state) > self._cfg.max_state_tokens:

@@ -138,6 +138,10 @@ class ScoringConfig(_Strict):
     uncertain_margin: int = Field(default=7, ge=0, le=50)  # scores within this of the threshold
     max_description_chars: int = Field(default=6000, ge=500)  # keeps the call inside small limits
     dealbreaker_threshold: float = Field(default=0.5, ge=0, le=1)
+    # Borderline jobs flip by a level between identical calls (QA, 2026-10-25): re-ask with the
+    # questions reordered and take the per-dimension median. 1 disables.
+    borderline_samples: int = Field(default=3, ge=1, le=5)
+    resample_band: int = Field(default=25, ge=0, le=100)  # score distance from the threshold
 
     @model_validator(mode="after")
     def _weights(self) -> Self:

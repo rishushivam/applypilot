@@ -18,7 +18,13 @@ dependencies = [
   "playwright>=1.64,<2",
   "python-telegram-bot>=22.8,<23",
   "pypdf>=6.21",
+  "platformdirs>=4",
+  "typer>=0.12",
+  "openai>=1.50",
 ]
+
+[project.scripts]
+applypilot = "applypilot.cli:app"
 
 [dependency-groups]
 dev = ["pytest>=8", "pytest-asyncio>=0.24", "pytest-cov>=5", "respx>=0.21", "ruff>=0.6", "mypy>=1.11", "pre-commit>=3.8", "types-PyYAML"]

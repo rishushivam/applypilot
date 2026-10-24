@@ -1,0 +1,23 @@
+# Copy to data/fixed_answers.yaml and fill in ONLY what you want answered automatically.
+# You write this file; no model ever reads it or writes to it. Blank = the form field is left
+# empty and flagged red for you. Never commit the filled file (data/ is gitignored).
+work_authorization:     # e.g. "Authorized to work in India"
+needs_sponsorship:      # true or false
+notice_period:          # e.g. "30 days"
+salary_expectation:     # e.g. "INR 30 LPA"
+relocation:             # e.g. "Open to relocation"
+
+demographics:           # voluntary self-identification questions; leave blank to decline
+  gender:
+  race_ethnicity:
+  hispanic_latino:
+  veteran_status:
+  disability_status:
+  sexual_orientation:
+  transgender:
+  pronouns:
+
+extra:                  # any other fixed answers you want, key: value (e.g. visa_type, criminal_history)
+  # visa_type:
+  # previously_employed_by_company:
+  # criminal_history:

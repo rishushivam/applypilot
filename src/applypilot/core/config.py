@@ -124,22 +124,9 @@ class DecisionConfig(_Strict):
         return self
 
 
-class SearchConfig(_Strict):
-    roles: list[str] = []
-    locations: list[str] = []
-    seniority: list[str] = []
-    excluded_keywords: list[str] = []
-    excluded_companies: list[str] = []
-
-
-class BoardsConfig(_Strict):
-    greenhouse: list[str] = []
-    lever: list[str] = []
-    ashby: list[str] = []
-
-
 class PathsConfig(_Strict):
     data_dir: str = "data"
+    targets_file: str = "targets.yaml"  # relative to data_dir
     chrome_path: str | None = None
 
 
@@ -153,8 +140,6 @@ class Config(_Strict):
     discovery_time: str = Field(default="07:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     tiers: Tiers
     decision: DecisionConfig = DecisionConfig()
-    search: SearchConfig = SearchConfig()
-    boards: BoardsConfig = BoardsConfig()
     paths: PathsConfig = PathsConfig()
 
 

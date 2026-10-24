@@ -8,7 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import yaml
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 
 
 class FixedAnswers(BaseModel):
@@ -21,6 +21,16 @@ class FixedAnswers(BaseModel):
     relocation: str | None = None
     demographics: dict[str, str] = {}
     extra: dict[str, str] = {}
+
+    @field_validator("demographics", "extra", mode="before")
+    @classmethod
+    def _drop_blank(cls, v: object) -> object:
+        """A copied-but-unfilled template has null values; treat those as not answered."""
+        if v is None:
+            return {}
+        if isinstance(v, dict):
+            return {k: val for k, val in v.items() if val is not None and str(val).strip() != ""}
+        return v
 
     def keys(self) -> list[str]:
         out = [

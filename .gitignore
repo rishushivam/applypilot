@@ -1,5 +1,6 @@
 .env
-data/
+data/*
+!data/*.example.yaml
 .venv/
 __pycache__/
 .mypy_cache/

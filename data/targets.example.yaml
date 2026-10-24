@@ -1,0 +1,22 @@
+# Copy to data/targets.yaml and edit. Everything here is public data (no keys).
+# ats: greenhouse | lever | ashby
+# board: the company's board name in its job-board URL:
+#   greenhouse: boards.greenhouse.io/<board>/jobs/123   (or job-boards.greenhouse.io/<board>/...)
+#   lever:      jobs.lever.co/<board>/<uuid>            (region: eu for jobs.eu.lever.co)
+#   ashby:      jobs.ashbyhq.com/<board>/<uuid>
+companies:
+  - {name: Stripe, ats: greenhouse, board: stripe}
+  - {name: Spotify, ats: lever, board: spotify}
+  # - {name: Example EU, ats: lever, board: example, region: eu}
+  - {name: Ashby, ats: ashby, board: Ashby}
+
+search:
+  roles: []                  # e.g. ["backend engineer", "software engineer", "payments"]; empty = any title
+  locations: []              # e.g. ["India", "Bengaluru", "remote"]; "remote" matches remote jobs; empty = anywhere
+  seniority: []              # allowed levels: intern, junior, mid, senior, staff, lead, manager, director, executive
+                             # a title with no level word counts as "mid"; empty = any level
+  excluded_companies: []     # company names to never show
+  excluded_keywords: []      # dropped if found in the title or description, e.g. ["clearance", "unpaid"]
+  max_posting_age_days: null # e.g. 30; null = no limit
+  min_salary: null           # yearly amount in salary_currency; only applied when a posting lists pay
+  salary_currency: null      # e.g. INR or USD

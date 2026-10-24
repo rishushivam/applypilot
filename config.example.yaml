@@ -81,16 +81,7 @@ decision:
     jev: {green: 0.85, yellow: 0.60}
     fallback: {green: 0.92, yellow: 0.75}   # stricter than jev
 
-search:
-  roles: []
-  locations: []
-  seniority: []
-  excluded_keywords: []
-  excluded_companies: []
-boards:
-  greenhouse: []
-  lever: []
-  ashby: []
 paths:
   data_dir: data
+  targets_file: targets.yaml   # companies + search filters; see data/targets.example.yaml
   chrome_path: null

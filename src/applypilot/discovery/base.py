@@ -3,20 +3,49 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any, Literal, Protocol
 
 import httpx
+import structlog
 from pydantic import BaseModel, ConfigDict, Field
 
 MAX_BYTES = 25_000_000
 USER_AGENT = "applypilot/0.1 (personal job search; public job-board APIs)"
 
 
+_BOARD = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
+
+
 class AdapterError(RuntimeError):
     pass
+
+
+def validate_board(board: str) -> str:
+    """Board names are config input that ends up in a URL path: allow only plain names."""
+    if not _BOARD.match(board):
+        raise AdapterError(f"invalid board name {board!r}")
+    return board
+
+
+def parse_items[T](items: Iterable[Any], build: Callable[[Any], T | None], where: str) -> list[T]:
+    """Build postings one by one; a malformed item is skipped (and logged), never fatal."""
+    out: list[T] = []
+    skipped = 0
+    for item in items:
+        try:
+            built = build(item)
+        except (KeyError, TypeError, AttributeError, ValueError):
+            skipped += 1
+            continue
+        if built is not None:
+            out.append(built)
+    if skipped:
+        structlog.get_logger().warning("adapter.items_skipped", where=where, skipped=skipped)
+    return out
 
 
 class BoardNotFound(AdapterError):
@@ -123,28 +152,30 @@ class Http:
         last = ""
         for attempt in range(self._retries + 1):
             try:
-                resp = self._client.get(url, params=params)
+                with self._client.stream("GET", url, params=params) as resp:
+                    status = resp.status_code
+                    if status == 404:
+                        raise BoardNotFound(f"404 for {url}")
+                    if status == 429 or status >= 500:
+                        last = f"HTTP {status}"
+                        wait = min(_retry_after(resp), 30.0)
+                    elif status >= 400:
+                        raise AdapterError(f"HTTP {status} for {url}")
+                    else:
+                        body = bytearray()
+                        for chunk in resp.iter_bytes():
+                            body += chunk
+                            if len(body) > MAX_BYTES:  # stop reading, do not buffer the rest
+                                raise AdapterError(f"response from {url} exceeds {MAX_BYTES} bytes")
+                        try:
+                            return json.loads(bytes(body))
+                        except ValueError as exc:
+                            raise AdapterError(f"invalid JSON from {url}") from exc
             except httpx.HTTPError as exc:
                 last = f"{type(exc).__name__}: {exc}"
-            else:
-                if resp.status_code == 404:
-                    raise BoardNotFound(f"404 for {url}")
-                if resp.status_code == 429 or resp.status_code >= 500:
-                    last = f"HTTP {resp.status_code}"
-                    if attempt < self._retries:
-                        self._sleep(min(_retry_after(resp), 30.0))
-                        continue
-                elif resp.status_code >= 400:
-                    raise AdapterError(f"HTTP {resp.status_code} for {url}")
-                else:
-                    if len(resp.content) > MAX_BYTES:
-                        raise AdapterError(f"response from {url} exceeds {MAX_BYTES} bytes")
-                    try:
-                        return resp.json()
-                    except ValueError as exc:
-                        raise AdapterError(f"invalid JSON from {url}") from exc
+                wait = 1.0 * (attempt + 1)
             if attempt < self._retries:
-                self._sleep(1.0 * (attempt + 1))
+                self._sleep(wait)
         raise AdapterError(f"giving up on {url}: {last}")
 
 

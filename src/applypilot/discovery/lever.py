@@ -16,12 +16,14 @@ from applypilot.discovery.base import (
     JobRef,
     UnsupportedUrl,
     make_job_id,
+    parse_items,
+    validate_board,
 )
 from applypilot.discovery.htmltext import clean_text, html_to_text
 
 BASES = {"global": "https://api.lever.co/v0/postings", "eu": "https://api.eu.lever.co/v0/postings"}
 HOSTS = {"jobs.lever.co": "global", "jobs.eu.lever.co": "eu"}
-_PATH = re.compile(r"^/(?P<site>[^/]+)/(?P<id>[0-9a-f-]{36})")
+_PATH = re.compile(r"^/(?P<site>[^/]+)/(?P<id>[0-9a-fA-F-]{36})")
 PAGE = 100
 MAX_PAGES = 50
 
@@ -47,7 +49,7 @@ class LeverAdapter:
         return JobRef(
             ats=self.ats,
             board=m["site"],
-            job_id=m["id"],
+            job_id=m["id"].lower(),
             region=HOSTS[host],
         )
 
@@ -90,6 +92,7 @@ class LeverAdapter:
         )
 
     def list_jobs(self, board: str, company: str | None = None) -> list[JobPosting]:
+        validate_board(board)
         out: list[JobPosting] = []
         for page in range(MAX_PAGES):
             data = self._http.get_json(
@@ -98,12 +101,15 @@ class LeverAdapter:
             )
             if not isinstance(data, list):
                 raise AdapterError(f"unexpected Lever list shape for site {board}")
-            out += [self._posting(board, j, company) for j in data if j.get("id")]
+            out += parse_items(
+                data, lambda j: self._posting(board, j, company) if j.get("id") else None, board
+            )
             if len(data) < PAGE:
                 break
         return out
 
     def get_job(self, ref: JobRef) -> JobPosting:
+        validate_board(ref.board)
         base = BASES[ref.region]
         data = self._http.get_json(f"{base}/{ref.board}/{ref.job_id}")
         if not isinstance(data, dict) or "id" not in data:

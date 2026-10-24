@@ -17,16 +17,14 @@ from applypilot.discovery.base import (
     JobRef,
     UnsupportedUrl,
     make_job_id,
+    parse_items,
+    validate_board,
 )
 from applypilot.discovery.htmltext import html_to_text
 
 API = "https://boards-api.greenhouse.io/v1/boards"
-HOSTS = {
-    "boards.greenhouse.io",
-    "job-boards.greenhouse.io",
-    "boards.eu.greenhouse.io",
-    "job-boards.eu.greenhouse.io",
-}
+EU_HOSTS = {"boards.eu.greenhouse.io", "job-boards.eu.greenhouse.io"}
+HOSTS = {"boards.greenhouse.io", "job-boards.greenhouse.io", *EU_HOSTS}
 _PATH = re.compile(r"^/(?P<board>[^/]+)/jobs/(?P<id>\d+)")
 _TYPES = {
     "input_text": "text",
@@ -51,6 +49,9 @@ class GreenhouseAdapter:
         u = urlparse(url)
         if not self.matches(url):
             raise UnsupportedUrl(f"not a Greenhouse board URL: {url}")
+        if (u.hostname or "").lower() in EU_HOSTS:
+            # the EU job-board API host is unverified, so refuse instead of calling the wrong one
+            raise UnsupportedUrl("Greenhouse EU boards are not supported yet")
         if (m := _PATH.match(u.path)) is not None:
             return JobRef(ats=self.ats, board=m["board"], job_id=m["id"])
         q = parse_qs(u.query)  # embed form: /embed/job_app?for=<board>&token=<id>
@@ -79,18 +80,23 @@ class GreenhouseAdapter:
         )
 
     def list_jobs(self, board: str, company: str | None = None) -> list[JobPosting]:
+        validate_board(board)
         data = self._http.get_json(f"{API}/{board}/jobs", {"content": "true"})
         if not isinstance(data, dict) or not isinstance(data.get("jobs"), list):
             raise AdapterError(f"unexpected Greenhouse list shape for board {board}")
-        return [self._posting(board, j, company) for j in data["jobs"] if j.get("id")]
+        return parse_items(
+            data["jobs"], lambda j: self._posting(board, j, company) if j.get("id") else None, board
+        )
 
     def get_job(self, ref: JobRef) -> JobPosting:
+        validate_board(ref.board)
         data = self._http.get_json(f"{API}/{ref.board}/jobs/{ref.job_id}")
         if not isinstance(data, dict) or "id" not in data:
             raise AdapterError(f"unexpected Greenhouse job shape for {ref.job_id}")
         return self._posting(ref.board, data, None)
 
     def get_form_schema(self, ref: JobRef) -> FormSchema:
+        validate_board(ref.board)
         data = self._http.get_json(f"{API}/{ref.board}/jobs/{ref.job_id}", {"questions": "true"})
         if not isinstance(data, dict) or not isinstance(data.get("questions"), list):
             raise AdapterError(f"no questions in Greenhouse job {ref.job_id}")

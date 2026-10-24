@@ -15,6 +15,8 @@ from applypilot.discovery.base import (
     JobRef,
     UnsupportedUrl,
     make_job_id,
+    parse_items,
+    validate_board,
 )
 from applypilot.discovery.htmltext import clean_text, html_to_text
 
@@ -91,13 +93,15 @@ class AshbyAdapter:
         )
 
     def list_jobs(self, board: str, company: str | None = None) -> list[JobPosting]:
+        validate_board(board)
         data = self._http.get_json(f"{API}/{board}", {"includeCompensation": "true"})
         if not isinstance(data, dict) or not isinstance(data.get("jobs"), list):
             raise AdapterError(f"unexpected Ashby list shape for board {board}")
-        postings = (
-            self._posting(board, j, company) for j in data["jobs"] if j.get("isListed", True)
+        return parse_items(
+            data["jobs"],
+            lambda j: self._posting(board, j, company) if j.get("isListed", True) else None,
+            board,
         )
-        return [p for p in postings if p is not None]
 
     def get_job(self, ref: JobRef) -> JobPosting:
         for p in self.list_jobs(ref.board):  # no single-posting endpoint

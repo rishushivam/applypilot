@@ -113,7 +113,6 @@ def test_greenhouse_unknown_field_type_is_marked_unknown() -> None:
     [
         ("https://boards.greenhouse.io/stripe/jobs/8172510", "stripe", "8172510"),
         ("https://job-boards.greenhouse.io/stripe/jobs/8172510?gh_src=x", "stripe", "8172510"),
-        ("https://boards.eu.greenhouse.io/acme/jobs/55", "acme", "55"),
         ("https://boards.greenhouse.io/embed/job_app?for=stripe&token=77", "stripe", "77"),
     ],
 )
@@ -415,3 +414,68 @@ def test_job_id_and_content_hash_are_stable_and_change_with_content() -> None:
     a, b = JobPosting(**base), JobPosting(**{**base, "description": "do things"})
     assert a.content_hash == b.content_hash  # whitespace and case do not matter
     assert a.content_hash != JobPosting(**{**base, "title": "Senior Eng"}).content_hash
+
+
+# ---- review/QA findings (step 1 gate) -----------------------------------------------------------
+
+
+@respx.mock
+@pytest.mark.parametrize("board", ["../x", "a/b", "a?b=c", "a b", "", "-x", "a" * 101, "a#b"])
+def test_hostile_board_names_never_reach_the_network(board: str) -> None:
+    route = respx.route().mock(return_value=httpx.Response(200, json={"jobs": []}))
+    for adapter, ref in (
+        (GreenhouseAdapter(http()), JobRef(ats="greenhouse", board=board, job_id="1")),
+        (LeverAdapter(http()), JobRef(ats="lever", board=board, job_id="1")),
+        (AshbyAdapter(http()), JobRef(ats="ashby", board=board, job_id="1")),
+    ):
+        with pytest.raises(AdapterError, match="invalid board"):
+            adapter.list_jobs(board)
+        with pytest.raises(AdapterError, match="invalid board"):
+            adapter.get_job(ref)
+        with pytest.raises(AdapterError, match="invalid board"):
+            adapter.get_form_schema(ref) if ref.ats == "greenhouse" else adapter.get_job(ref)
+    assert route.call_count == 0
+
+
+@respx.mock
+def test_a_malformed_item_is_skipped_not_fatal_for_all_three_adapters() -> None:
+    gh = fx("greenhouse_list.json")
+    gh["jobs"].insert(1, "garbage")
+    gh["jobs"].insert(2, {"id": 5, "title": None, "location": ["not", "a", "dict"], "content": 7})
+    respx.get(f"{GH}/stripe/jobs").mock(return_value=httpx.Response(200, json=gh))
+    lv = fx("lever_list.json")
+    lv.insert(0, 42)
+    lv.insert(1, {"id": "x", "text": "t", "createdAt": "not-a-number", "lists": "oops"})
+    respx.get(f"{LV}/spotify").mock(return_value=httpx.Response(200, json=lv))
+    ab = fx("ashby_list.json")
+    ab["jobs"].insert(0, None)
+    respx.get(f"{AS}/Ashby").mock(return_value=httpx.Response(200, json=ab))
+    assert len(GreenhouseAdapter(http()).list_jobs("stripe")) >= 3
+    assert len(LeverAdapter(http()).list_jobs("spotify")) >= 3
+    assert len(AshbyAdapter(http()).list_jobs("Ashby")) == 4  # None skipped, the 4 good ones kept
+
+
+@respx.mock
+def test_response_size_cap_is_enforced_while_reading(monkeypatch: pytest.MonkeyPatch) -> None:
+    import applypilot.discovery.base as base
+
+    monkeypatch.setattr(base, "MAX_BYTES", 1000)
+    respx.get(f"{GH}/big/jobs").mock(
+        return_value=httpx.Response(200, content=b'{"jobs": [' + b"1," * 2000 + b"1]}")
+    )
+    with pytest.raises(AdapterError, match="exceeds"):
+        GreenhouseAdapter(http()).list_jobs("big")
+
+
+def test_lever_accepts_uppercase_ids_and_normalises_them() -> None:
+    ref = LeverAdapter(http()).parse_url(
+        "https://jobs.lever.co/spotify/2A55D6C9-C564-443A-BE3E-A3851DB5A93B"
+    )
+    assert ref.job_id == "2a55d6c9-c564-443a-be3e-a3851db5a93b"
+
+
+def test_greenhouse_eu_boards_are_refused_clearly_not_sent_to_the_wrong_host() -> None:
+    a = GreenhouseAdapter(http())
+    assert a.matches("https://boards.eu.greenhouse.io/acme/jobs/55")
+    with pytest.raises(UnsupportedUrl, match="EU boards"):
+        a.parse_url("https://boards.eu.greenhouse.io/acme/jobs/55")

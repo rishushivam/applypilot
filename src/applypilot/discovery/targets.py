@@ -21,7 +21,7 @@ class _Strict(BaseModel):
 class Company(_Strict):
     name: str = Field(min_length=1)
     ats: AtsName
-    board: str = Field(min_length=1)
+    board: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
     region: Literal["global", "eu"] = "global"
 
 

@@ -56,3 +56,9 @@ def test_filled_template_keys_are_picked_up(tmp_path: Path) -> None:
     p = tmp_path / "f.yaml"
     p.write_text(yaml.safe_dump(raw))
     assert set(load_fixed_answers(p).keys()) == {"work_authorization", "demographics.gender"}
+
+
+@pytest.mark.parametrize("board", ["../x", "a/b", "a?b", "a b", ""])
+def test_targets_reject_unsafe_board_names(board: str) -> None:
+    with pytest.raises(ValidationError):
+        Targets.model_validate({"companies": [{"name": "X", "ats": "lever", "board": board}]})

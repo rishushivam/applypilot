@@ -1,0 +1,82 @@
+# Assumptions log
+
+Spec rule 5: when something is ambiguous, ask, and record every assumption. There are no pull
+requests in this repo, so this file is the record. One entry per assumption: what we assumed,
+why, what it touches in the spec, and how to undo it. Status is `open` until you confirm or
+change it.
+
+## Phase 1
+
+### P1-A1: PDF text extraction prefers `pdftotext`, falls back to pypdf
+- **Assumed:** resume PDFs are read with Poppler's `pdftotext` when installed. pypdf is the
+  fallback and logs a warning.
+- **Why:** pypdf merged words ("bookings16x", "aRedis-backed") and the parser copied them into
+  the profile draft. `pdftotext` gives clean text for the real resume. Commit `e5f41cb`.
+- **Spec impact:** adds a system dependency (Poppler) outside the Python lockfile. Spec 2.4
+  asks for macOS, Windows and Linux. `pdftotext` exists on all three but must be installed.
+- **To do:** add the install line per OS to `docs/runbook.md` and make `applypilot check`
+  warn when it is missing. Until then a missing Poppler silently degrades parse quality.
+- **Undo:** remove the preference in `extract_text`. Status: open.
+
+### P1-A2: skills in your own skills section are kept as `listed`
+- **Assumed:** a skill named in the resume's skills section but not tied to a role is kept in
+  the profile with `listed: true` and no experience link. Before, such skills were dropped.
+  A skill that does not appear in the resume text is still excluded. Commit `e5f41cb`.
+- **Why:** dropping them lost real, self-declared skills and made the scorer under-rate
+  skills fit.
+- **Spec impact:** spec 7.1 says skills are each linked to experience ids, and Phase 0 task
+  0.10 tested "skills must reference real experiences". That invariant is relaxed to "linked
+  or listed" (`profile/schema.py`, `Skill._linked`).
+- **Rule to enforce in Phase 2:** the provenance checker may let a `listed` skill appear in
+  the skills section, but a resume bullet must never claim hands-on use of it, because
+  there is no source bullet to cite. Add that as a test before tailoring ships.
+- **Undo:** make `listed` invalid again; the parser then asks you to link the skill. Status:
+  open, needs your confirmation.
+
+### P1-A3: JSON logs go to `data/logs/applypilot.jsonl`, not the terminal
+- **Assumed:** structured logs are written to a file so CLI output stays readable. Commit
+  `2905c5d`.
+- **Why:** the JSON log lines flooded the terminal during `score` and `daily`.
+- **Spec impact:** none on rule 9.9 (no secrets or full profile text in logs; redaction is
+  unchanged). The file sits under gitignored `data/`. There is no rotation until Phase 7.
+- **Caveat:** the file was empty at review time because the live scoring run happened before
+  this change. Run `applypilot score --limit 1` and confirm a `decision` line with backend,
+  model, latency, cost and confidence appears (spec 8.3).
+- **Undo:** point logging back at stderr. Status: open.
+
+### P1-A4: `data/targets.yaml` is a smoke-test copy with guessed roles
+- **Assumed:** to prove the pipeline works live, `data/targets.yaml` was created from the
+  template with roles `software engineer`, `backend engineer`, `engineer`, guessed from the
+  resume. It keeps the three template boards (Stripe, Spotify, Ashby). Locations,
+  seniority, excluded lists and dealbreakers are empty.
+- **Consequences to know:**
+  - The 876 jobs, the 191 that passed the filter and the 12 scored jobs come from those
+    template boards, not from your real targets.
+  - With no locations set, your location preferences are not applied at all.
+  - `data/labels/to_label.csv` (50 jobs) was sampled from this set, so labels given now
+    would measure the wrong thing.
+- **To do (yours):** put your real companies, roles, locations and dealbreakers in
+  `data/targets.yaml`, then run `applypilot eval sample --force` before labeling.
+- Status: open, blocks the Phase 1 acceptance measurement.
+
+### Recorded elsewhere, listed here for completeness
+These are already documented in `docs/`; they are assumptions until the eval or a vendor
+confirms them.
+- Score and map tiers use `openai/gpt-oss-20b`, the others `openai/gpt-oss-120b`, because
+  `llama-3.1-8b-instant` returned 404 on this Groq account. Neither model has passed a tier
+  eval yet (spec 8.1). `docs/groq.md`.
+- Groq structured output uses `json_schema` with `strict: false` and `reasoning_effort: low`
+  on the cheap tiers, from a small live smoke test. `docs/groq.md`.
+- `FallbackDecisionClient` is our own implementation because no open-source System One
+  adapter was found. `docs/jev.md`.
+- Decision state is capped at 24,000 tokens on the basis of a 32k Jev context. Gateway request
+  formats are unverified and no Jev call has been made live. `docs/jev.md`.
+- Groq free-tier throughput and daily token limits for the 20b model are unverified. At the
+  measured ~2.4K tokens per job a 200K tokens/day cap would allow about 84 jobs a day.
+  `docs/groq.md`.
+- Spend cap $2 a day, score threshold 70, application cap 15 a day: your answers, kept as
+  config values.
+
+## Resolved
+- Spec open question "Ashby's submit endpoint usable by third parties": no. See
+  `docs/spec_amendments.md` A1.

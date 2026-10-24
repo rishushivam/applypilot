@@ -1,0 +1,118 @@
+# Spec amendments
+
+Amends: ApplyPilot Engineering Spec and Build Plan v1.0 (October 24, 2026) plus section 8.3.
+Each amendment gives the section it replaces and the replacement text. Where this file and the
+spec disagree, this file wins.
+
+## A1 (2026-10-25): Lever and Ashby forms are read in the browser
+
+### Why
+Phase 1 verified the public ATS docs (see `docs/ats_apis.md`):
+
+| | Greenhouse | Lever | Ashby |
+|---|---|---|---|
+| List and read jobs | public, no key | public, no key | public, no key |
+| Form questions via API | yes (`?questions=true`) | no | no |
+| Submit via API | employer key only | employer key only | no public endpoint |
+
+Consequences:
+1. The spec's open question is answered: **Ashby's submit endpoint is not usable by third
+   parties.** Lever's is not either. Every application on every ATS is submitted by driving the
+   real application page in the browser. No API submit path exists or will be built.
+2. Only Greenhouse can give `get_form_schema` from an API. For Lever and Ashby the schema
+   has to be **read from the live page by browser automation**.
+
+### A1.1 Replaces section 7.2, last two bullets
+
+> * Greenhouse, Lever and Ashby have public job-board endpoints for listing and reading jobs
+>   (paths in `docs/ats_apis.md`). Only Greenhouse also exposes form questions publicly.
+> * `get_form_schema(ref)` returns a `FormSchema` with `source`: `api` or `browser`.
+>   - Greenhouse: `source=api`, `readable=true`, from `?questions=true`.
+>   - Lever and Ashby: the adapter returns `readable=false, source=api` with a note. The form
+>     filler then calls `read_form_schema(page)` (A1.2) to produce `source=browser`.
+> * Tests use recorded fixtures for the APIs and saved, sanitized HTML snapshots for the
+>   browser reader, never live calls.
+
+### A1.2 Adds to section 7.8 (Form filler), before Layer 1
+
+> **Who decides what (spec 8.2 applies unchanged to the browser path).** Browser automation
+> only reads and fills; choices go through `DecisionClient`, which is Jev when a key exists and
+> the task is approved, and `FallbackDecisionClient` (LLM) otherwise. The rule is the same
+> everywhere: the decision tier picks a key, option or level, and code supplies every value.
+> - Reading the form: deterministic code over the ARIA snapshot. If code cannot parse a
+>   control, Layer 3 asks `Choice` over snapshot elements; it never invents a field.
+> - Which profile fact fits a field: `Choice` among profile fact keys (field mapping).
+> - Dropdowns and radios: `Choice` among the field's own options, so an invented option is
+>   impossible.
+> - Sensitive or essay: `Noul` on top of the code classifier below, never instead of it.
+> - Confidence sets green, yellow or red, using the per-backend thresholds from section 8.3.
+> - Any decision failure goes to the fallback, and a fallback failure goes to
+>   `needs_attention`. Nothing is guessed.
+>
+> **Schema discovery for ATSs without a public form API (Lever, Ashby).**
+> `read_form_schema(page) -> FormSchema` runs in the same Playwright persistent context as the
+> filler, on the job's real application page, read-only (no typing, no clicks except opening
+> the application form, no submit).
+> 1. Take the accessibility (ARIA) snapshot and read each visible control: label, input type,
+>    required flag, and for selects, radios and checkboxes the option labels and values.
+> 2. Build `FormField` entries and a `form_signature` (hash of ordered labels, types and
+>    options). Store it with the schema in `action_cache` (this is the same signature Layer 2
+>    uses, so the second application on the same form skips discovery).
+> 3. **Sensitive classification is done in code, not by the ATS.** The API flagged Greenhouse
+>    `compliance` questions; for browser-read forms a rule-based classifier marks a field
+>    `sensitive` when its label matches work authorization, sponsorship, gender, race or
+>    ethnicity, disability, veteran status, criminal history, or salary patterns. A `Noul`
+>    "is this field sensitive" decision may be added on top but can only turn a field
+>    sensitive, never clear it. Sensitive fields are filled only from FixedAnswers; if missing
+>    they stay blank and red. A field the reader cannot classify is flagged yellow at best,
+>    never filled silently.
+> 4. Stop conditions apply during reading too: captcha, login wall, unexpected page or a
+>    form that cannot be parsed ends the job as `manual` with a reason and drafts saved. No
+>    evasion of any kind.
+> 5. If the page's form signature differs from the cached one, the cache entry is replaced
+>    only after the new schema validates, and the first fill after a change is flagged for
+>    full review.
+
+### A1.3 Replaces section 12, Phase 5
+
+> Phase 5: More ATS and caching (1-2 weeks)
+> [ ] `read_form_schema` for Lever and Ashby by browser automation, with sensitive-field
+>     classifier and form signature
+> [ ] Lever and Ashby fillers on top of the browser-read schema (no API submit; the Ashby
+>     question is closed: not available to third parties)
+> [ ] action_cache and field_memory with validation and invalidation
+> [ ] Retries, stuck states, manual list improvements
+> Acceptance:
+> - Browser-read schemas for saved Lever and Ashby snapshots match the expected fields, types,
+>   options and sensitive flags exactly (snapshot tests, no live sites).
+> - Every sensitive field in the snapshots is classified sensitive and is never filled from
+>   anything but FixedAnswers (adversarial snapshot with oddly worded compliance questions).
+> - The second application on a known ATS uses near-zero tokens; cache mismatch falls back
+>   safely.
+> - A form that hits a captcha or login wall, or cannot be parsed, ends as manual with a
+>   clear reason.
+> - Dry-run fill of 10 saved Lever and 10 saved Ashby forms with no manual fixes.
+
+### A1.4 Section 15 updates
+- Under "Verify before coding", mark resolved: "Whether Ashby's submit endpoint works for
+  third parties" -> **No** (verified 2026-10-25, `docs/ats_apis.md`).
+- Add to "Verify before coding" (Phase 5, unverified): whether Lever or Ashby application
+  pages show a captcha or login wall to an automated but non-evasive browser in practice; if
+  they do, those forms stay manual and Phase 5 shrinks accordingly.
+- Add a risk: Lever and Ashby form markup changes break the browser reader. Mitigation: form
+  signature check, snapshot refresh process (Phase 7), fall back to manual.
+
+### A1.5 Section 11 (Testing) addition
+Form snapshots now also cover the schema reader: saved, sanitized HTML of real Lever and Ashby
+application forms, served by the local test server, with the expected `FormSchema` stored next
+to each snapshot. Phase 3's Greenhouse snapshots are unchanged.
+
+### A1.6 Data model note
+`FormSchema` gains `source: api | browser`. No table changes: the schema is stored in
+`applications.form_schema` and `action_cache.form_signature` as today.
+
+### What does not change
+- Phase 3 (Greenhouse filler, review gate, link intake) is unaffected.
+- All section 9 safety rules stand. Browser reading adds no new way to submit: `submit()`
+  still requires `approved` state and a matching package hash.
+- Discovery (listing jobs) stays API-based for all three ATSs.

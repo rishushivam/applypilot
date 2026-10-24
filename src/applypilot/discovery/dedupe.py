@@ -1,0 +1,88 @@
+"""Store postings by stable job id, then apply the rule filter to genuinely new jobs."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from applypilot.core.models import Job, utcnow_iso
+from applypilot.core.states import JobState, transition
+from applypilot.discovery.base import JobPosting
+from applypilot.discovery.filters import filter_posting
+from applypilot.discovery.targets import SearchCriteria
+
+
+class UpsertResult(BaseModel):
+    new: list[str] = []
+    changed: list[str] = []
+    unchanged: list[str] = []
+
+
+class IngestResult(BaseModel):
+    upsert: UpsertResult
+    dropped: dict[str, list[str]] = {}
+
+
+def _meta(p: JobPosting) -> str:
+    return p.model_dump_json(exclude={"description"})
+
+
+def posting_from_job(job: Job) -> JobPosting:
+    return JobPosting.model_validate_json(job.meta_json).model_copy(
+        update={"description": job.description}
+    )
+
+
+def upsert_jobs(session: Session, postings: list[JobPosting]) -> UpsertResult:
+    """Dedupe by stable id (ats:board:job_id). Changed content refreshes the row, not the state."""
+    result = UpsertResult()
+    seen: set[str] = set()
+    now = utcnow_iso()
+    for p in postings:
+        if p.id in seen:
+            continue
+        seen.add(p.id)
+        job = session.get(Job, p.id)
+        digest = p.content_hash
+        if job is None:
+            session.add(
+                Job(
+                    id=p.id, source="discovery", company=p.company, title=p.title,
+                    location=p.location, url=p.url, apply_url=p.apply_url, ats=p.ats,
+                    description=p.description, content_hash=digest, meta_json=_meta(p),
+                    state=JobState.NEW.value, fetched_at=now, updated_at=now,
+                )
+            )  # fmt: skip
+            result.new.append(p.id)
+        elif job.content_hash == digest:
+            result.unchanged.append(p.id)
+        else:
+            job.company, job.title, job.location = p.company, p.title, p.location
+            job.url, job.apply_url, job.description = p.url, p.apply_url, p.description
+            job.content_hash, job.meta_json, job.updated_at = digest, _meta(p), now
+            result.changed.append(p.id)
+    session.flush()
+    return result
+
+
+def ingest(
+    session: Session,
+    postings: list[JobPosting],
+    criteria: SearchCriteria,
+    now: datetime | None = None,
+) -> IngestResult:
+    """upsert + filter. Only newly inserted jobs are filtered; progressed jobs are left alone."""
+    now = now or datetime.now(UTC)
+    up = upsert_jobs(session, postings)
+    dropped: dict[str, list[str]] = {}
+    for job_id in up.new:
+        job = session.get(Job, job_id)
+        if job is None:  # cannot happen: upsert just inserted it
+            continue
+        res = filter_posting(posting_from_job(job), criteria, now)
+        if not res.keep:
+            dropped[job_id] = res.reasons
+            transition(session, job_id, JobState.SKIPPED, "system", note="; ".join(res.reasons))
+    return IngestResult(upsert=up, dropped=dropped)

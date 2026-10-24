@@ -35,6 +35,8 @@ class Job(Base):
     ats: Mapped[str] = mapped_column(String, default="unknown")
     description: Mapped[str] = mapped_column(Text, default="")
     content_hash: Mapped[str] = mapped_column(String, default="")
+    # posting fields the filters need (posted_at, remote, salary, departments, board, job_id)
+    meta_json: Mapped[str] = mapped_column(Text, default="{}", server_default="{}")
     state: Mapped[str] = mapped_column(String, default="new", index=True)
     fetched_at: Mapped[str] = mapped_column(String, default=utcnow_iso)
     updated_at: Mapped[str] = mapped_column(String, default=utcnow_iso)

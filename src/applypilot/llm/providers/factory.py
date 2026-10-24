@@ -20,7 +20,9 @@ def build_adapter(tier: str, cfg: TierConfig, loaded: LoadedConfig) -> ProviderA
         if cfg.api_key_env and key is None:
             loaded.api_key_for(tier)  # raises ConfigError naming the missing variable
         return OpenAICompatAdapter(
-            api_key=key.get_secret_value() if key else None, base_url=cfg.base_url
+            api_key=key.get_secret_value() if key else None,
+            base_url=cfg.base_url,
+            max_retries=cfg.max_retries,
         )
     raise ValueError(f"provider {cfg.provider!r} has no real adapter (use FakeLLM in tests)")
 

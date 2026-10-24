@@ -163,3 +163,47 @@ def test_no_module_outside_providers_imports_a_provider_sdk() -> None:
                 names = [node.module]
             offenders += [f"{py.name}:{n}" for n in names if n.split(".")[0] in banned]
     assert offenders == []
+
+
+def test_provider_format_error_retries_once_in_prompt_json_mode() -> None:
+    from applypilot.llm.client import ProviderError, ProviderRequest
+
+    state = {"n": 0}
+
+    def respond(_r: ProviderRequest) -> str:
+        state["n"] += 1
+        if state["n"] == 1:
+            raise ProviderError("400 Failed to generate JSON", format_error=True)
+        return '{"answer": "a", "n": 1}'
+
+    fake = FakeLLM(respond)
+    res = _client(fake, native=True).complete_structured("score", "SYS", MSG, Out, 50)
+    assert res.parsed.n == 1 and len(fake.requests) == 2
+    assert (
+        fake.requests[0].native_structured is True and "JSON Schema" not in fake.requests[0].system
+    )
+    assert fake.requests[1].native_structured is False and "JSON Schema" in fake.requests[1].system
+
+
+def test_other_provider_errors_are_not_retried() -> None:
+    from applypilot.llm.client import ProviderError, ProviderRequest
+
+    def respond(_r: ProviderRequest) -> str:
+        raise ProviderError("401 bad key")
+
+    fake = FakeLLM(respond)
+    with pytest.raises(ProviderError):
+        _client(fake).complete_structured("score", "s", MSG, Out, 50)
+    assert len(fake.requests) == 1
+
+
+def test_a_format_error_in_prompt_mode_is_not_retried_forever() -> None:
+    from applypilot.llm.client import ProviderError, ProviderRequest
+
+    def respond(_r: ProviderRequest) -> str:
+        raise ProviderError("400 json", format_error=True)
+
+    fake = FakeLLM(respond)
+    with pytest.raises(ProviderError):
+        _client(fake, native=False).complete_structured("score", "s", MSG, Out, 50)
+    assert len(fake.requests) == 1

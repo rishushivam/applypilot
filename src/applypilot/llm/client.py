@@ -20,7 +20,15 @@ _FENCE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL)
 
 
 class ProviderError(RuntimeError):
-    """A provider call failed (network, auth, rate limit, server). SDK errors never leak out."""
+    """A provider call failed (network, auth, rate limit, server). SDK errors never leak out.
+
+    format_error: the provider rejected or failed structured generation (for example Groq's
+    intermittent 400 "failed to generate JSON"); the client retries once without native schema mode.
+    """
+
+    def __init__(self, message: str, format_error: bool = False) -> None:
+        super().__init__(message)
+        self.format_error = format_error
 
 
 class StructuredOutputError(RuntimeError):
@@ -101,12 +109,8 @@ class LLMClient:
         adapter = self._adapters[tier]
         native = cfg.capabilities.structured_output
         json_schema = schema.model_json_schema()
-        full_system = f"{system}\n\n{load_prompt('system_untrusted_data')}"
-        if not native:
-            suffix = load_prompt("structured_json_suffix").replace(
-                "{schema}", json.dumps(json_schema)
-            )
-            full_system = f"{full_system}\n\n{suffix}"
+        base_system = f"{system}\n\n{load_prompt('system_untrusted_data')}"
+        suffix = load_prompt("structured_json_suffix").replace("{schema}", json.dumps(json_schema))
         prices = Prices(
             input_per_mtok=cfg.input_price_per_mtok,
             output_per_mtok=cfg.output_price_per_mtok,
@@ -118,19 +122,27 @@ class LLMClient:
         for _attempt in range(1 + MAX_RETRIES):
             if self._recorder:
                 self._recorder.before(job_id)
-            resp = adapter.complete(
-                ProviderRequest(
-                    model=cfg.model,
-                    system=full_system,
-                    messages=convo,
-                    max_tokens=max_tokens,
-                    temperature=cfg.temperature,
-                    json_schema=json_schema,
-                    native_structured=native,
-                    cache_system=cfg.capabilities.prompt_caching,
-                    extra_params=cfg.extra_params,
+            full_system = base_system if native else f"{base_system}\n\n{suffix}"
+            try:
+                resp = adapter.complete(
+                    ProviderRequest(
+                        model=cfg.model,
+                        system=full_system,
+                        messages=convo,
+                        max_tokens=max_tokens,
+                        temperature=cfg.temperature,
+                        json_schema=json_schema,
+                        native_structured=native,
+                        cache_system=cfg.capabilities.prompt_caching,
+                        extra_params=cfg.extra_params,
+                    )
                 )
-            )
+            except ProviderError as exc:
+                if exc.format_error and native:  # retry once in prompt-only JSON mode
+                    native = False
+                    last_error = str(exc)[:300]
+                    continue
+                raise
             cost = prices.cost(resp.usage)
             total_usage, total_cost = total_usage + resp.usage, total_cost + cost
             if self._recorder:

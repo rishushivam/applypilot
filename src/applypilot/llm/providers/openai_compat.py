@@ -18,11 +18,12 @@ class OpenAICompatAdapter:
         api_key: str | None = None,
         base_url: str | None = None,
         client: Any | None = None,
+        max_retries: int = 4,
     ) -> None:
         self._client = client or openai.OpenAI(
             api_key=api_key or NO_KEY_PLACEHOLDER,
             base_url=base_url,
-            max_retries=4,  # the SDK honours retry-after on 429 (Groq limits are per minute)
+            max_retries=max_retries,  # the SDK honours retry-after on 429 (limits are per minute)
         )
 
     def complete(self, request: ProviderRequest) -> ProviderResponse:
@@ -48,6 +49,10 @@ class OpenAICompatAdapter:
             kwargs["extra_body"] = request.extra_params
         try:
             resp = self._client.chat.completions.create(**kwargs)
+        except openai.BadRequestError as exc:
+            text = str(exc).lower()
+            fmt = any(w in text for w in ("json", "schema", "failed to generate", "structured"))
+            raise ProviderError(f"{type(exc).__name__}: {exc}"[:300], format_error=fmt) from exc
         except openai.OpenAIError as exc:
             raise ProviderError(f"{type(exc).__name__}: {exc}"[:300]) from exc
         text = resp.choices[0].message.content or ""

@@ -24,6 +24,7 @@ tiers:
     cached_input_price_per_mtok: 0.0375
     temperature: 0.0
     capabilities: {structured_output: true}
+    max_retries: 8   # free tier is 8K tokens/minute: wait out 429s instead of failing the job
     extra_params: {reasoning_effort: low}
   map:
     provider: openai_compat
@@ -35,6 +36,7 @@ tiers:
     cached_input_price_per_mtok: 0.0375
     temperature: 0.0
     capabilities: {structured_output: true}
+    max_retries: 8   # free tier is 8K tokens/minute: wait out 429s instead of failing the job
     extra_params: {reasoning_effort: low}
   tailor:
     provider: openai_compat
@@ -45,6 +47,7 @@ tiers:
     output_price_per_mtok: 0.6
     cached_input_price_per_mtok: 0.075
     capabilities: {structured_output: true}
+    max_retries: 8   # free tier is 8K tokens/minute: wait out 429s instead of failing the job
   agent:
     provider: openai_compat
     model: openai/gpt-oss-120b
@@ -54,6 +57,7 @@ tiers:
     output_price_per_mtok: 0.6
     cached_input_price_per_mtok: 0.075
     capabilities: {structured_output: true}
+    max_retries: 8   # free tier is 8K tokens/minute: wait out 429s instead of failing the job
   parse:
     provider: openai_compat
     model: openai/gpt-oss-120b
@@ -63,6 +67,7 @@ tiers:
     output_price_per_mtok: 0.6
     cached_input_price_per_mtok: 0.075
     capabilities: {structured_output: true}
+    max_retries: 8   # free tier is 8K tokens/minute: wait out 429s instead of failing the job
 
 decision:
   backend: auto          # auto | jev | fallback. auto = Jev only if a key exists AND the task is approved

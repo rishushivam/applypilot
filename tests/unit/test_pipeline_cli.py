@@ -440,3 +440,13 @@ def test_discovery_closes_removed_postings_but_never_on_an_empty_answer(
     with session_scope(env["factory"]) as s:
         rep = run_discovery(s, targets, factory=factory)
         assert rep.closed == 0 and s.get(Job, "lever:acme:1").state == "new"  # type: ignore[union-attr]
+
+
+def test_shortlist_rejects_a_bad_date_without_a_traceback(env: dict[str, Any]) -> None:
+    r = run(env, "shortlist", "--date", "25/10/2026")
+    assert r.exit_code == 2 and "YYYY-MM-DD" in r.output and "Traceback" not in r.output
+
+
+def test_shortlist_for_an_empty_day_prints_zeros(env: dict[str, Any]) -> None:
+    r = run(env, "shortlist", "--date", "2020-01-01")
+    assert r.exit_code == 0 and "discovered 0" in r.output and "SHORTLISTED (0)" in r.output

@@ -68,3 +68,20 @@ the per-minute token limit (TPM): the OpenAI SDK sleeps on `retry-after` and ret
   `scoring.max_description_chars`, or a tighter rule filter (locations and roles in `data/targets.yaml`).
 - Latency in `eval run` includes these waits, so it overstates real model latency. Judge speed from the
   single-call smoke test numbers above, or run the eval on a tier without the limit.
+
+
+## Re-verified 2026-10-25 (step 4 gate)
+- Official models page: gpt-oss-20b ($0.075 / $0.30) and gpt-oss-120b ($0.15 / $0.60), 131,072 context, 65,536 max
+  output, both production. `llama-3.1-8b-instant` is "Enterprise" (contact sales). Developer plan limits listed for
+  both gpt-oss models: **250K tokens/minute, 1K requests/minute**.
+- **Live, from response headers on our key (free tier): 8,000 tokens/minute and 1,000 requests/day on BOTH models.**
+  So the bottleneck is tokens per minute (a scoring call is ~2-3K tokens, i.e. about 3 jobs a minute), and the
+  Developer plan would lift it about 30x.
+- Models visible to this key (11): gpt-oss-20b, gpt-oss-120b, gpt-oss-safeguard-20b, qwen/qwen3.8-27b and two
+  `meta-llama/llama-prompt-guard-2` classifiers (22m, 86m). The prompt-guard models are prompt-injection detectors and
+  are a candidate for a second, model-based injection check later (the regex gate stays the first layer).
+- Retries: `tiers.<tier>.max_retries` (preset: 8) makes the SDK wait out 429s using `retry-after` instead of failing.
+- **Intermittent 400 on structured output**: one job in a live run failed with a Groq 400 ("Failed to ..." JSON
+  generation) and could not be reproduced. A provider format error now retries once in prompt-only JSON mode.
+- Data terms re-read on console.groq.com/docs/your-data: unchanged from above (no retention by default, 30-day
+  troubleshooting logs with opt-out, ZDR self-serve, nothing explicit about training).

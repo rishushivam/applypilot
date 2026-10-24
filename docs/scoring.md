@@ -35,3 +35,13 @@ links, never FixedAnswers) followed by the job. The job is wrapped as untrusted 
 - Resampling needs the model to vary between prompts; reordering the questions provides that.
 - The gate is a line-pattern filter, not a guarantee. Defence in depth: untrusted wrapping, code-owned formula and
   buckets, human review of everything uncertain, and (Phase 3) the approval gate before any submit.
+
+
+## Eval harness QA (live, 14 jobs with PSEUDO-labels made from title keywords; QA only, not acceptance)
+- The harness ran end to end: scored 13 of 14 (one transient Groq 400, now handled), cost $0.00064 per job including
+  resampling, p50 latency 40 s (rate-limit waits), JSON results saved, acceptance verdict printed.
+- **Every job landed in `uncertain`** (coverage 0%): the strict fallback thresholds (green 0.92, yellow 0.75) turn any
+  dimension the model rates below 0.75 into a red flag, and self-reported confidences on mixed jobs were 0.6-0.75. This
+  is the "start strict, tune from the evals" case in the spec. Do NOT tune on pseudo-labels: tune
+  `decision.thresholds.fallback` from your real labels with a held-out third, using the per-bucket calibration table.
+- Daily shortlist dates are UTC days (the report header shows the date it used).

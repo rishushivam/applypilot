@@ -162,7 +162,10 @@ def shortlist(
     config: Path = ConfigOpt,
 ) -> None:
     """Show the day's shortlisted and uncertain jobs with reasons."""
-    d = date.fromisoformat(day) if day else datetime.now(UTC).date()
+    try:
+        d = date.fromisoformat(day) if day else datetime.now(UTC).date()
+    except ValueError as exc:
+        raise typer.BadParameter(f"--date must be YYYY-MM-DD, got {day!r}") from exc
     _shortlist(load(config), d, limit, save)
 
 
@@ -285,8 +288,8 @@ def eval_run(
     out.write_text(json.dumps([r.model_dump() for r in runs], indent=1), encoding="utf-8")
     typer.echo(f"\nSaved {out}")
     if record:
-        append_results(Path("docs") / "eval_results.md", runs, len(labeled))
-        typer.echo("Appended to docs/eval_results.md")
+        append_results(loaded.base_dir / "docs" / "eval_results.md", runs, len(labeled))
+        typer.echo(f"Appended to {loaded.base_dir / 'docs' / 'eval_results.md'}")
     verdicts = [passes_acceptance(r) for r in runs]
     if any(v is False for v in verdicts):
         raise typer.Exit(3)

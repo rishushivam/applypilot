@@ -59,6 +59,9 @@ class TierConfig(_Strict):
     capabilities: Capabilities = Capabilities()
     # sent as-is in the request body, e.g. {reasoning_effort: low} for reasoning models
     extra_params: dict[str, Any] = {}
+    max_retries: int = Field(
+        default=4, ge=0, le=20
+    )  # SDK retries on 429/5xx, honouring retry-after
 
     @model_validator(mode="after")
     def _check(self) -> Self:

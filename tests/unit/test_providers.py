@@ -152,3 +152,33 @@ def test_anthropic_wraps_sdk_errors_and_passes_extra_params() -> None:
     c.messages.create = raise_err
     with pytest.raises(ProviderError):
         AnthropicAdapter(client=c).complete(_req())
+
+
+def test_openai_bad_request_about_json_is_flagged_as_a_format_error() -> None:
+    import httpx2 as sdk_httpx  # the openai SDK is built on httpx2
+    import openai
+
+    from applypilot.llm.client import ProviderError
+
+    c = _OpenAI()
+
+    def bad_json(**_: Any) -> Any:
+        req = sdk_httpx.Request("POST", "https://x/y")
+        raise openai.BadRequestError(
+            "Failed to generate JSON", response=sdk_httpx.Response(400, request=req), body=None
+        )
+
+    def bad_other(**_: Any) -> Any:
+        req = sdk_httpx.Request("POST", "https://x/y")
+        raise openai.BadRequestError(
+            "model not found", response=sdk_httpx.Response(400, request=req), body=None
+        )
+
+    c.chat.completions.create = bad_json
+    with pytest.raises(ProviderError) as e1:
+        OpenAICompatAdapter(client=c).complete(_req())
+    assert e1.value.format_error is True
+    c.chat.completions.create = bad_other
+    with pytest.raises(ProviderError) as e2:
+        OpenAICompatAdapter(client=c).complete(_req())
+    assert e2.value.format_error is False

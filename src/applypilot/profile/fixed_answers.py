@@ -48,6 +48,10 @@ class FixedAnswers(BaseModel):
         out += [f"extra.{k}" for k in self.extra]
         return out
 
+    def sensitive_values(self) -> list[str]:
+        """Every answered value, for the privacy guard that keeps them off third-party APIs."""
+        return [v for k in self.keys() if (v := self.get(k))]
+
     def get(self, key: str) -> str | None:
         """Look up by canonical key, e.g. 'work_authorization' or 'demographics.gender'."""
         if key.startswith("demographics."):

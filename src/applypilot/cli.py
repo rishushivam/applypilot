@@ -9,16 +9,15 @@ from pathlib import Path
 
 import typer
 
+from applypilot.cli_common import ConfigOpt as ConfigOptShared
+from applypilot.cli_common import load as load_shared
+from applypilot.cli_common import session_factory as session_factory_shared
+from applypilot.cli_pipeline import daily, discover, eval_app, score, shortlist
 from applypilot.core.config import LoadedConfig, load_config
 from applypilot.core.costs import CostGuard, DbCostRecorder
 from applypilot.core.db import (
-    make_engine,
-    make_session_factory,
     session_scope,
-    sqlite_url,
-    upgrade,
 )
-from applypilot.core.logging import configure_logging
 from applypilot.core.paths import detect_chrome
 from applypilot.llm.client import CallRecorder, LLMClient
 from applypilot.profile.parser import (
@@ -109,18 +108,12 @@ def run() -> None:
 
 profile_app = typer.Typer(no_args_is_help=True, help="Parse, review and save your profile.")
 app.add_typer(profile_app, name="profile")
+for _fn in (discover, score, shortlist, daily):  # top-level: `applypilot discover` etc.
+    app.command(_fn.__name__)(_fn)
+app.add_typer(eval_app, name="eval")
 
-ConfigOpt = typer.Option(Path("config.yaml"), "--config", help="Path to config.yaml")
-
-
-def _load(config: Path) -> LoadedConfig:
-    if not config.exists():
-        typer.echo(f"{config} not found: copy config.example.yaml to config.yaml first.", err=True)
-        raise typer.Exit(1)
-    loaded = load_config(config, env_file=config.parent / ".env")
-    configure_logging(loaded.secrets.values())
-    loaded.data_dir.mkdir(parents=True, exist_ok=True)
-    return loaded
+ConfigOpt = ConfigOptShared
+_load = load_shared
 
 
 def _build_llm(loaded: LoadedConfig, recorder: CallRecorder | None) -> LLMClient:
@@ -133,10 +126,7 @@ def _draft_path(loaded: LoadedConfig) -> Path:
     return loaded.data_dir / "inbox" / "profile_draft.json"
 
 
-def _factory(loaded: LoadedConfig):  # type: ignore[no-untyped-def]
-    url = sqlite_url(loaded.data_dir / "db.sqlite")
-    upgrade(url)
-    return make_session_factory(make_engine(url))
+_factory = session_factory_shared
 
 
 @profile_app.command("parse")

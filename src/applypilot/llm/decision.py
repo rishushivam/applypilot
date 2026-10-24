@@ -471,6 +471,7 @@ def build_decision_client(
     jev_factory: JevFactory | None = None,
     recorder: CallRecorder | None = None,
     on_decision: Callable[[DecisionRecord], None] | None = None,
+    forbidden: Sequence[str] = (),
 ) -> DecisionClient:
     """Wire the selector. No Jev key (or no Jev adapter yet) means fallback only, never an error."""
     cfg = loaded.config.decision
@@ -486,7 +487,13 @@ def build_decision_client(
     else:
         jev = jev_factory(cfg.jev, key.get_secret_value())
     return DecisionClient(
-        cfg, fallback, jev, recorder=recorder, on_decision=on_decision, startup_reason=reason
+        cfg,
+        fallback,
+        jev,
+        recorder=recorder,
+        on_decision=on_decision,
+        startup_reason=reason,
+        forbidden=forbidden,
     )
 
 

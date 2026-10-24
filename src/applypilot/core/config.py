@@ -91,7 +91,8 @@ class Thresholds(_Strict):
 
 
 class JevConfig(_Strict):
-    base_url: str | None = None
+    base_url: str | None = None  # default https://api.typesafe.ai; a gateway route sets its own
+    path: str = "/v1/systemone"
     api_key_env: str = "JEV_API_KEY"
     model: str = "jev-latest"
     timeout_s: float = Field(default=10.0, gt=0)

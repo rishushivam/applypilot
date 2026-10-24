@@ -1,0 +1,89 @@
+# Copy to config.yaml. Behaviour lives here; secrets live in .env (never here).
+score_threshold: 70
+daily_apply_cap: 15
+daily_spend_cap_usd: 2.0
+per_job_token_budget: 150000
+dry_run: true
+agent_step_cap: 25
+discovery_time: "07:00"
+
+# Groq preset (OpenAI-compatible API). Copy to config.yaml and put GROQ_API_KEY in .env.
+# Model ids and prices are from third-party price lists (2026-10-25) - check console.groq.com before
+# trusting cost reports. Cached input assumed at 50% off. structured_output is false on purpose:
+# the client asks for JSON, validates it with Pydantic and retries, which works on every model.
+# After a live test you can set it true for gpt-oss models (Groq supports json_schema there).
+tiers:
+  score:
+    provider: openai_compat
+    model: llama-3.1-8b-instant
+    base_url: https://api.groq.com/openai/v1
+    api_key_env: GROQ_API_KEY
+    input_price_per_mtok: 0.05
+    output_price_per_mtok: 0.08
+    cached_input_price_per_mtok: 0.025
+    temperature: 0.0
+  map:
+    provider: openai_compat
+    model: llama-3.1-8b-instant
+    base_url: https://api.groq.com/openai/v1
+    api_key_env: GROQ_API_KEY
+    input_price_per_mtok: 0.05
+    output_price_per_mtok: 0.08
+    cached_input_price_per_mtok: 0.025
+    temperature: 0.0
+  tailor:
+    provider: openai_compat
+    model: openai/gpt-oss-120b
+    base_url: https://api.groq.com/openai/v1
+    api_key_env: GROQ_API_KEY
+    input_price_per_mtok: 0.15
+    output_price_per_mtok: 0.60
+    cached_input_price_per_mtok: 0.075
+  agent:
+    provider: openai_compat
+    model: openai/gpt-oss-120b
+    base_url: https://api.groq.com/openai/v1
+    api_key_env: GROQ_API_KEY
+    input_price_per_mtok: 0.15
+    output_price_per_mtok: 0.60
+    cached_input_price_per_mtok: 0.075
+  parse:
+    provider: openai_compat
+    model: openai/gpt-oss-120b
+    base_url: https://api.groq.com/openai/v1
+    api_key_env: GROQ_API_KEY
+    input_price_per_mtok: 0.15
+    output_price_per_mtok: 0.60
+    cached_input_price_per_mtok: 0.075
+
+decision:
+  backend: auto          # auto | jev | fallback. auto = Jev only if a key exists AND the task is approved
+  jev_tasks: []          # tasks approved for Jev after evals: score, intake, field_map, options, agent_step, tailor_select, guardrail
+  shadow_mode: false     # true = also ask Jev on non-approved tasks and log both answers (sends data to Jev)
+  max_state_tokens: 24000   # Jev context is 32k; keep headroom
+  jev:
+    base_url: null       # set only if you choose a gateway route (OpenRouter / Cloudflare)
+    api_key_env: JEV_API_KEY
+    model: jev-latest
+    timeout_s: 10
+    input_price_per_mtok: 0.042
+  breaker:
+    failure_threshold: 5
+    cooldown_s: 300
+  thresholds:            # confidence >= green -> green, >= yellow -> yellow, else red
+    jev: {green: 0.85, yellow: 0.60}
+    fallback: {green: 0.92, yellow: 0.75}   # stricter than jev
+
+search:
+  roles: []
+  locations: []
+  seniority: []
+  excluded_keywords: []
+  excluded_companies: []
+boards:
+  greenhouse: []
+  lever: []
+  ashby: []
+paths:
+  data_dir: data
+  chrome_path: null

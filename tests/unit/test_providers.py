@@ -104,3 +104,17 @@ def test_factory_fails_clearly_without_key() -> None:
     loaded = load_config(ROOT / "config.example.yaml", environ={})
     with pytest.raises(ConfigError, match="ANTHROPIC_API_KEY"):
         build_llm_client(loaded)
+
+
+def test_groq_preset_loads_and_builds_a_client() -> None:
+    loaded = load_config(ROOT / "config.groq.example.yaml", environ={"GROQ_API_KEY": "gsk_x"})
+    t = loaded.config.tiers
+    assert t.parse.provider == "openai_compat" and "groq.com" in (t.parse.base_url or "")
+    assert t.parse.api_key_env == "GROQ_API_KEY"
+    assert build_llm_client(loaded) is not None
+
+
+def test_openai_compat_with_configured_key_var_fails_when_missing() -> None:
+    loaded = load_config(ROOT / "config.groq.example.yaml", environ={})
+    with pytest.raises(ConfigError, match="GROQ_API_KEY"):
+        build_llm_client(loaded)

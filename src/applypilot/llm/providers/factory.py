@@ -17,8 +17,8 @@ def build_adapter(tier: str, cfg: TierConfig, loaded: LoadedConfig) -> ProviderA
             api_key=loaded.api_key_for(tier).get_secret_value(), base_url=cfg.base_url
         )
     if cfg.provider in ("openai", "openai_compat"):
-        if cfg.provider == "openai" and key is None:
-            loaded.api_key_for(tier)  # raises ConfigError with the variable name
+        if cfg.api_key_env and key is None:
+            loaded.api_key_for(tier)  # raises ConfigError naming the missing variable
         return OpenAICompatAdapter(
             api_key=key.get_secret_value() if key else None, base_url=cfg.base_url
         )

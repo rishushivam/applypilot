@@ -7,6 +7,7 @@ dry_run: true
 agent_step_cap: 25
 discovery_time: "07:00"
 
+# Using Groq (or any OpenAI-compatible API)? See config.groq.example.yaml - only this block changes.
 # Tiers: model names and per-million-token prices come from config only.
 # Prices below are Anthropic list prices checked 2026-10-24 (claude-api skill table);
 # cached_input for haiku is assumed at 0.1x input - verify before relying on cost reports.

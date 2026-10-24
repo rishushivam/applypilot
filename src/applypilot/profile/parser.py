@@ -1,0 +1,241 @@
+"""Resume text -> Profile draft. The saved, user-reviewed profile is the only source of truth."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from applypilot.core.models import ProfileVersion, utcnow_iso
+from applypilot.llm.client import LLMClient, load_prompt, wrap_untrusted
+from applypilot.llm.types import Message
+from applypilot.profile.schema import (
+    Bullet,
+    Contact,
+    Education,
+    Experience,
+    Link,
+    Profile,
+    Project,
+    Skill,
+    slug,
+)
+
+DATE_PATTERN = r"^\d{4}(-(0[1-9]|1[0-2]))?$"
+
+
+class ProfileNotConfirmed(RuntimeError):
+    pass
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ParsedExperience(_Strict):
+    company: str = Field(min_length=1)
+    role: str = Field(min_length=1)
+    start: str = Field(pattern=DATE_PATTERN)
+    end: str | None = Field(default=None, pattern=DATE_PATTERN)
+    location: str | None = None
+    bullets: list[str] = []
+
+
+class ParsedProject(_Strict):
+    name: str = Field(min_length=1)
+    description: str | None = None
+    bullets: list[str] = []
+
+
+class ParsedEducation(_Strict):
+    institution: str = Field(min_length=1)
+    degree: str = Field(min_length=1)
+    field: str | None = None
+    start: str | None = Field(default=None, pattern=DATE_PATTERN)
+    end: str | None = Field(default=None, pattern=DATE_PATTERN)
+
+
+class ParsedSkill(_Strict):
+    name: str = Field(min_length=1)
+    used_in: list[str] = []
+
+
+class ParsedLink(_Strict):
+    label: str = Field(min_length=1)
+    url: str = Field(min_length=1)
+
+
+class ParsedResume(_Strict):
+    """What the parse-tier model returns. Ids are assigned by code, never by the model."""
+
+    contact: Contact
+    links: list[ParsedLink] = []
+    experiences: list[ParsedExperience] = []
+    projects: list[ParsedProject] = []
+    education: list[ParsedEducation] = []
+    skills: list[ParsedSkill] = []
+
+
+class ProfileDraft(_Strict):
+    profile: Profile
+    warnings: list[str] = []
+    unlinked_skills: list[str] = []
+
+
+def _norm(text: str) -> str:
+    return re.sub(r"[^a-z0-9%$+#.]+", " ", text.lower()).strip()
+
+
+def _mentions(haystack: str, needle: str) -> bool:
+    n = _norm(needle)
+    return bool(n) and re.search(rf"(?<![a-z0-9]){re.escape(n)}(?![a-z0-9])", haystack) is not None
+
+
+def _unique_id(base: str, used: set[str], fallback: str) -> str:
+    base = base or fallback
+    cand, i = base, 2
+    while cand in used:
+        cand = f"{base}-{i}"
+        i += 1
+    used.add(cand)
+    return cand
+
+
+def _bullets(texts: list[str]) -> list[Bullet]:
+    return [Bullet(id=f"b{i}", text=t) for i, t in enumerate(texts, 1)]
+
+
+def build_draft(parsed: ParsedResume, resume_text: str) -> ProfileDraft:
+    """Pure: assign ids, link skills by text evidence, and flag anything not in the resume."""
+    source = _norm(resume_text)
+    warnings: list[str] = []
+
+    def check(kind: str, text: str) -> None:
+        if _norm(text) not in source:
+            warnings.append(f"{kind} not found in resume text: {text!r}")
+
+    used: set[str] = set()
+    experiences: list[Experience] = []
+    exp_text: dict[str, str] = {}
+    for e in parsed.experiences:
+        check("company", e.company)
+        check("role", e.role)
+        for b in e.bullets:
+            check("bullet", b)
+        eid = _unique_id(slug(e.company), used, "exp")
+        experiences.append(
+            Experience(
+                id=eid, company=e.company, role=e.role, start=e.start, end=e.end,
+                location=e.location, bullets=_bullets(e.bullets),
+            )
+        )  # fmt: skip
+        exp_text[eid] = _norm(" ".join([e.role, *e.bullets]))
+
+    proj_used: set[str] = set()
+    projects: list[Project] = []
+    proj_text: dict[str, str] = {}
+    for p in parsed.projects:
+        check("project", p.name)
+        for b in p.bullets:
+            check("bullet", b)
+        pid = _unique_id(slug(p.name), proj_used, "proj")
+        projects.append(
+            Project(id=pid, name=p.name, description=p.description, bullets=_bullets(p.bullets))
+        )
+        proj_text[pid] = _norm(" ".join([p.name, p.description or "", *p.bullets]))
+
+    edu_used: set[str] = set()
+    education: list[Education] = []
+    for ed in parsed.education:
+        check("institution", ed.institution)
+        education.append(
+            Education(
+                id=_unique_id(slug(ed.institution), edu_used, "edu"),
+                institution=ed.institution, degree=ed.degree, field=ed.field,
+                start=ed.start, end=ed.end,
+            )
+        )  # fmt: skip
+
+    by_name = {e.company.lower(): e.id for e in experiences}
+    by_name.update({p.name.lower(): p.id for p in projects})
+    skills: list[Skill] = []
+    unlinked: list[str] = []
+    for s in parsed.skills:
+        check("skill", s.name)
+        exp_ids = {i for i, t in exp_text.items() if _mentions(t, s.name)}
+        proj_ids = {i for i, t in proj_text.items() if _mentions(t, s.name)}
+        for hint in s.used_in:  # the model's hint only counts if it names a real role/project
+            target = by_name.get(hint.lower())
+            if target in exp_text:
+                exp_ids.add(target)
+            elif target in proj_text:
+                proj_ids.add(target)
+        if not exp_ids and not proj_ids:
+            unlinked.append(s.name)
+            continue
+        skills.append(
+            Skill(
+                name=s.name,
+                experience_ids=[e.id for e in experiences if e.id in exp_ids],
+                project_ids=[p.id for p in projects if p.id in proj_ids],
+            )
+        )
+    profile = Profile(
+        contact=parsed.contact,
+        links=[Link(label=lk.label, url=lk.url) for lk in parsed.links],
+        experiences=experiences,
+        projects=projects,
+        education=education,
+        skills=skills,
+    )
+    return ProfileDraft(profile=profile, warnings=warnings, unlinked_skills=unlinked)
+
+
+def extract_text(path: Path) -> str:
+    suffix = path.suffix.lower()
+    if suffix in (".txt", ".md"):
+        return path.read_text()
+    if suffix == ".pdf":
+        from pypdf import PdfReader
+
+        return "\n".join(page.extract_text() or "" for page in PdfReader(path).pages)
+    raise ValueError(f"Unsupported resume type {suffix!r}; use .pdf, .txt or .md")
+
+
+def parse_resume(llm: LLMClient, resume_text: str) -> ProfileDraft:
+    result = llm.complete_structured(
+        "parse",
+        load_prompt("parse_profile"),
+        [Message(role="user", content=wrap_untrusted(resume_text))],
+        ParsedResume,
+        max_tokens=8000,
+        purpose="profile_parse",
+    )
+    return build_draft(result.parsed, resume_text)
+
+
+def save_draft_file(path: Path, draft: ProfileDraft) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(draft.model_dump_json(indent=2))
+
+
+def load_draft(path: Path) -> ProfileDraft:
+    return ProfileDraft.model_validate_json(path.read_text())
+
+
+def save_profile(session: Session, profile: Profile, confirmed: bool) -> int:
+    """Append a new profile version. Refuses unless the user explicitly confirmed."""
+    if not confirmed:
+        raise ProfileNotConfirmed("profile must be reviewed and explicitly confirmed before saving")
+    row = ProfileVersion(json=profile.model_dump_json(), created_at=utcnow_iso())
+    session.add(row)
+    session.flush()
+    return row.id
+
+
+def load_latest_profile(session: Session) -> Profile | None:
+    row = session.scalars(select(ProfileVersion).order_by(ProfileVersion.id.desc())).first()
+    return Profile.model_validate_json(row.json) if row else None

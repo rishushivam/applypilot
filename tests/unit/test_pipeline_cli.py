@@ -213,7 +213,7 @@ def test_score_scores_new_jobs_and_applies_targets_and_privacy_guard(env: dict[s
     r = run(env, "score")
     assert r.exit_code == 0, r.output
     assert "Scored 2: shortlisted 2" in r.output
-    assert "Citizen of Somewhere" in env["forbidden"]  # FixedAnswers never reach a model
+    assert env["forbidden"] == {"work_authorization": "Citizen of Somewhere"}  # guarded by key name
     with session_scope(env["factory"]) as s:
         assert {j.state for j in s.query(Job).all()} == {"shortlisted"}
 

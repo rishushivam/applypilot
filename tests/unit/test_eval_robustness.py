@@ -1337,3 +1337,101 @@ def test_subset_runs_have_their_own_base_rate_and_max_lift(env: dict[str, Any]) 
     assert "base rate 75%" in format_run(india, 70) and "maximum possible lift 4.00x" in format_run(
         other, 70
     )
+
+
+# ================= privacy guard: names, not values; exemption for what the profile already says =====
+
+
+def test_forbidden_values_exempts_values_the_profile_already_discloses() -> None:
+    from applypilot.cli_pipeline import forbidden_values
+    from applypilot.profile.fixed_answers import FixedAnswers
+
+    fa = FixedAnswers.model_validate(
+        {
+            "work_authorization": "SECRET-AUTH-VALUE",
+            "extra": {
+                "previously_employed_by_company": "Policybazaar",
+                "visa": "Never-Mentioned-Visa",
+            },
+        }
+    )
+    guarded, exempt = forbidden_values(
+        fa, ["sk-secret-key"], '{"experience": [{"company": "Policybazaar"}]}'
+    )
+    assert exempt == ["extra.previously_employed_by_company"]  # names only
+    assert set(guarded) == {"work_authorization", "extra.visa", "secret #1"}
+    assert "Policybazaar" not in guarded.values()  # the disclosed value is not guarded
+    assert (
+        guarded["work_authorization"] == "SECRET-AUTH-VALUE"
+    )  # a value the profile does not contain stays blocked
+
+
+def test_the_guard_message_names_the_protected_key_and_never_the_value() -> None:
+    from applypilot.llm.decision import PrivacyViolation
+
+    fake = FakeDecisionClient(responder=good())
+    dc = DecisionClient(
+        DecisionConfig(), fake, None, forbidden={"work_authorization": "Top-Secret-Status"}
+    )
+    q = NoulQuestion(id="n", statement="applicant has Top-Secret-Status clearance")
+    with pytest.raises(PrivacyViolation) as e:
+        dc.decide(DecisionTask.SCORE, "text", [q])
+    assert "work_authorization" in str(e.value) and "Top-Secret-Status" not in str(e.value)
+    assert fake.calls == []  # nothing was sent anywhere
+
+
+def test_a_disclosed_value_no_longer_blocks_scoring_end_to_end(env: dict[str, Any]) -> None:
+    from applypilot.profile.parser import save_profile
+
+    prof = Profile.model_validate(
+        {
+            "contact": {"name": "J", "email": "j@x.io"},
+            "experiences": [
+                {
+                    "id": "pb",
+                    "company": "Policybazaar",
+                    "role": "Engineer",
+                    "start": "2024-01",
+                    "bullets": [],
+                }
+            ],
+            "skills": [{"name": "Python", "experience_ids": ["pb"]}],
+        }
+    )
+    with session_scope(env["factory"]) as s:
+        save_profile(s, prof, confirmed=True)
+    (env["root"] / "data" / "fixed_answers.yaml").write_text(
+        "extra:\n  previously_employed_by_company: Policybazaar\nrelocation: Open to relocate anywhere\n"
+    )
+    # the real guard, not the test double
+    import applypilot.cli_pipeline as cp
+
+    seen: dict[str, Any] = {}
+
+    def capture(
+        loaded: Any, recorder: Any, forbidden: dict[str, str], backend: Any
+    ) -> DecisionClient:
+        seen["forbidden"] = forbidden
+        return DecisionClient(DecisionConfig(), CountingBackend(), None, forbidden=forbidden)
+
+    import pytest as _pt
+
+    mp = _pt.MonkeyPatch()
+    mp.setattr(cp, "_build_decisions", capture)
+    try:
+        seed_scored(env, [post(1)], ["uncertain"])
+        r = run(env, "eval", "sample", "--n", "1")
+        assert r.exit_code == 0
+        path = env["root"] / "data" / "labels" / "to_label.csv"
+        rows = list(csv.DictReader(path.open()))
+        rows[0]["label"] = "yes"
+        with path.open("w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(rows[0]))
+            w.writeheader()
+            w.writerows(rows)
+        out = run(env, "eval", "run")
+    finally:
+        mp.undo()
+    assert "extra.previously_employed_by_company" in out.output and "Policybazaar" not in out.output
+    assert set(seen["forbidden"]) == {"relocation"}
+    assert "scored 1/1" in out.output or "scored 1" in out.output

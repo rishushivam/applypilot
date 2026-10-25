@@ -251,12 +251,18 @@ class DecisionClient:
         on_decision: Callable[[DecisionRecord], None] | None = None,
         clock: Callable[[], float] = time.monotonic,
         startup_reason: str | None = None,
-        forbidden: Sequence[str] = (),
+        forbidden: Sequence[str] | Mapping[str, str] = (),
     ) -> None:
         if config.backend == "jev" and jev is None:
             raise ConfigError("decision.backend=jev needs a Jev key (set the variable and retry)")
         self._cfg = config
-        self._forbidden = [f.lower() for f in forbidden if len(f.strip()) >= 4]
+        pairs = (
+            list(forbidden.items())
+            if isinstance(forbidden, Mapping)
+            else [("protected value", v) for v in forbidden]
+        )
+        # label -> lowercase value. Labels are key NAMES (for messages); values are never reported.
+        self._forbidden = [(k, v.lower()) for k, v in pairs if len(v.strip()) >= 4]
         self._fallback = fallback
         self._jev = None if config.backend == "fallback" else jev
         self._recorder = recorder
@@ -316,8 +322,11 @@ class DecisionClient:
             if isinstance(state, Mapping):
                 trusted.append(list(state.items())[:-1])
             blob = json.dumps(trusted, default=str, ensure_ascii=False).lower()
-            if any(f in blob for f in self._forbidden):
-                raise PrivacyViolation("request contains a value that must stay local")
+            for label, value in self._forbidden:
+                if value in blob:
+                    raise PrivacyViolation(
+                        f"request contains a value that must stay local (protected: {label})"
+                    )
         if estimate_tokens(state) > self._cfg.max_state_tokens:
             raise StateTooLarge(
                 f"state is ~{estimate_tokens(state)} tokens; limit {self._cfg.max_state_tokens}"
@@ -475,7 +484,7 @@ def build_decision_client(
     jev_factory: JevFactory | None = None,
     recorder: CallRecorder | None = None,
     on_decision: Callable[[DecisionRecord], None] | None = None,
-    forbidden: Sequence[str] = (),
+    forbidden: Sequence[str] | Mapping[str, str] = (),
 ) -> DecisionClient:
     """Wire the selector. No Jev key (or no Jev adapter yet) means fallback only, never an error."""
     cfg = loaded.config.decision

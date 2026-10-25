@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 
 from applypilot.core.config import DecisionTask, LoadedConfig
 from applypilot.llm.client import CallRecorder
@@ -16,7 +16,7 @@ def build_decisions(
     loaded: LoadedConfig,
     recorder: CallRecorder | None = None,
     on_decision: Callable[[DecisionRecord], None] | None = None,
-    forbidden: Sequence[str] = (),
+    forbidden: Sequence[str] | Mapping[str, str] = (),
     backend_override: str | None = None,
 ) -> DecisionClient:
     """backend_override: 'fallback' or 'jev' forces one backend (used by `eval run`)."""

@@ -39,10 +39,10 @@ from applypilot.evals.runner import BackendRun, run_backend
 from applypilot.evals.split import is_india, subset_run
 from applypilot.evals.suggest import suggest
 from applypilot.llm.decision import DecisionClient, DecisionError
-from applypilot.profile.fixed_answers import load_fixed_answers
+from applypilot.profile.fixed_answers import FixedAnswers, load_fixed_answers
 from applypilot.profile.parser import load_draft, load_latest_profile
 from applypilot.profile.schema import Profile
-from applypilot.scoring.profile_summary import effective_profile
+from applypilot.scoring.profile_summary import effective_profile, profile_summary
 from applypilot.scoring.report import build_report, format_report
 from applypilot.scoring.scorer import JobScorer, rubric_version, score_pending
 
@@ -54,7 +54,7 @@ eval_app = typer.Typer(
 def _build_decisions(
     loaded: LoadedConfig,
     recorder: DbCostRecorder | None,
-    forbidden: list[str],
+    forbidden: dict[str, str],
     backend: str | None,
 ) -> DecisionClient:
     from applypilot.llm.stack import build_decisions
@@ -88,9 +88,42 @@ def _profile(loaded: LoadedConfig, session_factory_: object, use_draft: bool) ->
     raise typer.Exit(1)
 
 
-def _forbidden(loaded: LoadedConfig) -> list[str]:
+def forbidden_values(
+    fixed: FixedAnswers, secrets: list[str], disclosed: str
+) -> tuple[dict[str, str], list[str]]:
+    """Values that must never reach a model, keyed by NAME for error messages.
+
+    A fixed answer whose value already appears in `disclosed` (the profile text we send on purpose,
+    for example a company name that is both an answer and an employer in the profile) is not
+    blocked: the request cannot reveal more than the profile already does. Returns the guarded
+    values and the key names that were exempted (names only, never values).
+    """
+    guarded: dict[str, str] = {}
+    exempt: list[str] = []
+    low = disclosed.lower()
+    for key in list(fixed.keys()):  # FixedAnswers.keys() is a method, not a dict view
+        value = fixed.get(key)
+        if not value:
+            continue
+        if value.lower() in low:
+            exempt.append(key)
+        else:
+            guarded[key] = value
+    for i, secret in enumerate(secrets):
+        guarded[f"secret #{i + 1}"] = secret
+    return guarded, exempt
+
+
+def _forbidden(loaded: LoadedConfig, disclosed: str = "") -> dict[str, str]:
     fa = load_fixed_answers(loaded.data_dir / "fixed_answers.yaml")
-    return [*fa.sensitive_values(), *loaded.secrets.values()]
+    guarded, exempt = forbidden_values(fa, loaded.secrets.values(), disclosed)
+    if exempt:
+        typer.echo(
+            "NOTE: these fixed answers also appear in your profile text, which is sent by design, "
+            f"so they are not blocked: {', '.join(exempt)}",
+            err=True,
+        )
+    return guarded
 
 
 def _make_scorer(
@@ -103,10 +136,10 @@ def _make_scorer(
         if with_recorder
         else None
     )
-    decisions = _build_decisions(loaded, recorder, _forbidden(loaded), backend)
-    return JobScorer(
-        decisions, effective_profile(profile, search), cfg.scoring, cfg.score_threshold
-    )
+    effective = effective_profile(profile, search)
+    disclosed = json.dumps(profile_summary(effective, date.today()), ensure_ascii=False)
+    decisions = _build_decisions(loaded, recorder, _forbidden(loaded, disclosed), backend)
+    return JobScorer(decisions, effective, cfg.scoring, cfg.score_threshold)
 
 
 def discover(config: Path = ConfigOpt, data_dir: Path | None = DataDirOpt) -> None:

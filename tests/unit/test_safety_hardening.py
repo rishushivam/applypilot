@@ -115,6 +115,10 @@ PUBLIC = lambda _h: ["93.184.216.34"]  # noqa: E731
 
 def client(**kw: Any) -> Http:
     kw.setdefault("resolver", PUBLIC)
+    if (
+        kw.get("allowed_hosts", 1) is None
+    ):  # respx mocks by host: bypass the address-pinning transport
+        kw.setdefault("client", httpx.Client(follow_redirects=False))
     return Http(retries=0, sleep=lambda _s: None, **kw)
 
 

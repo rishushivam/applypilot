@@ -551,3 +551,69 @@ def test_link_intake_does_not_trust_proxy_environment_variables(
     Http(allowed_hosts=None, allow_http=True, trust_env=False)
     Http()
     assert seen == [False, True]
+
+
+# ---- step 3.5: the checked address is the connected address ---------------------------------------
+
+
+class _Recorder(httpx.BaseTransport):
+    def __init__(self) -> None:
+        self.seen: list[httpx.Request] = []
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        self.seen.append(request)
+        return httpx.Response(200, text="ok")
+
+
+def test_pinned_transport_connects_to_the_verified_address_with_the_original_name() -> None:
+    from applypilot.discovery.base import PinnedTransport
+
+    answers = [["93.184.216.34"]]
+    inner = _Recorder()
+    client = httpx.Client(transport=PinnedTransport(inner, lambda h: answers[0]))
+    client.get("https://jobs.example.com:8443/a?x=1")
+    sent = inner.seen[0]
+    assert sent.url.host == "93.184.216.34" and sent.url.port == 8443 and sent.url.path == "/a"
+    assert sent.headers["host"] == "jobs.example.com:8443"
+    assert sent.extensions["sni_hostname"] == "jobs.example.com"
+    answers[0] = ["10.0.0.9"]  # DNS now lies: the next request is refused, not redirected inward
+    with pytest.raises(httpx.ConnectError, match="non-public"):
+        client.get("https://jobs.example.com/b")
+    assert len(inner.seen) == 1
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [["127.0.0.1"], ["169.254.169.254"], ["93.184.216.34", "192.168.1.5"], ["fd00::1"], []],
+)
+def test_pinned_transport_refuses_any_non_public_answer(answer: list[str]) -> None:
+    from applypilot.discovery.base import PinnedTransport
+
+    inner = _Recorder()
+    client = httpx.Client(transport=PinnedTransport(inner, lambda h: answer))
+    with pytest.raises(httpx.ConnectError):
+        client.get("https://x.example/")
+    assert inner.seen == []
+
+
+def test_pinned_transport_handles_ip_literals_and_resolver_errors() -> None:
+    from applypilot.discovery.base import PinnedTransport
+
+    def boom(h: str) -> list[str]:
+        raise OSError("nxdomain")
+
+    inner = _Recorder()
+    with pytest.raises(httpx.ConnectError, match="cannot resolve"):
+        httpx.Client(transport=PinnedTransport(inner, boom)).get("https://nope.example/")
+    with pytest.raises(httpx.ConnectError, match="non-public"):
+        httpx.Client(transport=PinnedTransport(inner, boom)).get("http://127.0.0.1:9/")
+    httpx.Client(transport=PinnedTransport(inner, boom)).get("https://93.184.216.34/ok")
+    assert inner.seen[0].url.host == "93.184.216.34"
+
+
+def test_link_intake_clients_are_pinned_and_ats_clients_are_not() -> None:
+    from applypilot.discovery.base import PinnedTransport
+
+    intake = Http(allowed_hosts=None, allow_http=True, trust_env=False)
+    assert isinstance(intake._client._transport, PinnedTransport)
+    assert not isinstance(Http()._client._transport, PinnedTransport)

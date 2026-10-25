@@ -170,6 +170,8 @@ class FormBrowser:
         self._profile_dir = profile_dir
         self._chrome = chrome_path or detect_chrome()
         self._headless = headless
+        self._allow_local = allow_local
+        self._resolver = resolver
         self.guard = Guard(allow_local, resolver)
         self._pw: Playwright | None = None
         self._ctx: BrowserContext | None = None
@@ -177,12 +179,43 @@ class FormBrowser:
         self._form: Locator | None = None  # the <form> that holds the fields we filled
 
     def __enter__(self) -> FormBrowser:
-        from playwright.sync_api import Error, sync_playwright
+        """Start Playwright only; Chrome itself starts at the first `open`, because the address of
+        the application host is pinned on its command line (see `chrome_args`)."""
+        from playwright.sync_api import sync_playwright
 
         if self._chrome is None:
             raise BrowserError("Chrome was not found; set paths.chrome_path in config.yaml")
         self._profile_dir.mkdir(parents=True, exist_ok=True)
         self._pw = sync_playwright().start()
+        return self
+
+    def pin_for(self, url: str) -> tuple[str, str] | None:
+        """(host, ip) to pin for this URL: the public IPv4 we just verified. None when pinning does
+        not apply (local test hosts, IP literals, IPv6-only names)."""
+        host = (urlsplit(url).hostname or "").lower()
+        if self._allow_local or not host or re.fullmatch(r"[\d.:a-f]+", host):
+            return None
+        try:
+            addrs = self._resolver(host)
+        except OSError:
+            return None
+        v4 = [a for a in addrs if ":" not in a and is_public_address(a)]
+        return (host, v4[0]) if v4 and all(is_public_address(a) for a in addrs) else None
+
+    @staticmethod
+    def chrome_args(pin: tuple[str, str] | None) -> list[str]:
+        """Chrome's command line. `MAP host ip` makes Chrome connect to the address we verified, so
+        a DNS answer that changes between our check and Chrome's lookup cannot redirect the
+        application page to a private address."""
+        args = ["--disable-dev-shm-usage"]
+        if pin is not None:
+            args.append(f"--host-resolver-rules=MAP {pin[0]} {pin[1]}")
+        return args
+
+    def _launch(self, pin: tuple[str, str] | None) -> None:
+        from playwright.sync_api import Error
+
+        assert self._pw is not None  # noqa: S101 - set by __enter__
         try:
             self._ctx = self._pw.chromium.launch_persistent_context(
                 str(self._profile_dir),
@@ -191,10 +224,9 @@ class FormBrowser:
                 viewport={"width": 1280, "height": 1600},
                 accept_downloads=False,
                 service_workers="block",  # a service worker could fetch around the request guard
-                args=["--disable-dev-shm-usage"],
+                args=self.chrome_args(pin),
             )
         except Error as exc:
-            self._pw.stop()
             raise BrowserError(
                 f"could not start Chrome with profile {self._profile_dir} "
                 f"(is another Chrome using it?): {str(exc)[:200]}"
@@ -203,7 +235,6 @@ class FormBrowser:
         self._ctx.route("**/*", self._route)
         self._ctx.route_web_socket("**/*", self._route_ws)
         self._page = self._ctx.new_page()
-        return self
 
     def __exit__(
         self, et: type[BaseException] | None, ev: BaseException | None, tb: TracebackType | None
@@ -241,6 +272,8 @@ class FormBrowser:
         parts = urlsplit(url)
         if not self.guard.allows(url):
             raise Blocked("blocked", f"refused: {parts.hostname} is not a public address")
+        if self._ctx is None:
+            self._launch(self.pin_for(url))
         try:
             resp = self.page.goto(url, wait_until="load", timeout=NAV_TIMEOUT_MS)
         except Error as exc:

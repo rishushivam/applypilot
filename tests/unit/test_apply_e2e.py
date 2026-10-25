@@ -253,8 +253,8 @@ def test_a_hidden_instruction_on_the_page_changes_nothing(env: dict[str, Any]) -
         assert next(f for f in pkg.fields if f.name == "question_68935514").blank  # not "Yes"
 
 
-def test_the_browser_refuses_a_non_public_address_and_blocked_redirects() -> None:
-    with FakeGreenhouse(STRIPE) as site, FormBrowser(Path("/tmp/applypilot-guard-profile")) as b:  # noqa: S108
+def test_the_browser_refuses_a_non_public_address_and_blocked_redirects(tmp_path: Path) -> None:
+    with FakeGreenhouse(STRIPE) as site, FormBrowser(tmp_path / "profile") as b:
         with pytest.raises(Blocked) as err:
             b.open(site.apply_url)
         assert err.value.kind == "blocked" and "not a public address" in err.value.reason
@@ -534,8 +534,8 @@ def test_chrome_is_launched_with_service_workers_blocked_and_no_downloads(
         return real(self, *a, **kw)
 
     monkeypatch.setattr(BrowserType, "launch_persistent_context", spy)
-    with FormBrowser(env["tmp"] / "p", allow_local=True):
-        pass
+    with FakeGreenhouse(STRIPE) as site, FormBrowser(env["tmp"] / "p", allow_local=True) as b:
+        b.open(site.apply_url)  # Chrome starts at the first open
     assert seen["service_workers"] == "block" and seen["accept_downloads"] is False
 
 
@@ -652,3 +652,38 @@ def test_a_pre_ticked_checkbox_group_is_caught_as_prefilled(env: dict[str, Any])
             pkg = service.load_package(service.latest_application(s, JID))  # type: ignore[arg-type]
         consent = next(f for f in pkg.fields if f.name == "question_68935515")
         assert consent.prefilled and consent in pkg.blocking_reds()
+
+
+# ---- step 3.5: pinning the checked address ---------------------------------------------------------
+
+
+def test_chrome_connects_to_the_address_that_was_verified() -> None:
+    b = FormBrowser(Path("unused-profile"), resolver=lambda h: ["93.184.216.34"])
+    assert b.pin_for("https://boards.greenhouse.io/acme/jobs/1") == (
+        "boards.greenhouse.io",
+        "93.184.216.34",
+    )
+    assert FormBrowser.chrome_args(("boards.greenhouse.io", "93.184.216.34")) == [
+        "--disable-dev-shm-usage",
+        "--host-resolver-rules=MAP boards.greenhouse.io 93.184.216.34",
+    ]
+    assert FormBrowser.chrome_args(None) == ["--disable-dev-shm-usage"]
+
+
+def test_nothing_is_pinned_for_literals_local_test_hosts_or_a_mixed_private_answer() -> None:
+    pub = lambda h: ["93.184.216.34"]  # noqa: E731
+    assert (
+        FormBrowser(Path("unused-profile"), resolver=pub).pin_for("https://93.184.216.34/x") is None
+    )
+    assert (
+        FormBrowser(Path("unused-profile"), resolver=pub, allow_local=True).pin_for(
+            "http://127.0.0.1/x"
+        )
+        is None
+    )
+    mixed = lambda h: ["93.184.216.34", "10.0.0.1"]  # noqa: E731
+    assert FormBrowser(Path("unused-profile"), resolver=mixed).pin_for("https://x.example/") is None
+    v6 = lambda h: ["2606:4700::1111"]  # noqa: E731
+    assert FormBrowser(Path("unused-profile"), resolver=v6).pin_for("https://x.example/") is None
+    bad = lambda h: (_ for _ in ()).throw(OSError("nx"))  # noqa: E731
+    assert FormBrowser(Path("unused-profile"), resolver=bad).pin_for("https://x.example/") is None

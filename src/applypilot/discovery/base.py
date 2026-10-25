@@ -179,6 +179,41 @@ class FetchedPage(BaseModel):
     text: str
 
 
+class PinnedTransport(httpx.BaseTransport):
+    """Resolve the host, require every answer to be public, and connect to THAT address.
+
+    The request goes to the IP we just verified (with the original Host header and TLS server name),
+    so a DNS answer that changes between "check" and "connect" cannot send it to a private address.
+    Used for link intake, where the host is arbitrary."""
+
+    def __init__(
+        self, inner: httpx.BaseTransport | None = None, resolver: Resolver = _system_resolver
+    ) -> None:
+        self._inner = inner or httpx.HTTPTransport()
+        self._resolver = resolver
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        host = request.url.host
+        try:
+            ipaddress.ip_address(host)
+            addrs = [host]
+        except ValueError:
+            try:
+                addrs = self._resolver(host)
+            except OSError as exc:
+                raise httpx.ConnectError(f"cannot resolve {host}: {exc}") from exc
+        if not addrs or not all(is_public_address(a) for a in addrs):
+            raise httpx.ConnectError(f"blocked: {host} resolves to a non-public address")
+        port = f":{request.url.port}" if request.url.port else ""
+        request.headers["Host"] = f"{host}{port}"
+        request.extensions = {**request.extensions, "sni_hostname": host}
+        request.url = request.url.copy_with(host=addrs[0])
+        return self._inner.handle_request(request)
+
+    def close(self) -> None:
+        self._inner.close()
+
+
 class Http:
     """GET-only client: https only, pinned hosts, no private IPs, byte cap, bounded retries.
 
@@ -204,6 +239,8 @@ class Http:
             headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
             follow_redirects=False,
             trust_env=trust_env,  # False for link intake: a proxy would resolve names unchecked
+            # any-host mode (link intake): connect to the address that was checked, not a new lookup
+            transport=PinnedTransport(resolver=resolver) if allowed_hosts is None else None,
         )
         self._clock = clock
         self._retries = retries

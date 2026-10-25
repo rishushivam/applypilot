@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ doc.name }} - Resume</title>
+<style>
+  @page { size: A4; margin: {{ margin }}mm; }
+  :root { --fs: {{ font_pt }}pt; }
+  html { -webkit-print-color-adjust: exact; }
+  body { font-family: Helvetica, Arial, sans-serif; font-size: var(--fs); line-height: 1.32; color: #000; margin: 0; }
+  h1 { font-size: 1.9em; margin: 0 0 2pt 0; letter-spacing: 0.2pt; }
+  .contact { margin: 0 0 6pt 0; }
+  h2 { font-size: 1.1em; text-transform: uppercase; letter-spacing: 0.6pt; border-bottom: 0.8pt solid #000;
+       margin: 9pt 0 4pt 0; padding-bottom: 1pt; }
+  .entry { margin: 0 0 5pt 0; page-break-inside: avoid; }
+  .entry-head { font-weight: bold; margin: 0; }
+  .entry-sub { margin: 0 0 1pt 0; }
+  ul { margin: 2pt 0 0 0; padding-left: 14pt; }
+  li { margin: 0 0 1.5pt 0; }
+  p { margin: 0 0 3pt 0; }
+</style>
+</head>
+<body>
+<h1>{{ doc.name }}</h1>
+<p class="contact">
+  {{ ([doc.email] + ([doc.phone] if doc.phone else []) + ([doc.location] if doc.location else []))|join(" | ") }}
+  {%- for label, url in doc.links %} | {{ label }}: {{ url }}{% endfor %}
+</p>
+{% if doc.summary %}
+<h2>Summary</h2>
+<p>{{ doc.summary }}</p>
+{% endif %}
+{% if doc.experiences %}
+<h2>Experience</h2>
+{% for e in doc.experiences %}
+<div class="entry">
+  <p class="entry-head">{{ e.company }}</p>
+  <p class="entry-sub">{{ e.role }}{% if e.location %}, {{ e.location }}{% endif %} | {{ e.dates }}</p>
+  <ul>{% for b in e.bullets %}<li>{{ b.text }}</li>{% endfor %}</ul>
+</div>
+{% endfor %}
+{% endif %}
+{% if doc.projects %}
+<h2>Projects</h2>
+{% for p in doc.projects %}
+<div class="entry">
+  <p class="entry-head">{{ p.name }}</p>
+  <ul>{% for b in p.bullets %}<li>{{ b.text }}</li>{% endfor %}</ul>
+</div>
+{% endfor %}
+{% endif %}
+{% if doc.skills %}
+<h2>Skills</h2>
+<p>{{ doc.skills|join(", ") }}</p>
+{% endif %}
+{% if doc.education %}
+<h2>Education</h2>
+{% for ed in doc.education %}
+<p>{{ ed.line }}{% if ed.dates %} | {{ ed.dates }}{% endif %}</p>
+{% endfor %}
+{% endif %}
+</body>
+</html>

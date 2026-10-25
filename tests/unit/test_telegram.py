@@ -275,3 +275,52 @@ def test_a_button_press_from_a_stranger_is_ignored_and_from_you_is_answered(
     with session_scope(env["factory"]) as s:
         assert s.get(Job, JID).state == "skipped"  # type: ignore[union-attr]
     assert answered == ["Skipped."] and sent == [(int(ALLOWED), "Skipped.")]
+
+
+def test_the_message_points_to_localhost_on_the_mac_not_to_an_address_a_phone_cannot_reach(
+    env: dict[str, Any],
+) -> None:
+    prepared(env)
+    with session_scope(env["factory"]) as s:
+        m = build_review_message(s, JID, env["root"] / "data", web_port=9191)
+    assert m is not None
+    assert f"To edit: open http://localhost:9191/review/{JID} on the Mac." in m.text
+    assert "Open the web app" not in m.text
+    urls = [w for w in m.text.split() if w.startswith("http")]
+    assert all(
+        u.startswith(("http://localhost:9191/", "https://boards.greenhouse.io/")) for u in urls
+    )
+    assert "100." not in m.text and "ts.net" not in m.text  # no Tailscale address anywhere
+
+
+def test_telegram_approve_never_submits_and_a_stale_message_cannot_approve(
+    env: dict[str, Any],
+) -> None:
+    from sqlalchemy import select
+
+    from applypilot.core.models import Event, Task
+
+    prepared(env)
+    run(env, "review", JID, "--set", "q_country=India")
+    m = msg(env)
+    run(
+        env, "review", JID, "--set", "q_country=Germany"
+    )  # the package changes after the message was sent
+    stale = handle_callback(
+        env["factory"], env["root"] / "data", f"a:{m.application_id}:{m.hash12}"
+    )
+    assert stale.startswith("Not done")
+    fresh = msg(env)
+    ok = handle_callback(
+        env["factory"], env["root"] / "data", f"a:{fresh.application_id}:{fresh.hash12}"
+    )
+    assert ok.startswith("Approved") and "web app" in ok
+    with session_scope(env["factory"]) as s:
+        assert s.get(Job, JID).state == "approved"  # type: ignore[union-attr]
+        assert s.scalars(select(Task)).first() is None  # no task was queued
+        assert not [
+            e
+            for e in s.scalars(select(Event))
+            if e.to_state in ("submitting", "submitted", "submitted_unconfirmed")
+        ]
+    assert env["driver"].events.count("click") == 0

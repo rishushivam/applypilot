@@ -34,6 +34,12 @@ Without it the PDF parser falls back to pypdf, which merges words ("bookings16x"
 - Windows: `choco install poppler` or `scoop install poppler`, then make sure `pdftotext.exe` is on PATH.
 Check: `pdftotext -v`.
 
+## Pilot checks
+- `applypilot preflight` (add `--telegram` for one getMe call): PASS/WARN/FAIL for keys (names only), web secrets,
+  Chrome profile, migrations, profile, fixed answers, targets, caps, pause, binds, disk, last discovery. Exit 1 on FAIL.
+- `applypilot rescore [--dry-run]` re-judges skipped jobs with the current weights (no model); `applypilot unskip <id>`.
+- The routine for the pilot is in docs/pilot.md.
+
 ## Applying (Phase 3, Greenhouse)
 ```
 uv run applypilot apply <link or job id>      # intake, advisory score, tailor, fill, build the package

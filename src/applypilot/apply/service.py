@@ -16,7 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import AbstractContextManager
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -121,6 +121,7 @@ def prepare_application(
     drafter: EssayDrafter | None = None,
     warnings: list[str] | None = None,
     halt: Callable[[], str | None] | None = None,
+    extra_links: Sequence[tuple[str, str]] = (),
 ) -> PrepareResult:
     """tailored -> filling -> awaiting_review (or manual, or needs_attention). Never submits.
     `halt` returns a reason while the emergency stop is on; nothing is touched then."""
@@ -166,8 +167,9 @@ def prepare_application(
         # "database is locked" (found in the first live run).
         session.commit()
         mapper = Mapper(
-            profile, fixed, today, posting, resume_path, session, decisions, drafter, job_id
-        )
+            profile, fixed, today, posting, resume_path, session, decisions, drafter, job_id,
+            extra_links,
+        )  # fmt: skip
         pkg.fields = mapper.map(schema)
         pkg.schema_signature = schema_signature(schema)
         cost = mapper.cost_usd

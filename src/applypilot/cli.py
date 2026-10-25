@@ -25,7 +25,7 @@ from applypilot.cli_pipeline import (
     shortlist,
     unskip,
 )
-from applypilot.cli_run import gen_secret, run, web_password
+from applypilot.cli_run import gen_secret, preflight, run, web_password
 from applypilot.cli_safety import confirm_live, pause, resume
 from applypilot.cli_tailor import tailor, tailor_eval
 from applypilot.core.config import LoadedConfig, load_config
@@ -205,6 +205,7 @@ app.command("tailor-eval")(tailor_eval)
 app.command("confirm-live")(confirm_live)
 app.command("mark-wrong")(mark_wrong)
 app.command("run")(run)
+app.command("preflight")(preflight)
 app.command("web-password")(web_password)
 app.command("gen-secret")(gen_secret)
 app.add_typer(eval_app, name="eval")

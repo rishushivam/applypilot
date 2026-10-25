@@ -256,3 +256,35 @@ def _lan_address() -> str | None:
     except OSError:
         return None
     return None if ip.startswith("127.") else ip
+
+
+# ---- step 4.5: local-only by default, cookies that work on http://localhost ------------------------------
+
+
+def test_cookies_are_secure_only_in_the_optional_https_mode(tmp_path: Path) -> None:
+    from applypilot.core.config import WebConfig
+
+    assert WebConfig().bind == ["127.0.0.1"] and WebConfig().secure_cookies is None
+    assert (
+        WebConfig().effective_secure_cookies() is False
+    )  # plain http://localhost must be able to log in
+    assert WebConfig(bind=["127.0.0.1", "::1"]).effective_secure_cookies() is False
+    assert WebConfig(bind=["127.0.0.1", "tailscale"]).effective_secure_cookies() is True
+    assert WebConfig(allowed_hosts=["mac.tailnet.ts.net"]).effective_secure_cookies() is True
+    assert WebConfig(secure_cookies=True).effective_secure_cookies() is True  # explicit wins
+    assert WebConfig(bind=["tailscale"], secure_cookies=False).effective_secure_cookies() is False
+
+
+def test_the_default_server_is_loopback_only_with_no_tailscale_involved(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    called: list[int] = []
+
+    def spy() -> None:
+        called.append(1)
+
+    monkeypatch.setattr(runner_main, "tailscale_ip", spy)
+    e = make_env(tmp_path)
+    svc = runner_main.Services(e["loaded"], e["factory"], e["cfg"])
+    svc.web_deps()
+    assert svc.binds == ["127.0.0.1"] and called == []  # Tailscale was never even looked up

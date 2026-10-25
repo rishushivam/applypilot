@@ -175,9 +175,13 @@ Changed from 15 by the step-3.5 instruction; your own config.yaml keeps its valu
 An Approve button moves the job to `approved`; the Send button on the web page (with its own confirmations) queues the submit. Say if you want Send in Telegram too. Status: open.
 ### P4-A2: the session lasts 12 hours and the login limit is 5 failures per 15 minutes
 Configurable under `web:`. Status: open.
-### P4-A3: phone access through `tailscale serve` (https), the app stays on loopback
-Needs your Tailscale name in `web.allowed_hosts`. Status: open, needs your setup.
-### P4-A4: icons are generated placeholders
-A blue circle with a check mark, made by code. Replace `web/static/icon-*.png` if you want your own. Status: open.
+### P4-A3 (superseded by P4-A4): phone access through `tailscale serve`
+Put on hold by the user.
+### P4-A4: Tailscale deferred by the user; web app is local-only; phone approvals via Telegram only
+The app binds loopback only, cookies are not `Secure` on plain http://localhost, Telegram messages say where to edit on the Mac, and no checklist, preflight check or default mentions Tailscale. The optional code stays, off by default. Status: closed (user decision).
 ### P4-A5: the alert thresholds
 Worker silent 180 s, no discovery for 30 h. Status: open.
+### P4-A6: icons are generated placeholders
+A blue circle with a check mark, made by code. Replace `web/static/icon-*.png` if you want your own. Status: open.
+### P4-A7: a reject now needs a score 20+ points below the threshold
+`scoring.reject_gap: 20`. Closer scores stay `scored` for a human, and a skip is recoverable (`unskip`, `rescore`). Status: open, confirm the 20.

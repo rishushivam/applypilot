@@ -191,7 +191,7 @@ def create_app(deps: WebDeps) -> FastAPI:
             max_age=cfg.web.session_hours * 3600,
             httponly=True,
             samesite="strict",
-            secure=cfg.web.secure_cookies,
+            secure=cfg.web.effective_secure_cookies(),
             path="/",
         )
         return resp

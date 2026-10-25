@@ -834,3 +834,71 @@ def test_a_pick_outside_what_was_offered_is_rejected_by_code() -> None:
     )
     m._apply_answer(p, ans, {"years_experience": "2.4", "current_company": "ixigo"})
     assert p.blank and "not a profile value that fits" in p.note
+
+
+# ---- step 4.5: links come from the profile AND resume_extras.yaml, and are never sent to a model --------
+
+
+def test_a_linkedin_question_is_filled_from_the_extras_links_when_the_profile_has_none() -> None:
+    no_links = PROFILE.model_copy(update={"links": []})
+    extras = [
+        ("LinkedIn", "https://linkedin.com/in/from-extras"),
+        ("GitHub", "https://github.com/me"),
+        ("JobTrackfy", "https://jobtrackfy.com"),
+    ]
+    m = Mapper(no_links, FIXED, TODAY, POSTING, Path("r.pdf"), extra_links=extras)
+    plan = by_name(
+        m.map(
+            schema_of(
+                ff("a", "LinkedIn Profile", "text"),
+                ff("b", "GitHub URL", "text", False),
+                ff("c", "Portfolio or website", "text", False),
+            )
+        )
+    )
+    assert (
+        plan["a"].value == "https://linkedin.com/in/from-extras"
+        and plan["a"].source == "profile"
+        and plan["a"].flag == "green"
+    )
+    assert plan["b"].value == "https://github.com/me"
+
+
+def test_the_profile_link_wins_over_the_extras_and_a_missing_link_stays_red() -> None:
+    extras = [("LinkedIn", "https://linkedin.com/in/other")]
+    m = Mapper(PROFILE, FIXED, TODAY, POSTING, Path("r.pdf"), extra_links=extras)
+    assert (
+        m.map(schema_of(ff("a", "LinkedIn Profile", "text")))[0].value
+        == "https://linkedin.com/in/janeroe"
+    )
+    bare = Mapper(
+        PROFILE.model_copy(update={"links": []}),
+        FIXED,
+        TODAY,
+        POSTING,
+        Path("r.pdf"),
+        extra_links=[("GitHub", "https://github.com/me")],
+    )
+    f = bare.map(schema_of(ff("a", "LinkedIn Profile", "text")))[0]
+    assert f.blank and f.flag == "red"  # nothing anywhere: red, never invented
+
+
+def test_links_never_reach_a_model() -> None:
+    dc, fake = decisions({})
+    extras = [("LinkedIn", "https://linkedin.com/in/from-extras")]
+    m = Mapper(
+        PROFILE.model_copy(update={"links": []}),
+        FIXED,
+        TODAY,
+        POSTING,
+        Path("r.pdf"),
+        decisions=dc,
+        extra_links=extras,
+    )
+    m.map(
+        schema_of(
+            ff("a", "LinkedIn Profile", "text"), ff("b", "How many years of experience?", "text")
+        )
+    )
+    blob = json.dumps(fake.calls, default=str)
+    assert "from-extras" not in blob and "linkedin.com" not in blob

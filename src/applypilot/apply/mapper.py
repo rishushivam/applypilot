@@ -16,6 +16,7 @@ profile facts without contact data, and the fixed answers are matched to options
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
@@ -132,10 +133,12 @@ def _latest_experience(profile: Profile) -> tuple[str, str] | None:
     return e.company, e.role
 
 
-def _link(profile: Profile, *words: str) -> str | None:
-    for link in profile.links:
-        if any(w in slug(link.label) or w in link.url.lower() for w in words):
-            return link.url
+def _link(profile: Profile, *words: str, extra: Sequence[tuple[str, str]] = ()) -> str | None:
+    """A link whose label or address names one of `words`: the profile's links first, then the ones
+    in resume_extras.yaml. Links are filled by code and never sent to a model."""
+    for label, url in [(lk.label, lk.url) for lk in profile.links] + list(extra):
+        if any(w in slug(label) or w in url.lower() for w in words):
+            return url
     return None
 
 
@@ -151,7 +154,9 @@ class Mapper:
         decisions: DecisionClient | None = None,
         drafter: EssayDrafter | None = None,
         job_id: str | None = None,
+        extra_links: Sequence[tuple[str, str]] = (),
     ) -> None:
+        self._extra_links = list(extra_links)
         self._p = profile
         self._fixed = fixed
         self._today = today
@@ -186,9 +191,9 @@ class Mapper:
             (r"^\W*(full |legal )?name\W*$|your (full )?name", self._p.contact.name, "contact.name"),
             (r"e-?mail", self._p.contact.email, "contact.email"),
             (r"\bphone|mobile|contact number|telephone", self._p.contact.phone, "contact.phone"),
-            (r"linkedin", _link(self._p, "linkedin"), "link:linkedin"),
-            (r"github", _link(self._p, "github"), "link:github"),
-            (r"portfolio|personal (web)?site|\bwebsite\b|\bblog\b", _link(self._p, "portfolio", "website", "personal"), "link:portfolio"),
+            (r"linkedin", _link(self._p, "linkedin", extra=self._extra_links), "link:linkedin"),
+            (r"github", _link(self._p, "github", extra=self._extra_links), "link:github"),
+            (r"portfolio|personal (web)?site|\bwebsite\b|\bblog\b", _link(self._p, "portfolio", "website", "personal", extra=self._extra_links), "link:portfolio"),
             (r"(current|present|previous|most recent|latest|last)( or (current|previous|present))? (company|employer|organi[sz]ation)", (_latest_experience(self._p) or ("", ""))[0], "exp:latest"),
             (r"(current|present|previous|most recent|latest|last)( or (current|previous|present))? (job )?(title|role|position)", (_latest_experience(self._p) or ("", ""))[1], "exp:latest"),
             (r"^\W*(current )?(location|city)\b|where are you (currently )?(based|located)|current location", self._p.contact.location, "contact.location"),

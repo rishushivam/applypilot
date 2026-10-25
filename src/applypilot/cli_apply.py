@@ -226,6 +226,7 @@ def apply(
         else LlmEssayDrafter(_build_llm_client(loaded, recorder), protected)
     )
     fixed = load_fixed_answers(loaded.data_dir / "fixed_answers.yaml")
+    extras = load_extras(loaded.data_dir / "resume_extras.yaml")
     with session_scope(factory) as s:
         try:
             res = service.prepare_application(
@@ -233,6 +234,7 @@ def apply(
                 open_driver=_driver_factory(loaded, headed),
                 shots_dir=loaded.data_dir / "applications", decisions=decisions, drafter=drafter,
                 warnings=warnings, halt=lambda: safety.pause_reason(loaded.data_dir),
+                extra_links=[(lk.label, lk.url) for lk in extras.links],
             )  # fmt: skip
         except service.ApplyError as exc:
             typer.echo(f"Cannot fill: {exc}", err=True)

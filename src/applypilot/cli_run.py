@@ -56,7 +56,11 @@ def run(
     if loaded.config.telegram.enabled and not no_telegram:
         if token and chat:
             telegram = TelegramRuntime(
-                token.get_secret_value(), chat.get_secret_value(), factory, loaded.data_dir
+                token.get_secret_value(),
+                chat.get_secret_value(),
+                factory,
+                loaded.data_dir,
+                loaded.config.web.port,
             )
         else:
             typer.echo(
@@ -95,3 +99,20 @@ def web_password() -> None:
 def gen_secret() -> None:
     """Make a random SESSION_SECRET. Paste the line into .env."""
     typer.echo("Add this line to .env:\n\nSESSION_SECRET=" + new_secret())
+
+
+def preflight(
+    telegram: bool = typer.Option(
+        False, "--telegram", help="Also call Telegram getMe (one request)"
+    ),
+    config: Path = ConfigOpt,
+    data_dir: Path | None = DataDirOpt,
+) -> None:
+    """PASS / WARN / FAIL for everything the pilot needs. Names only, never values. Exit 1 on FAIL."""
+    from applypilot.preflight import format_preflight, run_preflight
+
+    loaded = load(config, data_dir)
+    checks = run_preflight(loaded, telegram_live=telegram)
+    typer.echo(format_preflight(checks))
+    if any(c.status == "FAIL" for c in checks):
+        raise typer.Exit(1)

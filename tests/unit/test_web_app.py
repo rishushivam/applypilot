@@ -104,6 +104,31 @@ def test_login_sets_a_hardened_cookie_and_logout_clears_it(env: dict[str, Any]) 
     assert out.status_code == 303 and c.get("/").status_code == 303
 
 
+def test_the_default_cookie_works_on_plain_http_and_the_https_mode_marks_it_secure(
+    env: dict[str, Any],
+) -> None:
+    loaded = load(Path(env["cfg"]))
+    for web, expect_secure in (
+        (loaded.config.web, False),
+        (loaded.config.web.model_copy(update={"allowed_hosts": ["mac.ts.net"]}), True),
+    ):
+        deps = WebDeps(
+            factory=env["factory"],
+            data_dir=env["root"] / "data",
+            config=loaded.config.model_copy(update={"web": web}),
+            password_hash=hash_password(PASSWORD),
+            session_secret=SECRET,
+            allowed_hosts=["testserver"],
+            resolver=lambda host: ["93.184.216.34"],
+        )
+        c = TestClient(create_app(deps), base_url="http://testserver", follow_redirects=False)
+        r = c.post("/login", content=f"password={PASSWORD.replace(' ', '+')}")
+        assert ("secure" in r.headers["set-cookie"].lower()) is expect_secure
+        assert c.get("/").status_code == (
+            303 if expect_secure else 200
+        )  # plain http only keeps the non-secure cookie
+
+
 def test_open_redirects_after_login_are_not_followed(env: dict[str, Any]) -> None:
     c = make_client(env)
     r = c.post("/login", content=f"password={PASSWORD.replace(' ', '+')}&next=//evil.example/x")

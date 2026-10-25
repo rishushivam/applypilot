@@ -50,7 +50,9 @@ class ReviewMessage:
     approvable: bool
 
 
-def build_review_message(session: Session, job_id: str, data_dir: Path) -> ReviewMessage | None:
+def build_review_message(
+    session: Session, job_id: str, data_dir: Path, web_port: int = 8787
+) -> ReviewMessage | None:
     job = session.get(Job, job_id)
     app = service.latest_application(session, job_id) if job else None
     if job is None or app is None:
@@ -74,8 +76,8 @@ def build_review_message(session: Session, job_id: str, data_dir: Path) -> Revie
     for w in pkg.warnings[:3]:
         lines.append(f"! {w[:150]}")
     lines.append(f"\n{pkg.apply_url}")
-    if todo:
-        lines.append("Open the web app to answer the red fields.")
+    # the web app is local to the Mac: say where to edit, never a link the phone cannot open
+    lines.append(f"To edit: open http://localhost:{web_port}/review/{job_id} on the Mac.")
     shots = [Path(p) for p in pkg.screenshots if Path(p).is_file()]
     return ReviewMessage(
         "\n".join(lines)[:MAX_TEXT], shots[0] if shots else None, app.id, h[:12], not todo
@@ -192,8 +194,14 @@ class TelegramRuntime:
     """What `applypilot run` starts: long polling, plus sending packages and alerts to your chat."""
 
     def __init__(
-        self, token: str, chat_id: str, factory: sessionmaker[Session], data_dir: Path
+        self,
+        token: str,
+        chat_id: str,
+        factory: sessionmaker[Session],
+        data_dir: Path,
+        web_port: int = 8787,
     ) -> None:
+        self._port = web_port
         self._token, self._chat = token, chat_id
         self._factory, self._dir = factory, data_dir
         self._app: Any = None
@@ -206,7 +214,7 @@ class TelegramRuntime:
         from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
         with self._factory() as s:
-            msg = build_review_message(s, job_id, self._dir)
+            msg = build_review_message(s, job_id, self._dir, self._port)
         if msg is None:
             return
         markup = InlineKeyboardMarkup(

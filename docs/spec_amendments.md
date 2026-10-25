@@ -174,6 +174,13 @@ lift and the gain in points, so a number is never read without its ceiling. The 
 The thresholds above were fixed from the arithmetic of the pool, before the v2 re-measure was run. No scoring
 threshold, rubric or weight was changed to meet them.
 
+## A7 (2026-10-25): recoverable skips, reject policy, local-only web app
+- Adds edges `skipped -> scored` and `skipped -> shortlisted` (user and system). `skipped` is no longer terminal.
+- Auto-reject only on a triggered dealbreaker or a score at least `scoring.reject_gap` (20) below the threshold;
+  closer scores are `uncertain` (state `scored`).
+- `applypilot rescore` re-judges skipped jobs from saved dimension results with the current weights, no model call.
+- The web app is loopback-only by default; `secure_cookies` is automatic (off on loopback). Tailscale is optional, later.
+
 ## A6 (2026-10-25): Phase 4 decisions
 - Sessions, password hashing and CSRF use the standard library (scrypt, HMAC), not extra packages.
 - The worker runs the CLI in a child process per task instead of calling the pipeline in-process: one code path for

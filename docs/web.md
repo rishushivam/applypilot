@@ -13,16 +13,17 @@ what `install-service` loads at boot.
 | `TELEGRAM_ALLOWED_CHAT_ID` | send any message to your new bot, then open `https://api.telegram.org/bot<token>/getUpdates` and copy `message.chat.id` (a number) |
 `run` refuses to start without the first two. Without the Telegram pair the bot is simply off (it says so).
 
-## Phone access with Tailscale
-1. Install Tailscale on the Mac and on the phone, sign in to the same account.
-2. On the Mac: `tailscale serve --bg 8787` (the port is `web.port`). Tailscale gives you
-   `https://<mac-name>.<tailnet>.ts.net`, reachable only from your devices.
-3. Put that host name in `config.yaml`: `web: {allowed_hosts: ["<mac-name>.<tailnet>.ts.net"]}`.
-4. Open the URL on the phone, sign in, "Add to Home Screen" (it is a PWA).
-The app itself still listens only on `127.0.0.1`; `tailscale serve` forwards to it. Cookies are `Secure`,
-`HttpOnly`, `SameSite=Strict`, which is why https (the serve URL) is the way in from the phone.
-Optional: `web.bind: ["127.0.0.1", "tailscale"]` also binds this Mac's `100.x` address (then use
-`secure_cookies: false` and plain http, which is weaker; `serve` is better).
+## Where it listens (local only)
+The web app listens on `127.0.0.1` (and `::1`) only. Open it on the Mac at `http://localhost:8787` (`web.port`).
+Binding to `0.0.0.0`, `::` or any LAN or public address is refused at startup (tested). The phone does not reach the web
+app: it uses Telegram (long polling, outbound only: no tunnel, no open port) to approve or skip. Edits (answering a red
+field) and Send are done on the Mac's web page. Telegram messages end with "To edit: open
+http://localhost:<port>/review/<id> on the Mac." and never contain an address the phone cannot reach.
+
+Cookies: `web.secure_cookies` is automatic. On a loopback-only app it is OFF, so login works on plain
+`http://localhost` in every browser (Secure cookies are not stored over http by all of them). It turns ON only in the
+optional https mode below (a `tailscale` bind or `web.allowed_hosts` set), or when you force `true` or `false`. The
+cookie is always `HttpOnly` and `SameSite=Strict`.
 
 ## Rules the code enforces (each has a test)
 - Bind addresses: loopback and `100.64.0.0/10` (Tailscale) only. `0.0.0.0`, `::`, LAN and public addresses make
@@ -67,7 +68,18 @@ Commands: `/pending`, `/status`, `/pause`, `/resume`.
 The worker heartbeat is older than `alerts.worker_stale_seconds` (180 s), or no discovery succeeded in
 `alerts.discovery_max_age_hours` (30 h), or a discovery run failed. A failed apply or submit is also messaged.
 
+## Optional, later: phone access over Tailscale (ON HOLD, off by default, not in any checklist)
+Nothing here is needed. The code stays so it can be switched on later.
+1. Install Tailscale on the Mac and on the phone, sign in to the same account.
+2. On the Mac: `tailscale serve --bg 8787` (the port is `web.port`). Tailscale gives you
+   `https://<mac-name>.<tailnet>.ts.net`, reachable only from your devices.
+3. Put that host name in `config.yaml`: `web: {allowed_hosts: ["<mac-name>.<tailnet>.ts.net"]}`.
+4. Open the URL on the phone, sign in, "Add to Home Screen" (it is a PWA).
+The app itself still listens only on `127.0.0.1`; `tailscale serve` forwards to it. Cookies are `Secure`,
+`HttpOnly`, `SameSite=Strict`, which is why https (the serve URL) is the way in from the phone.
+Optional: `web.bind: ["127.0.0.1", "tailscale"]` also binds this Mac's `100.x` address (then use
+`secure_cookies: false` and plain http, which is weaker; `serve` is better).
+
 ## Not verified (needs your keys)
-The live Telegram connection (token, polling, a real photo upload, real button presses) and the Tailscale serve URL on
-the phone. Both are built against fakes: the allow-list, the package message, the buttons, the handlers and the queue
+The live Telegram connection (token, polling, a real photo upload, real button presses). Both are built against fakes: the allow-list, the package message, the buttons, the handlers and the queue
 are tested; the network parts are thin glue.

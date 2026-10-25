@@ -64,6 +64,20 @@ def verify_password(password: str, stored: str) -> bool:
         return False
 
 
+def looks_like_hash(stored: str) -> bool:
+    """True if `stored` is shaped like a hash made by hash_password (checked without the password)."""
+    try:
+        scheme, n, r, p, salt, digest = stored.split("$")
+        return (
+            scheme == "scrypt"
+            and all(int(x) > 0 for x in (n, r, p))
+            and len(base64.b64decode(salt, validate=True)) >= 8
+            and len(base64.b64decode(digest, validate=True)) >= 16
+        )
+    except (ValueError, TypeError):
+        return False
+
+
 def new_secret() -> str:
     return secrets.token_urlsafe(48)
 

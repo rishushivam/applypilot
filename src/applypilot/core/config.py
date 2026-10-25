@@ -188,10 +188,18 @@ class WebConfig(_Strict):
         "127.0.0.1"
     ]  # loopback addresses and/or "tailscale" (this Mac's 100.x address)
     allowed_hosts: list[str] = []  # extra Host names to accept, e.g. mac.tailnet-name.ts.net
-    secure_cookies: bool = True  # on: use https (`tailscale serve`) from the phone
+    # None = automatic: off for a loopback-only app on http://localhost (Secure cookies are not sent
+    # there by every browser), on in the optional https / Tailscale mode (allowed_hosts or a
+    # "tailscale" bind). Set true or false to force it.
+    secure_cookies: bool | None = None
     session_hours: int = Field(default=12, ge=1, le=168)
     login_max_failures: int = Field(default=5, ge=1, le=50)
     login_window_minutes: int = Field(default=15, ge=1, le=1440)
+
+    def effective_secure_cookies(self) -> bool:
+        if self.secure_cookies is not None:
+            return self.secure_cookies
+        return bool(self.allowed_hosts) or any(b.strip().lower() == "tailscale" for b in self.bind)
 
 
 class TelegramConfig(_Strict):

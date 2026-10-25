@@ -6,7 +6,12 @@ from typing import Any
 
 import anthropic
 
-from applypilot.llm.client import ProviderError, ProviderRequest, ProviderResponse
+from applypilot.llm.client import (
+    ProviderError,
+    ProviderRequest,
+    ProviderResponse,
+    classify_rate_limit,
+)
 from applypilot.llm.types import Usage
 
 
@@ -45,8 +50,12 @@ class AnthropicAdapter:
             kwargs["extra_body"] = request.extra_params
         try:
             resp = self._client.messages.create(**kwargs)
+        except anthropic.RateLimitError as exc:
+            raise classify_rate_limit(
+                f"anthropic: {type(exc).__name__}: {exc}"[:2000], None
+            ) from exc
         except anthropic.AnthropicError as exc:
-            raise ProviderError(f"anthropic: {type(exc).__name__}: {exc}"[:300]) from exc
+            raise ProviderError(f"anthropic: {type(exc).__name__}: {exc}"[:2000]) from exc
         text = "".join(b.text for b in resp.content if b.type == "text")
         u = resp.usage
         return ProviderResponse(

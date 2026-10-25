@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Mapping, Sequence
+import time
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Protocol, TypeVar
 
@@ -16,19 +17,66 @@ from applypilot.llm.types import CallRecord, Message, Prices, Usage
 T = TypeVar("T", bound=BaseModel)
 MAX_RETRIES = 2
 PROMPTS_DIR = Path(__file__).resolve().parents[3] / "prompts"
-_FENCE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL)
+_FENCE = re.compile(r"```(?:json|JSON)?\s*(.*?)\s*```", re.DOTALL)
 
 
 class ProviderError(RuntimeError):
     """A provider call failed (network, auth, rate limit, server). SDK errors never leak out.
 
-    format_error: the provider rejected or failed structured generation (for example Groq's
-    intermittent 400 "failed to generate JSON"); the client retries once without native schema mode.
+    format_error: structured generation failed or was rejected (for example Groq's intermittent
+    400 "failed to generate JSON"); the client retries once without native schema mode.
+    rate_limited / retry_after: a per-minute style 429; the client waits and retries.
     """
 
-    def __init__(self, message: str, format_error: bool = False) -> None:
+    def __init__(
+        self,
+        message: str,
+        format_error: bool = False,
+        rate_limited: bool = False,
+        retry_after: float | None = None,
+    ) -> None:
         super().__init__(message)
         self.format_error = format_error
+        self.rate_limited = rate_limited
+        self.retry_after = retry_after
+
+
+class DailyCapReached(ProviderError):
+    """The provider's per-day token or request quota is used up. Nothing more can run today."""
+
+
+_DAILY = re.compile(r"per\s?day|\bTPD\b|\bRPD\b|daily", re.IGNORECASE)
+
+
+def classify_rate_limit(message: str, retry_after: float | None) -> ProviderError:
+    """Daily quotas stop everything; per-minute limits are waited out."""
+    if _DAILY.search(message) and not re.search(r"per\s?minute", message, re.IGNORECASE):
+        return DailyCapReached(message, rate_limited=True, retry_after=retry_after)
+    return ProviderError(message, rate_limited=True, retry_after=retry_after)
+
+
+class Pacer:
+    """Keeps calls to one tier at least 60/requests_per_minute seconds apart."""
+
+    def __init__(
+        self,
+        requests_per_minute: int | None,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
+        self._gap = 60.0 / requests_per_minute if requests_per_minute else 0.0
+        self._clock = clock
+        self._sleep = sleep
+        self._next = 0.0
+
+    def wait(self) -> None:
+        if self._gap <= 0:
+            return
+        now = self._clock()
+        if now < self._next:
+            self._sleep(self._next - now)
+            now = self._next
+        self._next = now + self._gap
 
 
 class StructuredOutputError(RuntimeError):
@@ -79,9 +127,19 @@ def wrap_untrusted(text: str) -> str:
 
 
 def _extract_json(text: str) -> Any:
+    """Models wrap JSON in ```json fences or add a sentence around it; accept all of those."""
     body = text.strip()
-    m = _FENCE.match(body)
-    return json.loads(m.group(1) if m else body)
+    try:
+        return json.loads(body)
+    except ValueError:
+        pass
+    fenced = _FENCE.search(body)
+    if fenced:
+        return json.loads(fenced.group(1).strip())
+    start, end = body.find("{"), body.rfind("}")
+    if start != -1 and end > start:
+        return json.loads(body[start : end + 1])
+    return json.loads(body)  # raises the usual error
 
 
 class LLMClient:
@@ -90,10 +148,16 @@ class LLMClient:
         tiers: Mapping[str, TierConfig],
         adapters: Mapping[str, ProviderAdapter],
         recorder: CallRecorder | None = None,
+        sleep: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._tiers = dict(tiers)
         self._adapters = dict(adapters)
         self._recorder = recorder
+        self._sleep = sleep
+        self._pacers = {
+            name: Pacer(cfg.requests_per_minute, clock, sleep) for name, cfg in self._tiers.items()
+        }
 
     def complete_structured(
         self,
@@ -119,9 +183,13 @@ class LLMClient:
         convo = list(messages)
         total_usage, total_cost = Usage(), 0.0
         last_error = ""
-        for _attempt in range(1 + MAX_RETRIES):
+        attempts = 0  # model answers that failed validation, plus format errors
+        waits = 0  # per-minute rate-limit waits, counted separately
+        pacer = self._pacers[tier]
+        while attempts < 1 + MAX_RETRIES:
             if self._recorder:
                 self._recorder.before(job_id)
+            pacer.wait()
             full_system = base_system if native else f"{base_system}\n\n{suffix}"
             try:
                 resp = adapter.complete(
@@ -137,10 +205,18 @@ class LLMClient:
                         extra_params=cfg.extra_params,
                     )
                 )
+            except DailyCapReached:
+                raise  # no point waiting: the quota resets tomorrow
             except ProviderError as exc:
+                if exc.rate_limited and waits < cfg.rate_limit_waits:
+                    pause = max(exc.retry_after or 0.0, min(15.0 * 2**waits, 90.0))
+                    waits += 1
+                    self._sleep(min(pause, 120.0))
+                    continue
                 if exc.format_error and native:  # retry once in prompt-only JSON mode
                     native = False
-                    last_error = str(exc)[:300]
+                    last_error = str(exc)
+                    attempts += 1
                     continue
                 raise
             cost = prices.cost(resp.usage)
@@ -159,6 +235,7 @@ class LLMClient:
                 parsed = schema.model_validate(_extract_json(resp.text))
             except (ValueError, ValidationError) as exc:
                 last_error = str(exc)[:500]
+                attempts += 1
                 convo = [
                     *convo,
                     Message(role="assistant", content=resp.text[:2000]),

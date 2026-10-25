@@ -10,6 +10,7 @@ from pathlib import Path
 import typer
 
 from applypilot.cli_common import ConfigOpt as ConfigOptShared
+from applypilot.cli_common import DataDirOpt
 from applypilot.cli_common import load as load_shared
 from applypilot.cli_common import session_factory as session_factory_shared
 from applypilot.cli_pipeline import daily, discover, eval_app, score, shortlist
@@ -130,9 +131,11 @@ _factory = session_factory_shared
 
 
 @profile_app.command("parse")
-def profile_parse(resume: Path, config: Path = ConfigOpt) -> None:
+def profile_parse(
+    resume: Path, config: Path = ConfigOpt, data_dir: Path | None = DataDirOpt
+) -> None:
     """Parse a resume into a DRAFT profile for review. Nothing is saved."""
-    loaded = _load(config)
+    loaded = _load(config, data_dir)
     cfg = loaded.config
     recorder = DbCostRecorder(
         _factory(loaded), CostGuard(cfg.daily_spend_cap_usd, cfg.per_job_token_budget)
@@ -145,9 +148,9 @@ def profile_parse(resume: Path, config: Path = ConfigOpt) -> None:
 
 
 @profile_app.command("show")
-def profile_show(config: Path = ConfigOpt) -> None:
+def profile_show(config: Path = ConfigOpt, data_dir: Path | None = DataDirOpt) -> None:
     """Print the current draft."""
-    loaded = _load(config)
+    loaded = _load(config, data_dir)
     typer.echo(format_draft(load_draft(_draft_path(loaded))))
 
 
@@ -155,9 +158,10 @@ def profile_show(config: Path = ConfigOpt) -> None:
 def profile_save(
     yes: bool = typer.Option(False, "--yes", help="I reviewed the draft and want to save it"),
     config: Path = ConfigOpt,
+    data_dir: Path | None = DataDirOpt,
 ) -> None:
     """Save the reviewed draft as a new profile version."""
-    loaded = _load(config)
+    loaded = _load(config, data_dir)
     if not yes:
         typer.echo("Refusing to save without --yes. Review with `profile show` first.", err=True)
         raise typer.Exit(2)

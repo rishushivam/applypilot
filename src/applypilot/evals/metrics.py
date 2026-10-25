@@ -18,6 +18,7 @@ class EvalRow(BaseModel):
     cost_usd: float
     latency_ms: float
     fell_back: bool = False
+    cached: bool = False  # reused from the eval cache: not paid for in this run
 
 
 class CalBucket(BaseModel):
@@ -38,6 +39,13 @@ class Metrics(BaseModel):
     top_k: int
     top_k_strict: float | None  # share of the system's top K you labeled yes
     top_k_lenient: float | None  # yes or maybe
+    n_yes: int  # yes labels among the scored jobs
+    base_rate: float | None  # n_yes / n_scored: what random picking would achieve
+    r_precision: float | None  # share of yes inside the top R, R = n_yes
+    lift: float | None  # r_precision / base_rate
+    precision_at_10: float | None
+    recall_at_10: float | None
+    recall_at_20: float | None
     recall_in_top_k: float | None  # of your yes labels, share inside the top K
     cost_total: float
     cost_per_job: float | None
@@ -74,6 +82,16 @@ def compute_metrics(
     top_yes = sum(1 for r in ranked if r.label == "yes")
     top_maybe = sum(1 for r in ranked if r.label == "maybe")
     all_yes = sum(1 for r in rows if r.label == "yes")
+    by_rank = sorted(rows, key=lambda r: (-r.score, -r.confidence, r.job_id))
+    top_r = by_rank[:all_yes]
+    r_prec = _ratio(sum(1 for r in top_r if r.label == "yes"), all_yes)
+    base = _ratio(all_yes, len(rows))
+    lift = r_prec / base if r_prec is not None and base else None
+
+    def hits(k: int) -> int:
+        return sum(1 for r in by_rank[:k] if r.label == "yes")
+
+    ten = by_rank[:10]
 
     cal: list[CalBucket] = []
     for lo, hi in zip(CAL_EDGES, CAL_EDGES[1:], strict=False):
@@ -98,6 +116,13 @@ def compute_metrics(
         top_k=len(ranked),
         top_k_strict=_ratio(top_yes, len(ranked)),
         top_k_lenient=_ratio(top_yes + top_maybe, len(ranked)),
+        n_yes=all_yes,
+        base_rate=base,
+        r_precision=r_prec,
+        lift=lift,
+        precision_at_10=_ratio(hits(10), len(ten)),
+        recall_at_10=_ratio(hits(10), all_yes),
+        recall_at_20=_ratio(hits(20), all_yes),
         recall_in_top_k=_ratio(top_yes, all_yes),
         cost_total=sum(costs),
         cost_per_job=_ratio(sum(costs), len(rows)),

@@ -8,9 +8,11 @@ from pydantic import BaseModel
 
 from applypilot.core.costs import CostCapExceeded
 from applypilot.discovery.base import JobPosting
+from applypilot.evals.cache import ScoreCache
 from applypilot.evals.labels import LabeledJob
 from applypilot.evals.metrics import EvalRow, Metrics, compute_metrics
-from applypilot.llm.decision import DecisionUnavailable
+from applypilot.llm.client import DailyCapReached
+from applypilot.llm.decision import DecisionError
 from applypilot.scoring.scorer import JobScorer
 
 
@@ -21,6 +23,11 @@ class BackendRun(BaseModel):
     metrics: Metrics
     errors: list[str] = []
     stopped_by_cost_cap: bool = False
+    stopped_by_daily_cap: bool = False
+    daily_cap_message: str = ""
+    total_labeled: int = 0
+    cached: int = 0  # rows reused from the cache (not paid for in this run)
+    spent_usd: float = 0.0  # what THIS run paid
 
 
 def run_backend(
@@ -32,26 +39,44 @@ def run_backend(
     max_cost_usd: float,
     top_k: int = 20,
     progress: Callable[[int, int], None] | None = None,
+    cache: ScoreCache | None = None,
+    key_fn: Callable[[JobPosting], str] | None = None,
+    resume: bool = False,
 ) -> BackendRun:
+    """resume=True reads the cache; the cache is always written, so --resume never repays."""
     rows: list[EvalRow] = []
     errors: list[str] = []
     models: set[str] = set()
     spent = 0.0
+    cached = 0
     stopped = False
+    daily = ""
     todo = [lb for lb in labels if lb.job_id in jobs]
     for i, lb in enumerate(todo, start=1):
-        if spent >= max_cost_usd:
+        key = key_fn(jobs[lb.job_id]) if cache and key_fn else None
+        hit = cache.get(key) if (cache and key and resume) else None
+        if hit is None and spent >= max_cost_usd:
             stopped = True
             break
-        try:
-            r = scorer.score(jobs[lb.job_id], lb.job_id)
-        except DecisionUnavailable as exc:
-            errors.append(f"{lb.job_id}: {str(exc)[:120]}")
-            continue
-        except CostCapExceeded:
-            stopped = True
-            break
-        spent += r.cost_usd
+        if hit is not None:
+            r, from_cache = hit, True
+            cached += 1
+        else:
+            try:
+                r = scorer.score(jobs[lb.job_id], lb.job_id)
+            except DecisionError as exc:
+                errors.append(f"{lb.job_id}: {exc}")  # the provider's full text, never cut
+                continue
+            except DailyCapReached:
+                daily = f"daily cap reached, {len(rows)} of {len(todo)} scored"
+                break
+            except CostCapExceeded:
+                stopped = True
+                break
+            from_cache = False
+            spent += r.cost_usd
+            if cache and key:
+                cache.put(key, r)
         models.add(r.model)
         rows.append(
             EvalRow(
@@ -63,12 +88,13 @@ def run_backend(
                 cost_usd=r.cost_usd,
                 latency_ms=r.latency_ms,
                 fell_back=r.fell_back,
+                cached=from_cache,
             )  # fmt: skip
         )
         if progress:
             progress(i, len(todo))
     missing = [lb.job_id for lb in labels if lb.job_id not in jobs]
-    errors += [f"{j}: not in jobs.jsonl snapshot" for j in missing]
+    errors += [f"{j}: not in the jobs snapshot" for j in missing]
     return BackendRun(
         backend=name,
         models=sorted(models),
@@ -76,4 +102,9 @@ def run_backend(
         metrics=compute_metrics(rows, threshold, top_k, errors=len(errors)),
         errors=errors,
         stopped_by_cost_cap=stopped,
+        stopped_by_daily_cap=bool(daily),
+        daily_cap_message=daily,
+        total_labeled=len(labels),
+        cached=cached,
+        spent_usd=spent,
     )

@@ -62,6 +62,11 @@ class TierConfig(_Strict):
     max_retries: int = Field(
         default=4, ge=0, le=20
     )  # SDK retries on 429/5xx, honouring retry-after
+    # Pacing: at most this many calls a minute to this tier (None = no pacing). For free tiers with
+    # per-minute limits: jobs are spaced out instead of failing after the SDK's retries.
+    requests_per_minute: int | None = Field(default=None, ge=1)
+    # Extra waits (15 s, 30 s, 60 s ... capped) after the SDK gave up on per-minute 429s.
+    rate_limit_waits: int = Field(default=6, ge=0, le=30)
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -195,14 +200,31 @@ class Secrets:
 
 
 class LoadedConfig:
-    def __init__(self, config: Config, secrets: Secrets, base_dir: Path) -> None:
+    def __init__(
+        self,
+        config: Config,
+        secrets: Secrets,
+        base_dir: Path,
+        data_dir_override: Path | None = None,
+        config_path: Path | None = None,
+    ) -> None:
         self.config = config
         self.secrets = secrets
         self.base_dir = base_dir
+        self.data_dir_override = data_dir_override
+        self.config_path = config_path
 
     @property
     def data_dir(self) -> Path:
+        """Default: paths.data_dir resolved NEXT TO THE CONFIG FILE. `--data-dir` overrides it."""
+        if self.data_dir_override is not None:
+            return self.data_dir_override.expanduser().resolve()
         return resolve_under(self.base_dir, self.config.paths.data_dir)
+
+    def with_config(self, config: Config) -> LoadedConfig:
+        return LoadedConfig(
+            config, self.secrets, self.base_dir, self.data_dir_override, self.config_path
+        )
 
     def api_key_for(self, tier: str) -> SecretStr:
         env = getattr(self.config.tiers, tier).api_key_env
@@ -235,4 +257,4 @@ def load_config(
     file_values = dict(dotenv_values(env_file)) if env_file and env_file.exists() else {}
     env = os.environ if environ is None else environ
     found = {n: (env.get(n) or file_values.get(n) or "") for n in names}
-    return LoadedConfig(config, Secrets(found), path.resolve().parent)
+    return LoadedConfig(config, Secrets(found), path.resolve().parent, config_path=path.resolve())

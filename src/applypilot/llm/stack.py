@@ -30,9 +30,7 @@ def build_decisions(
         if backend_override == "jev":
             update["jev_tasks"] = list(DecisionTask)
         decision = loaded.config.decision.model_copy(update=update)
-        cfg = LoadedConfig(
-            loaded.config.model_copy(update={"decision": decision}), loaded.secrets, loaded.base_dir
-        )
+        cfg = loaded.with_config(loaded.config.model_copy(update={"decision": decision}))
     return build_decision_client(
         cfg, fallback, jev_factory, recorder=recorder, on_decision=on_decision, forbidden=forbidden
     )

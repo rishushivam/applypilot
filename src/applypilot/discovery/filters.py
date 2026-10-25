@@ -80,6 +80,12 @@ def filter_posting(p: JobPosting, c: SearchCriteria, now: datetime) -> FilterRes
             if re.search(rf"(?<![a-z0-9]){re.escape(kw.lower())}(?![a-z0-9])", text):
                 reasons.append(f"excluded keyword: {kw}")
 
+    if c.excluded_title_keywords:
+        title = p.title.lower()
+        for kw in c.excluded_title_keywords:
+            if re.search(rf"(?<![a-z0-9]){re.escape(kw.lower())}(?![a-z0-9])", title):
+                reasons.append(f"excluded title keyword: {kw}")
+
     if c.roles and not any(_role_matches(p.title, r) for r in c.roles):
         reasons.append(f"title does not match target roles: {p.title}")
 

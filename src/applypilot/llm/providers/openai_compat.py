@@ -6,10 +6,28 @@ from typing import Any
 
 import openai
 
-from applypilot.llm.client import ProviderError, ProviderRequest, ProviderResponse
+from applypilot.llm.client import (
+    ProviderError,
+    ProviderRequest,
+    ProviderResponse,
+    classify_rate_limit,
+)
 from applypilot.llm.types import Usage
 
+MAX_ERROR_CHARS = 2000  # keep the provider's full explanation (quota names, limits)
 NO_KEY_PLACEHOLDER = "not-needed"  # local servers ignore it; the SDK refuses an empty key
+
+
+def _full(exc: Exception) -> str:
+    return f"{type(exc).__name__}: {exc}"[:MAX_ERROR_CHARS]
+
+
+def _retry_after(exc: Exception) -> float | None:
+    response = getattr(exc, "response", None)
+    try:
+        return float(response.headers.get("retry-after")) if response is not None else None
+    except (TypeError, ValueError, AttributeError):
+        return None
 
 
 class OpenAICompatAdapter:
@@ -49,12 +67,14 @@ class OpenAICompatAdapter:
             kwargs["extra_body"] = request.extra_params
         try:
             resp = self._client.chat.completions.create(**kwargs)
+        except openai.RateLimitError as exc:
+            raise classify_rate_limit(_full(exc), _retry_after(exc)) from exc
         except openai.BadRequestError as exc:
             text = str(exc).lower()
             fmt = any(w in text for w in ("json", "schema", "failed to generate", "structured"))
-            raise ProviderError(f"{type(exc).__name__}: {exc}"[:300], format_error=fmt) from exc
+            raise ProviderError(_full(exc), format_error=fmt) from exc
         except openai.OpenAIError as exc:
-            raise ProviderError(f"{type(exc).__name__}: {exc}"[:300]) from exc
+            raise ProviderError(_full(exc)) from exc
         text = resp.choices[0].message.content or ""
         u = resp.usage
         cached = 0

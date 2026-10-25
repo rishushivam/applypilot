@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 
 from applypilot.core.config import DecisionTask
 from applypilot.llm.client import (
+    DailyCapReached,
     LLMClient,
     ProviderError,
     StructuredOutputError,
@@ -176,6 +177,8 @@ class FallbackDecisionClient:
                     self._max_tokens,
                     purpose=f"decision:{task.value}",
                 )
+            except DailyCapReached:
+                raise  # not a backend glitch: nothing can run until the quota resets
             except (StructuredOutputError, ProviderError) as exc:
                 raise DecisionBackendError(f"fallback LLM failed: {exc}") from exc
             usage, cost = usage + res.usage, cost + res.cost_usd

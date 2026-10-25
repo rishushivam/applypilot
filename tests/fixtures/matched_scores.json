@@ -1,0 +1,532 @@
+[
+ {
+  "id": "greenhouse:databricks:8294304002",
+  "company": "Databricks",
+  "title": "Senior Software Engineer (App-Framework)",
+  "location": "Bengaluru, India",
+  "url": "https://databricks.com/company/careers/open-positions/job?gh_jid=8294304002",
+  "score": 40,
+  "bucket": "reject",
+  "confidence": 0.8
+ },
+ {
+  "id": "greenhouse:databricks:8210383002",
+  "company": "Databricks",
+  "title": "Senior Software Engineer (App-Framework)",
+  "location": "Bengaluru, India",
+  "url": "https://databricks.com/company/careers/open-positions/job?gh_jid=8210383002",
+  "score": 40,
+  "bucket": "uncertain",
+  "confidence": 0.7666666666666666
+ },
+ {
+  "id": "greenhouse:databricks:8320183002",
+  "company": "Databricks",
+  "title": "Senior Software Engineer - Backend",
+  "location": "Bengaluru, India",
+  "url": "https://databricks.com/company/careers/open-positions/job?gh_jid=8320183002",
+  "score": 60,
+  "bucket": "uncertain",
+  "confidence": 0.7666666666666666
+ },
+ {
+  "id": "greenhouse:databricks:6709301002",
+  "company": "Databricks",
+  "title": "Senior Software Engineer (Backend)",
+  "location": "Bengaluru, India",
+  "url": "https://databricks.com/company/careers/open-positions/job?gh_jid=6709301002",
+  "score": 60,
+  "bucket": "uncertain",
+  "confidence": 0.75
+ },
+ {
+  "id": "greenhouse:databricks:7897431002",
+  "company": "Databricks",
+  "title": "Senior Software Engineer - Data + AI Observability",
+  "location": "Bengaluru, India",
+  "url": "https://databricks.com/company/careers/open-positions/job?gh_jid=7897431002",
+  "score": 60,
+  "bucket": "uncertain",
+  "confidence": 0.7666666666666666
+ },
+ {
+  "id": "greenhouse:databricks:7647369002",
+  "company": "Databricks",
+  "title": "Senior Software Engineer (Data Platform)",
+  "location": "Bengaluru, India",
+  "url": "https://databricks.com/company/careers/open-positions/job?gh_jid=7647369002",
+  "score": 60,
+  "bucket": "uncertain",
+  "confidence": 0.725
+ },
+ {
+  "id": "greenhouse:databricks:7619810002",
+  "company": "Databricks",
+  "title": "Senior Software Engineer (Infra)",
+  "location": "Bengaluru, India",
+  "url": "https://databricks.com/company/careers/open-positions/job?gh_jid=7619810002",
+  "score": 60,
+  "bucket": "uncertain",
+  "confidence": 0.75
+ },
+ {
+  "id": "greenhouse:databricks:7934782002",
+  "company": "Databricks",
+  "title": "Senior Software Engineer - Ingestion",
+  "location": "Bengaluru, India",
+  "url": "https://databricks.com/company/careers/open-positions/job?gh_jid=7934782002",
+  "score": 60,
+  "bucket": "uncertain",
+  "confidence": 0.725
+ },
+ {
+  "id": "greenhouse:databricks:7654347002",
+  "company": "Databricks",
+  "title": "Senior Software Engineer (Money)",
+  "location": "Bengaluru, India",
+  "url": "https://databricks.com/company/careers/open-positions/job?gh_jid=7654347002",
+  "score": 53,
+  "bucket": "uncertain",
+  "confidence": 0.7333333333333334
+ },
+ {
+  "id": "greenhouse:databricks:8602402002",
+  "company": "Databricks",
+  "title": "Senior Software Engineer - Multi Cloud Efficiency",
+  "location": "Bengaluru, India",
+  "url": "https://databricks.com/company/careers/open-positions/job?gh_jid=8602402002",
+  "score": 60,
+  "bucket": "reject",
+  "confidence": 0.8000000000000002
+ },
+ {
+  "id": "greenhouse:databricks:7647353002",
+  "company": "Databricks",
+  "title": "Senior Software Engineer- Networking",
+  "location": "Bengaluru, India",
+  "url": "https://databricks.com/company/careers/open-positions/job?gh_jid=7647353002",
+  "score": 40,
+  "bucket": "uncertain",
+  "confidence": 0.75
+ },
+ {
+  "id": "greenhouse:databricks:7938410002",
+  "company": "Databricks",
+  "title": "Senior Software Engineer - Partner Ecosystem",
+  "location": "Bengaluru, India",
+  "url": "https://databricks.com/company/careers/open-positions/job?gh_jid=7938410002",
+  "score": 60,
+  "bucket": "uncertain",
+  "confidence": 0.75
+ },
+ {
+  "id": "greenhouse:databricks:7955594002",
+  "company": "Databricks",
+  "title": "Software Engineer (Backend - SDE 2)",
+  "location": "Bengaluru, India",
+  "url": "https://databricks.com/company/careers/open-positions/job?gh_jid=7955594002",
+  "score": 80,
+  "bucket": "shortlist",
+  "confidence": 0.8166666666666668
+ },
+ {
+  "id": "greenhouse:databricks:8829029002",
+  "company": "Databricks",
+  "title": "Software Engineer, Infrastructure",
+  "location": "Bengaluru, India",
+  "url": "https://databricks.com/company/careers/open-positions/job?gh_jid=8829029002",
+  "score": 67,
+  "bucket": "uncertain",
+  "confidence": 0.7
+ },
+ {
+  "id": "greenhouse:databricks:8679982002",
+  "company": "Databricks",
+  "title": "Sr Software Engineer - Agentic Applications (Full Stack)",
+  "location": "Bengaluru, India",
+  "url": "https://databricks.com/company/careers/open-positions/job?gh_jid=8679982002",
+  "score": 60,
+  "bucket": "uncertain",
+  "confidence": 0.75
+ },
+ {
+  "id": "greenhouse:databricks:7955601002",
+  "company": "Databricks",
+  "title": "Sr Software Engineer - Backend",
+  "location": "Bengaluru, India",
+  "url": "https://databricks.com/company/careers/open-positions/job?gh_jid=7955601002",
+  "score": 60,
+  "bucket": "uncertain",
+  "confidence": 0.75
+ },
+ {
+  "id": "greenhouse:databricks:7925560002",
+  "company": "Databricks",
+  "title": "Sr. Software Engineer - Observability",
+  "location": "Bengaluru, India",
+  "url": "https://databricks.com/company/careers/open-positions/job?gh_jid=7925560002",
+  "score": 60,
+  "bucket": "uncertain",
+  "confidence": 0.7666666666666666
+ },
+ {
+  "id": "greenhouse:okta:8039085",
+  "company": "Okta",
+  "title": "Senior Software Engineer",
+  "location": "Bengaluru, India",
+  "url": "https://www.okta.com/company/careers/opportunity/8039085?gh_jid=8039085",
+  "score": 47,
+  "bucket": "uncertain",
+  "confidence": 0.75
+ },
+ {
+  "id": "greenhouse:okta:7599312",
+  "company": "Okta",
+  "title": "Senior Software Engineer",
+  "location": "Bengaluru, India",
+  "url": "https://www.okta.com/company/careers/opportunity/7599312?gh_jid=7599312",
+  "score": 60,
+  "bucket": "uncertain",
+  "confidence": 0.7333333333333334
+ },
+ {
+  "id": "greenhouse:okta:8242557",
+  "company": "Okta",
+  "title": "Senior Software engineer - Advanced Threat Protection",
+  "location": "Bengaluru, India",
+  "url": "https://www.okta.com/company/careers/opportunity/8242557?gh_jid=8242557",
+  "score": 33,
+  "bucket": "uncertain",
+  "confidence": 0.75
+ },
+ {
+  "id": "greenhouse:okta:8305423",
+  "company": "Okta",
+  "title": "Senior Software Engineer (Core Frontier)",
+  "location": "Bengaluru, India",
+  "url": "https://www.okta.com/company/careers/opportunity/8305423?gh_jid=8305423",
+  "score": 60,
+  "bucket": "reject",
+  "confidence": 0.8000000000000002
+ },
+ {
+  "id": "greenhouse:okta:8113501",
+  "company": "Okta",
+  "title": "Senior Software Engineer, Customer Dev Tools (Auth0)",
+  "location": "Bengaluru, India",
+  "url": "https://www.okta.com/company/careers/opportunity/8113501?gh_jid=8113501",
+  "score": 60,
+  "bucket": "uncertain",
+  "confidence": 0.7
+ },
+ {
+  "id": "greenhouse:okta:8203481",
+  "company": "Okta",
+  "title": "Senior Software Engineer - Fullstack",
+  "location": "Bengaluru, India",
+  "url": "https://www.okta.com/company/careers/opportunity/8203481?gh_jid=8203481",
+  "score": 60,
+  "bucket": "uncertain",
+  "confidence": 0.7666666666666666
+ },
+ {
+  "id": "greenhouse:okta:8128435",
+  "company": "Okta",
+  "title": "Senior Software Engineer - Fullstack",
+  "location": "Bengaluru, India",
+  "url": "https://www.okta.com/company/careers/opportunity/8128435?gh_jid=8128435",
+  "score": 60,
+  "bucket": "uncertain",
+  "confidence": 0.7666666666666666
+ },
+ {
+  "id": "greenhouse:okta:7840417",
+  "company": "Okta",
+  "title": "Senior Software Engineer in Test",
+  "location": "Bengaluru, India",
+  "url": "https://www.okta.com/company/careers/opportunity/7840417?gh_jid=7840417",
+  "score": 47,
+  "bucket": "uncertain",
+  "confidence": 0.7333333333333334
+ },
+ {
+  "id": "greenhouse:okta:8239247",
+  "company": "Okta",
+  "title": "Senior Software Engineer (Java & DSA)",
+  "location": "Bengaluru, India",
+  "url": "https://www.okta.com/company/careers/opportunity/8239247?gh_jid=8239247",
+  "score": 60,
+  "bucket": "reject",
+  "confidence": 0.8000000000000002
+ },
+ {
+  "id": "greenhouse:okta:8222464",
+  "company": "Okta",
+  "title": "Senior Software Engineer, Lifecycle Management",
+  "location": "Bengaluru, India",
+  "url": "https://www.okta.com/company/careers/opportunity/8222464?gh_jid=8222464",
+  "score": 60,
+  "bucket": "uncertain",
+  "confidence": 0.75
+ },
+ {
+  "id": "greenhouse:okta:8154916",
+  "company": "Okta",
+  "title": "Senior Software Engineer (NetSuite Developer)",
+  "location": "Bengaluru, India",
+  "url": "https://www.okta.com/company/careers/opportunity/8154916?gh_jid=8154916",
+  "score": 33,
+  "bucket": "uncertain",
+  "confidence": 0.6999999999999998
+ },
+ {
+  "id": "greenhouse:okta:8263918",
+  "company": "Okta",
+  "title": "Senior Software Engineer - SRE",
+  "location": "Bengaluru, India",
+  "url": "https://www.okta.com/company/careers/opportunity/8263918?gh_jid=8263918",
+  "score": 33,
+  "bucket": "uncertain",
+  "confidence": 0.6
+ },
+ {
+  "id": "greenhouse:okta:8263916",
+  "company": "Okta",
+  "title": "Senior Software Engineer - SRE",
+  "location": "Bengaluru, India",
+  "url": "https://www.okta.com/company/careers/opportunity/8263916?gh_jid=8263916",
+  "score": 47,
+  "bucket": "uncertain",
+  "confidence": 0.7333333333333334
+ },
+ {
+  "id": "greenhouse:okta:7765038",
+  "company": "Okta",
+  "title": "Senior Software Engineer \u2013 Tooling & Platform (Terraform)",
+  "location": "Bengaluru, India",
+  "url": "https://www.okta.com/company/careers/opportunity/7765038?gh_jid=7765038",
+  "score": 60,
+  "bucket": "uncertain",
+  "confidence": 0.7833333333333333
+ },
+ {
+  "id": "greenhouse:okta:5772061",
+  "company": "Okta",
+  "title": "Senior Software Engineer, Workflows (Fullstack Javascript Engineer)",
+  "location": "Bengaluru, India",
+  "url": "https://www.okta.com/company/careers/opportunity/5772061?gh_jid=5772061",
+  "score": 60,
+  "bucket": "uncertain",
+  "confidence": 0.7333333333333334
+ },
+ {
+  "id": "greenhouse:mongodb:8178900",
+  "company": "MongoDB",
+  "title": "Senior Software Engineer",
+  "location": "Bengaluru",
+  "url": "https://www.mongodb.com/careers/job/?gh_jid=8178900",
+  "score": 60,
+  "bucket": "reject",
+  "confidence": 0.8000000000000002
+ },
+ {
+  "id": "greenhouse:mongodb:8106099",
+  "company": "MongoDB",
+  "title": "Senior Software Engineer, AI Builder Experience (ABX)",
+  "location": "Gurugram",
+  "url": "https://www.mongodb.com/careers/job/?gh_jid=8106099",
+  "score": 60,
+  "bucket": "uncertain",
+  "confidence": 0.7666666666666666
+ },
+ {
+  "id": "greenhouse:mongodb:8107301",
+  "company": "MongoDB",
+  "title": "Senior Software Engineer, AI Framework Integrations",
+  "location": "Gurugram",
+  "url": "https://www.mongodb.com/careers/job/?gh_jid=8107301",
+  "score": 60,
+  "bucket": "uncertain",
+  "confidence": 0.7666666666666666
+ },
+ {
+  "id": "greenhouse:mongodb:7590644",
+  "company": "MongoDB",
+  "title": "Senior Software Engineer, Atlas Agent Engine",
+  "location": "Gurugram",
+  "url": "https://www.mongodb.com/careers/job/?gh_jid=7590644",
+  "score": 60,
+  "bucket": "uncertain",
+  "confidence": 0.7666666666666666
+ },
+ {
+  "id": "greenhouse:mongodb:8208074",
+  "company": "MongoDB",
+  "title": "Software Engineer 3",
+  "location": "Gurugram",
+  "url": "https://www.mongodb.com/careers/job/?gh_jid=8208074",
+  "score": 60,
+  "bucket": "uncertain",
+  "confidence": 0.75
+ },
+ {
+  "id": "greenhouse:mongodb:7993984",
+  "company": "MongoDB",
+  "title": "Software Engineer 3",
+  "location": "Gurugram",
+  "url": "https://www.mongodb.com/careers/job/?gh_jid=7993984",
+  "score": 67,
+  "bucket": "uncertain",
+  "confidence": 0.7666666666666666
+ },
+ {
+  "id": "greenhouse:mongodb:8239047",
+  "company": "MongoDB",
+  "title": "Software Engineer 3",
+  "location": "Gurugram",
+  "url": "https://www.mongodb.com/careers/job/?gh_jid=8239047",
+  "score": 67,
+  "bucket": "uncertain",
+  "confidence": 0.8333333333333334
+ },
+ {
+  "id": "greenhouse:mongodb:8083366",
+  "company": "MongoDB",
+  "title": "Software Engineer 3",
+  "location": "Gurugram",
+  "url": "https://www.mongodb.com/careers/job/?gh_jid=8083366",
+  "score": 67,
+  "bucket": "uncertain",
+  "confidence": 0.8
+ },
+ {
+  "id": "greenhouse:mongodb:8111979",
+  "company": "MongoDB",
+  "title": "Software Engineer 3, AI Builder Experience",
+  "location": "Gurugram",
+  "url": "https://www.mongodb.com/careers/job/?gh_jid=8111979",
+  "score": 67,
+  "bucket": "uncertain",
+  "confidence": 0.75
+ },
+ {
+  "id": "greenhouse:mongodb:8127772",
+  "company": "MongoDB",
+  "title": "Software Engineer 3, AI Framework Integrations",
+  "location": "Gurugram",
+  "url": "https://www.mongodb.com/careers/job/?gh_jid=8127772",
+  "score": 67,
+  "bucket": "uncertain",
+  "confidence": 0.8
+ },
+ {
+  "id": "greenhouse:mongodb:7597723",
+  "company": "MongoDB",
+  "title": "Software Engineer 3, Atlas Agent Engine",
+  "location": "Gurugram",
+  "url": "https://www.mongodb.com/careers/job/?gh_jid=7597723",
+  "score": 67,
+  "bucket": "uncertain",
+  "confidence": 0.775
+ },
+ {
+  "id": "greenhouse:mongodb:8221290",
+  "company": "MongoDB",
+  "title": "Software Engineer 3 - Enterprise Architecture",
+  "location": "Gurugram",
+  "url": "https://www.mongodb.com/careers/job/?gh_jid=8221290",
+  "score": 67,
+  "bucket": "uncertain",
+  "confidence": 0.8000000000000002
+ },
+ {
+  "id": "lever:paytm:105a0d9e-94e9-4026-9105-5bea558ab3d9",
+  "company": "Paytm",
+  "title": "Senior Software Engineer \u2013 Backend (Travel)",
+  "location": "Bangalore, Karnataka",
+  "url": "https://jobs.lever.co/paytm/105a0d9e-94e9-4026-9105-5bea558ab3d9",
+  "score": 93,
+  "bucket": "shortlist",
+  "confidence": 0.8000000000000002
+ },
+ {
+  "id": "greenhouse:stripe:7543868",
+  "company": "Stripe",
+  "title": "Software Engineer, Financial Business Insights",
+  "location": "Bengaluru, India",
+  "url": "https://stripe.com/jobs/search?gh_jid=7543868",
+  "score": 53,
+  "bucket": "uncertain",
+  "confidence": 0.75
+ },
+ {
+  "id": "greenhouse:stripe:8185012",
+  "company": "Stripe",
+  "title": "Software Engineer, Payin",
+  "location": "Bengaluru",
+  "url": "https://stripe.com/jobs/search?gh_jid=8185012",
+  "score": 53,
+  "bucket": "reject",
+  "confidence": 0.8
+ },
+ {
+  "id": "greenhouse:stripe:8209970",
+  "company": "Stripe",
+  "title": "Software Engineer, Stripe Data Pipeline",
+  "location": "Bangalore",
+  "url": "https://stripe.com/jobs/search?gh_jid=8209970",
+  "score": 53,
+  "bucket": "uncertain",
+  "confidence": 0.75
+ },
+ {
+  "id": "greenhouse:gitlab:8775507002",
+  "company": "GitLab",
+  "title": "Intermediate Backend Engineer, India",
+  "location": "Bangalore, India",
+  "url": "https://job-boards.greenhouse.io/gitlab/jobs/8775507002",
+  "score": 80,
+  "bucket": "shortlist",
+  "confidence": 0.7999999999999999
+ },
+ {
+  "id": "greenhouse:gitlab:8716143002",
+  "company": "GitLab",
+  "title": "Senior Backend Engineer, India",
+  "location": "Bangalore, India",
+  "url": "https://job-boards.greenhouse.io/gitlab/jobs/8716143002",
+  "score": 60,
+  "bucket": "uncertain",
+  "confidence": 0.7666666666666666
+ },
+ {
+  "id": "greenhouse:gitlab:8878486002",
+  "company": "GitLab",
+  "title": "Senior Software Engineer, SSCS : Authentication",
+  "location": "Bangalore, India",
+  "url": "https://job-boards.greenhouse.io/gitlab/jobs/8878486002",
+  "score": 47,
+  "bucket": "uncertain",
+  "confidence": 0.7000000000000001
+ },
+ {
+  "id": "ashby:clickhouse:8d7ef0a5-5a0a-4598-b39d-c4c0ac011547",
+  "company": "ClickHouse",
+  "title": "Full Stack Software Engineer - Postgres",
+  "location": "India",
+  "url": "https://jobs.ashbyhq.com/clickhouse/8d7ef0a5-5a0a-4598-b39d-c4c0ac011547",
+  "score": 67,
+  "bucket": "uncertain",
+  "confidence": 0.75
+ },
+ {
+  "id": "ashby:snowflake:5aa98590-e2bf-4f0a-a3b9-1795c6e22509",
+  "company": "Snowflake",
+  "title": "Senior Software Engineer (Fullstack, Frontend-Focused)",
+  "location": "IN-Bangalore-MSO",
+  "url": "https://jobs.ashbyhq.com/snowflake/5aa98590-e2bf-4f0a-a3b9-1795c6e22509",
+  "score": 33,
+  "bucket": "uncertain",
+  "confidence": 0.7
+ }
+]

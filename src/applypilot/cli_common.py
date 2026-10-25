@@ -12,13 +12,29 @@ from applypilot.core.db import make_engine, make_session_factory, sqlite_url, up
 from applypilot.core.logging import configure_logging
 
 ConfigOpt = typer.Option(Path("config.yaml"), "--config", help="Path to config.yaml")
+DataDirOpt = typer.Option(
+    None,
+    "--data-dir",
+    help="Folder with your data (targets, labels, database). Default: data/ next to config",
+)
 
 
-def load(config: Path) -> LoadedConfig:
+def where(loaded: LoadedConfig) -> str:
+    """Tell the user where data is being looked for and how to point elsewhere."""
+    how = "set with --data-dir" if loaded.data_dir_override else "data/ next to the config file"
+    return f"looked in {loaded.data_dir} ({how}; config: {loaded.config_path}). Use --data-dir"
+
+
+def load(config: Path, data_dir: Path | None = None) -> LoadedConfig:
     if not config.exists():
-        typer.echo(f"{config} not found: copy config.example.yaml to config.yaml first.", err=True)
+        typer.echo(
+            f"{config} not found (current folder: {Path.cwd()}). Copy config.example.yaml to "
+            "config.yaml, or pass --config with the right path.",
+            err=True,
+        )
         raise typer.Exit(1)
     loaded = load_config(config, env_file=config.parent / ".env")
+    loaded.data_dir_override = data_dir
     loaded.data_dir.mkdir(parents=True, exist_ok=True)
     # JSON logs go to a file so command output stays readable; secrets are redacted either way.
     log_dir = loaded.data_dir / "logs"

@@ -17,6 +17,7 @@ from applypilot.discovery.base import JobPosting
 from applypilot.discovery.filters import seniority_of
 
 CSV_FIELDS = ["job_id", "company", "title", "location", "url", "label", "notes"]
+SUGGESTED_FIELD = "suggested"  # optional, extra column; never read as a label
 _ALIASES = {
     "yes": "yes", "y": "yes", "apply": "yes", "1": "yes", "true": "yes",
     "no": "no", "n": "no", "skip": "no", "0": "no", "false": "no",
@@ -43,16 +44,40 @@ def normalize_label(raw: str) -> str | None:
     return _ALIASES[value]
 
 
-def write_to_label_csv(path: Path, postings: list[JobPosting]) -> None:
+def snapshot_path(csv_path: Path, must_exist: bool = False) -> Path:
+    """jobs snapshot next to a label sheet. to_label.csv keeps the original jobs.jsonl; any other
+    sheet (for example to_label_v2.csv) gets <name>.jobs.jsonl, so sheets never clash."""
+    own = csv_path.with_suffix(".jobs.jsonl")
+    legacy = csv_path.parent / "jobs.jsonl"
+    if csv_path.name == "to_label.csv":
+        return legacy
+    if must_exist and not own.exists() and legacy.exists():
+        return legacy  # older sheets used the shared name
+    return own
+
+
+def has_labels(path: Path) -> bool:
+    try:
+        return bool(read_labels(path)[0])
+    except (OSError, LabelFileError):
+        return False
+
+
+def write_to_label_csv(
+    path: Path, postings: list[JobPosting], suggestions: dict[str, str] | None = None
+) -> None:
+    """suggestions: job id -> "yes: reason". Adds an extra `suggested` column for the labeler."""
     path.parent.mkdir(parents=True, exist_ok=True)
+    fields = [*CSV_FIELDS, SUGGESTED_FIELD] if suggestions is not None else CSV_FIELDS
     with path.open("w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=CSV_FIELDS)
+        w = csv.DictWriter(fh, fieldnames=fields)
         w.writeheader()
         for p in postings:
-            w.writerow(
-                {"job_id": p.id, "company": p.company, "title": p.title, "location": p.location,
-                 "url": p.url, "label": "", "notes": ""}
-            )  # fmt: skip
+            row = {"job_id": p.id, "company": p.company, "title": p.title, "location": p.location,
+                   "url": p.url, "label": "", "notes": ""}  # fmt: skip
+            if suggestions is not None:
+                row[SUGGESTED_FIELD] = suggestions.get(p.id, "")
+            w.writerow(row)
 
 
 def read_labels(path: Path) -> tuple[list[LabeledJob], int]:

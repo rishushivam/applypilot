@@ -30,7 +30,8 @@ class SearchCriteria(_Strict):
     locations: list[str] = []
     seniority: list[str] = []
     excluded_companies: list[str] = []
-    excluded_keywords: list[str] = []
+    excluded_keywords: list[str] = []  # dropped if found in the title or the description
+    excluded_title_keywords: list[str] = []  # dropped only if found in the title
     dealbreakers: list[str] = []  # judged per job by the scorer (not keyword rules)
     max_posting_age_days: int | None = Field(default=None, ge=1)
     min_salary: int | None = Field(default=None, ge=0)

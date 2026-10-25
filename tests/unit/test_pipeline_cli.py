@@ -283,7 +283,13 @@ def test_eval_sample_writes_files_and_protects_existing_labels(env: dict[str, An
         w.writerows(rows)
     again = run(env, "eval", "sample")
     assert again.exit_code == 1 and "already has 1 labels" in again.output
-    assert run(env, "eval", "sample", "--force").exit_code == 0
+    forced = run(env, "eval", "sample", "--force")  # a labeled sheet is never overwritten
+    assert (
+        forced.exit_code == 1 and "never overwritten" in forced.output and "--out" in forced.output
+    )
+    assert list(csv.DictReader(Path("data/labels/to_label.csv").open()))[0]["label"] == "yes"
+    other = run(env, "eval", "sample", "--n", "4", "--out", "data/labels/second.csv")
+    assert other.exit_code == 0 and Path("data/labels/second.csv").exists()
 
 
 def test_eval_sample_skips_jobs_the_filter_would_drop(env: dict[str, Any]) -> None:
@@ -291,7 +297,7 @@ def test_eval_sample_skips_jobs_the_filter_would_drop(env: dict[str, Any]) -> No
     run(env, "eval", "sample")
     ids = [x["job_id"] for x in csv.DictReader(Path("data/labels/to_label.csv").open())]
     assert ids == ["lever:acme:1"]
-    run(env, "eval", "sample", "--include-filtered", "--force")
+    run(env, "eval", "sample", "--include-filtered", "--force")  # unlabeled: --force replaces it
     assert len(list(csv.DictReader(Path("data/labels/to_label.csv").open()))) == 2
 
 
@@ -318,7 +324,8 @@ def test_eval_run_reports_metrics_saves_json_and_records(env: dict[str, Any]) ->
     _label_all(["yes", "yes", "yes", "no"])
     env["responder"] = good(levels=3)  # everything scores 100 -> 3 of 4 correct in the top-4
     r = run(env, "eval", "run", "--top-k", "4", "--record")
-    assert "top-4 agreement (yes only): 75%" in r.output and "PASS" in r.output
+    assert "top-4 strict (yes only): 75%" in r.output and "PASS" in r.output
+    assert "R-precision (k=3)" in r.output and "lift" in r.output
     assert "calibration" in r.output and "cost:" in r.output and "latency per job" in r.output
     assert list(Path("data/evals").glob("*.json"))
     assert "fallback" in Path("docs/eval_results.md").read_text()
@@ -329,8 +336,8 @@ def test_eval_run_exit_code_3_when_acceptance_fails(env: dict[str, Any]) -> None
     save_profile_to_db(env)
     seed(env, [post(i) for i in range(1, 5)])
     run(env, "eval", "sample", "--n", "4")
-    _label_all(["no", "no", "no", "yes"])
-    r = run(env, "eval", "run", "--top-k", "4")
+    _label_all(["no", "no", "yes", "yes"])  # equal scores rank by id, so the top 2 are both "no"
+    r = run(env, "eval", "run", "--top-k", "2")
     assert r.exit_code == 3 and "FAIL" in r.output
 
 
@@ -389,7 +396,10 @@ def test_format_and_results_row_and_append(tmp_path: Path) -> None:
     r = _run_obj()
     text = format_run(r, 70)
     assert "PASS" in text and "100%" in text and "backend: fallback" in text
-    assert passes_acceptance(r) is True and passes_acceptance(_run_obj("no")) is False
+    assert passes_acceptance(r) is True
+    assert (
+        passes_acceptance(_run_obj("no")) is None
+    )  # no yes labels: 70% is unreachable, no verdict
     assert results_row(r, 4, datetime(2026, 10, 25, 12, 0, tzinfo=UTC)).startswith(
         "| 2026-10-25 12:00 | fallback | m | 4/4 | 100%"
     )

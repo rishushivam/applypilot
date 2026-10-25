@@ -433,7 +433,7 @@ class DecisionClient:
         try:
             answers, latency, cost, model = self._call(self._fallback, task, state, qs, job_id)
         except (DecisionBackendError, InvalidDecisionAnswer) as exc:
-            self._log.error("decision.unavailable", task=task.value, error=str(exc)[:200])
+            self._log.error("decision.unavailable", task=task.value, error=str(exc)[:1500])
             raise DecisionUnavailable(f"no backend could answer {task.value}: {exc}") from exc
         return self._result(
             self._fallback, task, answers, latency, cost, model, job_id, fell_back, reason

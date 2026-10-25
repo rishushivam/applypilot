@@ -8,6 +8,9 @@ from pathlib import Path
 from applypilot.evals.runner import BackendRun
 
 ACCEPTANCE_TOP_K = 0.70
+A2_MIN_YES = 25  # amendment A2 needs a pool with at least this many yes labels
+A2_R_PRECISION = 0.70
+A2_LIFT = 2.0
 
 
 def _pct(x: float | None) -> str:
@@ -18,24 +21,55 @@ def _num(x: float | None, fmt: str) -> str:
     return "n/a" if x is None else format(x, fmt)
 
 
+def acceptance(run: BackendRun) -> tuple[str, bool | None]:
+    """Which criterion applies to this run and whether it passes.
+
+    A2 (docs/spec_amendments.md): R-precision >= 70% AND lift >= 2x, on a pool with >= 25 yes labels.
+    Below that the original spec criterion (strict top-20 >= 70%) applies, but only if 70% is even
+    reachable (at least 14 yes labels); otherwise there is no valid verdict.
+    """
+    m = run.metrics
+    if m.n_yes >= A2_MIN_YES:
+        if m.r_precision is None or m.lift is None:
+            return "A2", None
+        return "A2", m.r_precision >= A2_R_PRECISION and m.lift >= A2_LIFT
+    if m.n_yes * 1.0 >= ACCEPTANCE_TOP_K * m.top_k and m.top_k_strict is not None:
+        return "spec top-20", m.top_k_strict >= ACCEPTANCE_TOP_K
+    return "none (too few yes labels)", None
+
+
 def passes_acceptance(run: BackendRun) -> bool | None:
-    v = run.metrics.top_k_strict
-    return None if v is None else v >= ACCEPTANCE_TOP_K
+    return acceptance(run)[1]
+
+
+def _scored_label(run: BackendRun) -> str:
+    n, total = run.metrics.n_scored, run.total_labeled or run.metrics.n_scored
+    return f"{n}/{total}" if n >= total else f"partial: {n}/{total}"
 
 
 def format_run(run: BackendRun, threshold: int) -> str:
     m = run.metrics
-    verdict = passes_acceptance(run)
+    name, verdict = acceptance(run)
     word = {True: "PASS", False: "FAIL", None: "n/a"}[verdict]
     lines = [
         f"== backend: {run.backend}  models: {', '.join(run.models) or 'n/a'} ==",
-        f"scored {m.n_scored} ({m.n_yes_no} yes/no, {m.n_maybe} maybe), errors {m.errors}"
+        f"scored {_scored_label(run)} ({m.n_yes_no} yes/no, {m.n_maybe} maybe; {m.n_yes} yes), errors {m.errors}"
+        + (f", {run.cached} from cache" if run.cached else "")
         + (", STOPPED at cost cap" if run.stopped_by_cost_cap else ""),
-        f"top-{m.top_k} agreement (yes only): {_pct(m.top_k_strict)}   [acceptance >= 70%: {word}]",
-        f"top-{m.top_k} lenient (yes or maybe): {_pct(m.top_k_lenient)}   recall of your yes in top-{m.top_k}: {_pct(m.recall_in_top_k)}",
+    ]
+    if run.stopped_by_daily_cap:
+        lines.append(
+            f"!! {run.daily_cap_message}. Resume tomorrow with --resume (cached jobs are free)."
+        )
+    lines += [
+        f"acceptance [{name}]: {word}",
+        f"R-precision (k={m.n_yes}): {_pct(m.r_precision)}   base rate {_pct(m.base_rate)}   lift {_num(m.lift, '.1f')}x"
+        f"   [A2 needs >= 70% and >= 2x on >= {A2_MIN_YES} yes labels]",
+        f"precision@10 {_pct(m.precision_at_10)}   recall@10 {_pct(m.recall_at_10)}   recall@20 {_pct(m.recall_at_20)}",
+        f"top-{m.top_k} strict (yes only): {_pct(m.top_k_strict)}   lenient (yes or maybe): {_pct(m.top_k_lenient)}",
         f"agreement on decided jobs: {_pct(m.agreement_decided)} (coverage {_pct(m.coverage)}); "
         f"uncertain counted wrong: {_pct(m.agreement_all)}; plain score>={threshold}: {_pct(m.accuracy_threshold)}",
-        f"cost: ${m.cost_total:.4f} total, ${_num(m.cost_per_job, '.5f')} per scored job",
+        f"cost: ${m.cost_total:.4f} total, ${_num(m.cost_per_job, '.5f')} per scored job; paid this run ${run.spent_usd:.4f}",
         f"latency per job: p50 {_num(m.latency_p50_ms, '.0f')} ms, p95 {_num(m.latency_p95_ms, '.0f')} ms",
         f"fell back to the LLM backend on {m.fell_back} job(s)",
         "calibration (decision confidence -> accuracy of the score>=threshold call):",
@@ -49,30 +83,47 @@ def format_run(run: BackendRun, threshold: int) -> str:
     }
     lines.append(f"   accuracy rises with confidence: {mono[m.calibration_monotonic]}")
     lines += [f"   ! {e}" for e in run.errors[:5]]
+    if len(run.errors) > 5:
+        lines.append(f"   ... and {len(run.errors) - 5} more (full text in the saved JSON)")
     return "\n".join(lines)
 
 
 def results_row(run: BackendRun, labeled: int, when: datetime | None = None) -> str:
     m = run.metrics
     when = when or datetime.now(UTC)
+    mono = "yes" if m.calibration_monotonic else "no" if m.calibration_monotonic is False else "n/a"
     return (
-        f"| {when:%Y-%m-%d %H:%M} | {run.backend} | {', '.join(run.models)} | {m.n_scored}/{labeled} | "
-        f"{_pct(m.top_k_strict)} | {_pct(m.agreement_decided)} | {_pct(m.coverage)} | "
-        f"${_num(m.cost_per_job, '.5f')} | {_num(m.latency_p50_ms, '.0f')} ms | "
-        f"{'yes' if m.calibration_monotonic else 'no' if m.calibration_monotonic is False else 'n/a'} |"
+        f"| {when:%Y-%m-%d %H:%M} | {run.backend} | {', '.join(run.models)} | {_scored_label(run)} | "
+        f"{_pct(m.top_k_strict)} | {m.n_yes} | {_pct(m.r_precision)} | {_num(m.lift, '.1f')}x | "
+        f"{_pct(m.agreement_decided)} | {_pct(m.coverage)} | ${_num(m.cost_per_job, '.5f')} | "
+        f"{_num(m.latency_p50_ms, '.0f')} ms | {mono} |"
     )
 
 
 RESULTS_HEADER = (
-    "| when (UTC) | backend | model(s) | scored/labeled | top-20 yes | agreement (decided) | coverage | "
-    "cost/job | p50 latency | calibration rises |\n|---|---|---|---|---|---|---|---|---|---|\n"
+    "| when (UTC) | backend | model(s) | scored | top-20 yes | yes labels | R-precision | lift | "
+    "agreement (decided) | coverage | cost/job | p50 latency | calibration rises |\n"
+    "|---|---|---|---|---|---|---|---|---|---|---|---|---|\n"
 )
 
 
-def append_results(path: Path, runs: list[BackendRun], labeled: int) -> None:
+def append_results(path: Path, runs: list[BackendRun], labeled: int) -> int:
+    """Append one row per run that scored something. Returns how many rows were written.
+
+    A run with 0 scored jobs writes nothing; a partial run is labelled "partial: N/M".
+    """
+    useful = [r for r in runs if r.metrics.n_scored > 0 and r.models]
+    if not useful:
+        return 0
     path.parent.mkdir(parents=True, exist_ok=True)
-    if not path.exists():
-        path.write_text("# Eval results (scoring, live runs)\n\n" + RESULTS_HEADER)
-    with path.open("a", encoding="utf-8") as fh:
-        for run in runs:
-            fh.write(results_row(run, labeled) + "\n")
+    text = (
+        path.read_text(encoding="utf-8")
+        if path.exists()
+        else "# Eval results (scoring, live runs)\n"
+    )
+    if RESULTS_HEADER.splitlines()[0] not in text:  # new columns: start a new table block
+        text += ("" if text.endswith("\n\n") else "\n") + RESULTS_HEADER
+    for run in useful:
+        text += results_row(run, labeled) + "\n"
+    path.write_text(text, encoding="utf-8")
+    return len(useful)

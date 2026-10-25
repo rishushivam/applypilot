@@ -2,40 +2,48 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+from collections import Counter
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Literal
 
 import typer
 
-from applypilot.cli_common import ConfigOpt, load, session_factory
-from applypilot.core.config import ConfigError, LoadedConfig
+from applypilot.cli_common import ConfigOpt, DataDirOpt, load, session_factory, where
+from applypilot.core.config import Config, ConfigError, LoadedConfig
 from applypilot.core.costs import CostGuard, DbCostRecorder
 from applypilot.core.db import session_scope
 from applypilot.core.models import Job
+from applypilot.discovery.base import JobPosting
 from applypilot.discovery.dedupe import posting_from_job
 from applypilot.discovery.filters import filter_posting
 from applypilot.discovery.pipeline import run_discovery
 from applypilot.discovery.targets import SearchCriteria, Targets, load_targets
+from applypilot.evals.cache import ScoreCache, make_key
 from applypilot.evals.labels import (
     CSV_FIELDS,
     LabelFileError,
+    has_labels,
     read_jobs_snapshot,
     read_labels,
     sample_diverse,
+    snapshot_path,
     write_jobs_snapshot,
     write_to_label_csv,
 )
+from applypilot.evals.pool import scored_pool
 from applypilot.evals.report import append_results, format_run, passes_acceptance
 from applypilot.evals.runner import BackendRun, run_backend
+from applypilot.evals.suggest import suggest
 from applypilot.llm.decision import DecisionClient, DecisionError
 from applypilot.profile.fixed_answers import load_fixed_answers
 from applypilot.profile.parser import load_draft, load_latest_profile
 from applypilot.profile.schema import Profile
 from applypilot.scoring.profile_summary import effective_profile
 from applypilot.scoring.report import build_report, format_report
-from applypilot.scoring.scorer import JobScorer, score_pending
+from applypilot.scoring.scorer import JobScorer, rubric_version, score_pending
 
 eval_app = typer.Typer(
     no_args_is_help=True, help="Scoring eval against your labels (live, costs money)."
@@ -59,7 +67,7 @@ def _targets(loaded: LoadedConfig, required: bool = True) -> Targets:
         return load_targets(path)
     except FileNotFoundError as exc:
         if required:
-            typer.echo(str(exc), err=True)
+            typer.echo(f"{exc}\n{where(loaded)}", err=True)
             raise typer.Exit(1) from exc
         return Targets()
 
@@ -100,9 +108,9 @@ def _make_scorer(
     )
 
 
-def discover(config: Path = ConfigOpt) -> None:
+def discover(config: Path = ConfigOpt, data_dir: Path | None = DataDirOpt) -> None:
     """Fetch every target board, dedupe by job id and apply the rule filter."""
-    loaded = load(config)
+    loaded = load(config, data_dir)
     targets = _targets(loaded)
     with session_scope(session_factory(loaded)) as s:
         report = run_discovery(s, targets)
@@ -131,6 +139,11 @@ def _score(loaded: LoadedConfig, limit: int | None, use_draft: bool, backend: st
     )
     if res.stopped_by_cap:
         typer.echo("STOPPED: daily spend cap or per-job token budget reached.", err=True)
+    if res.stopped_by_daily_cap:
+        typer.echo(
+            f"STOPPED: {res.daily_cap_message}. Run again after the provider quota resets.",
+            err=True,
+        )
 
 
 def score(
@@ -138,9 +151,10 @@ def score(
     use_draft: bool = typer.Option(False, "--use-draft", help="Use the unsaved profile draft"),
     backend: str = typer.Option(None, help="Force fallback or jev"),
     config: Path = ConfigOpt,
+    data_dir: Path | None = DataDirOpt,
 ) -> None:
     """Score every new job with the decision tier."""
-    _score(load(config), limit, use_draft, backend)
+    _score(load(config, data_dir), limit, use_draft, backend)
 
 
 def _shortlist(loaded: LoadedConfig, day: date, limit: int | None, save: bool) -> None:
@@ -160,23 +174,25 @@ def shortlist(
     limit: int = typer.Option(None, help="Show at most this many per section"),
     save: bool = typer.Option(False, "--save", help="Also write data/reports/shortlist_<date>.md"),
     config: Path = ConfigOpt,
+    data_dir: Path | None = DataDirOpt,
 ) -> None:
     """Show the day's shortlisted and uncertain jobs with reasons."""
     try:
         d = date.fromisoformat(day) if day else datetime.now(UTC).date()
     except ValueError as exc:
         raise typer.BadParameter(f"--date must be YYYY-MM-DD, got {day!r}") from exc
-    _shortlist(load(config), d, limit, save)
+    _shortlist(load(config, data_dir), d, limit, save)
 
 
 def daily(
     limit: int = typer.Option(None, help="Score at most this many new jobs"),
     use_draft: bool = typer.Option(False, "--use-draft"),
     config: Path = ConfigOpt,
+    data_dir: Path | None = DataDirOpt,
 ) -> None:
     """discover, then score, then print the shortlist."""
-    loaded = load(config)
-    discover(config)
+    loaded = load(config, data_dir)
+    discover(config, data_dir)
     _score(loaded, limit, use_draft, None)
     _shortlist(loaded, datetime.now(UTC).date(), None, True)
 
@@ -186,7 +202,27 @@ def daily(
 
 def _label_paths(loaded: LoadedConfig, labels: Path | None) -> tuple[Path, Path]:
     csv_path = labels or loaded.data_dir / "labels" / "to_label.csv"
-    return csv_path, csv_path.parent / "jobs.jsonl"
+    return csv_path, snapshot_path(csv_path, must_exist=True)
+
+
+def config_fingerprint(cfg: Config, backend: str) -> str:
+    """Everything outside the posting and profile that can change a score or its bucket."""
+    tier = cfg.tiers.score
+    raw = json.dumps(
+        {
+            "backend": backend,
+            "scoring": cfg.scoring.model_dump(),
+            "threshold": cfg.score_threshold,
+            "thresholds": cfg.decision.thresholds.model_dump(),
+            "model": tier.model,
+            "extra": tier.extra_params,
+            "temperature": tier.temperature,
+            "native": tier.capabilities.structured_output,
+            "jev": cfg.decision.jev.model,
+        },
+        sort_keys=True,
+    )
+    return hashlib.sha256(raw.encode()).hexdigest()[:16]
 
 
 @eval_app.command("sample")
@@ -194,36 +230,72 @@ def eval_sample(
     n: int = typer.Option(50, help="How many jobs to sample"),
     seed: int = typer.Option(7),
     include_filtered: bool = typer.Option(False, help="Also sample jobs the rule filter drops"),
-    force: bool = typer.Option(False, help="Overwrite an existing file that already has labels"),
+    from_scores: bool = typer.Option(
+        False,
+        "--from-scores",
+        help="Draw from ALL jobs already scored in the database (any bucket)",
+    ),
+    suggest_labels: bool = typer.Option(
+        None,
+        "--suggest/--no-suggest",
+        help="Add a rule-based `suggested` column (default: on with --from-scores)",
+    ),
+    out: Path = typer.Option(None, "--out", help="Where to write the sheet"),
+    force: bool = typer.Option(
+        False, help="Overwrite an existing UNLABELED sheet (a labeled sheet is never overwritten)"
+    ),
     config: Path = ConfigOpt,
+    data_dir: Path | None = DataDirOpt,
 ) -> None:
-    """Sample diverse fetched jobs into data/labels/to_label.csv for you to label."""
-    loaded = load(config)
+    """Sample jobs into a label sheet (default data/labels/to_label.csv) for you to label."""
+    loaded = load(config, data_dir)
     criteria = _targets(loaded, required=False).search
-    csv_path, snap = _label_paths(loaded, None)
+    default_name = "to_label_v2.csv" if from_scores else "to_label.csv"
+    csv_path = out or loaded.data_dir / "labels" / default_name
+    snap = snapshot_path(csv_path)
+    if csv_path.exists() and has_labels(csv_path):
+        labeled, _blank = read_labels(csv_path)
+        typer.echo(
+            f"{csv_path} already has {len(labeled)} labels and is never overwritten, "
+            "not even with --force. Pass --out to write a new sheet.",
+            err=True,
+        )
+        raise typer.Exit(1)
     if csv_path.exists() and not force:
-        try:
-            done, _blank = read_labels(csv_path)
-        except LabelFileError:
-            done = []
-        if done:
-            typer.echo(
-                f"{csv_path} already has {len(done)} labels; use --force to overwrite.", err=True
-            )
-            raise typer.Exit(1)
+        typer.echo(f"{csv_path} exists (no labels yet); pass --force to replace it.", err=True)
+        raise typer.Exit(1)
     now = datetime.now(UTC)
     with session_scope(session_factory(loaded)) as s:
-        postings = [posting_from_job(j) for j in s.query(Job).all()]
-    if not include_filtered:
-        postings = [p for p in postings if filter_posting(p, criteria, now).keep]
+        if from_scores:
+            postings = scored_pool(s)
+        else:
+            postings = [posting_from_job(j) for j in s.query(Job).all()]
+            if not include_filtered:
+                postings = [p for p in postings if filter_posting(p, criteria, now).keep]
     if not postings:
-        typer.echo("No fetched jobs to sample. Run `applypilot discover` first.", err=True)
+        hint = (
+            "Run `applypilot discover` and `applypilot score` first."
+            if from_scores
+            else "Run `applypilot discover` first."
+        )
+        typer.echo(f"No jobs to sample. {hint}", err=True)
         raise typer.Exit(1)
     picked = sample_diverse(postings, n, seed)
-    write_to_label_csv(csv_path, picked)
+    use_suggest = from_scores if suggest_labels is None else suggest_labels
+    suggestions = (
+        {p.id: f"{lab}: {why}" for p in picked for lab, why in [suggest(p)]}
+        if use_suggest
+        else None
+    )
+    write_to_label_csv(csv_path, picked, suggestions)
     write_jobs_snapshot(snap, picked)
     companies = len({p.company for p in picked})
-    typer.echo(f"Wrote {len(picked)} jobs from {companies} companies to {csv_path}")
+    typer.echo(
+        f"Wrote {len(picked)} of {len(postings)} jobs from {companies} companies to {csv_path}"
+    )
+    if suggestions:
+        counts = Counter(v.split(":")[0] for v in suggestions.values())
+        typer.echo(f"Suggested (rule-based, the eval ignores it): {dict(counts)}")
     typer.echo(f"Fill the `label` column with yes / no / maybe (columns: {', '.join(CSV_FIELDS)}).")
 
 
@@ -235,20 +307,26 @@ def eval_run(
         1.0, help="Stop a backend once its eval spend reaches this (USD)"
     ),
     top_k: int = typer.Option(20),
+    resume: bool = typer.Option(
+        False,
+        "--resume",
+        help="Reuse scores already paid for (data/evals/cache); never score twice",
+    ),
     use_draft: bool = typer.Option(False, "--use-draft", help="Use the unsaved profile draft"),
     record: bool = typer.Option(
         False, "--record", help="Append the result to docs/eval_results.md"
     ),
     config: Path = ConfigOpt,
+    data_dir: Path | None = DataDirOpt,
 ) -> None:
     """Score your labeled jobs and report agreement, cost, latency and calibration per backend."""
-    loaded = load(config)
+    loaded = load(config, data_dir)
     csv_path, snap = _label_paths(loaded, labels)
     try:
         labeled, blank = read_labels(csv_path)
         jobs = read_jobs_snapshot(snap)
     except (OSError, LabelFileError) as exc:
-        typer.echo(f"Cannot read the labeled set: {exc}", err=True)
+        typer.echo(f"Cannot read the labeled set: {exc}\n{where(loaded)}", err=True)
         raise typer.Exit(1) from exc
     if not labeled:
         typer.echo(f"No labels yet in {csv_path} ({blank} rows blank).", err=True)
@@ -261,23 +339,34 @@ def eval_run(
     profile = _profile(loaded, factory, use_draft)
     search = _targets(loaded, required=False).search
     cfg = loaded.config
+    cache = ScoreCache(loaded.data_dir / "evals" / "cache")
+    version = rubric_version()
     runs: list[BackendRun] = []
     for name in ("fallback", "jev") if backend == "both" else (backend,):
         try:
             scorer = _make_scorer(loaded, factory, profile, search, name, with_recorder=False)
-        except ConfigError as exc:
+        except (ConfigError, DecisionError) as exc:
             typer.echo(f"Skipping {name}: {exc}", err=True)
             continue
-        except DecisionError as exc:
-            typer.echo(f"Skipping {name}: {exc}", err=True)
-            continue
+        model = cfg.decision.jev.model if name == "jev" else cfg.tiers.score.model
+        fingerprint = config_fingerprint(cfg, name)
+
+        def key_fn(
+            p: JobPosting,
+            _n: str = name,
+            _m: str = model,
+            _s: JobScorer = scorer,
+            _f: str = fingerprint,
+        ) -> str:
+            return make_key(p.content_hash, _n, _m, version, _s.profile_fingerprint, _f)
 
         def progress(i: int, total: int, label: str = name) -> None:
             typer.echo(f"\r{label}: {i}/{total}", nl=False)
 
         run = run_backend(
-            name, scorer, jobs, labeled, cfg.score_threshold, max_cost, top_k, progress=progress
-        )
+            name, scorer, jobs, labeled, cfg.score_threshold, max_cost, top_k,
+            progress=progress, cache=cache, key_fn=key_fn, resume=resume,
+        )  # fmt: skip
         typer.echo("")
         typer.echo(format_run(run, cfg.score_threshold))
         runs.append(run)
@@ -288,8 +377,14 @@ def eval_run(
     out.write_text(json.dumps([r.model_dump() for r in runs], indent=1), encoding="utf-8")
     typer.echo(f"\nSaved {out}")
     if record:
-        append_results(loaded.base_dir / "docs" / "eval_results.md", runs, len(labeled))
-        typer.echo(f"Appended to {loaded.base_dir / 'docs' / 'eval_results.md'}")
-    verdicts = [passes_acceptance(r) for r in runs]
-    if any(v is False for v in verdicts):
+        results = loaded.base_dir / "docs" / "eval_results.md"
+        written = append_results(results, runs, len(labeled))
+        typer.echo(
+            f"Recorded {written} row(s) in {results}"
+            if written
+            else "Nothing recorded: no job was scored."
+        )
+    if any(passes_acceptance(r) is False for r in runs):
         raise typer.Exit(3)
+    if any(r.stopped_by_daily_cap for r in runs):
+        raise typer.Exit(4)  # incomplete: run again tomorrow with --resume

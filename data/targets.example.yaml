@@ -16,7 +16,9 @@ search:
   seniority: []              # allowed levels: intern, junior, mid, senior, staff, lead, manager, director, executive
                              # a title with no level word counts as "mid"; empty = any level
   excluded_companies: []     # company names to never show
-  excluded_keywords: []      # dropped if found in the title or description, e.g. ["clearance", "unpaid"]
+  excluded_keywords: []      # dropped if found in the title OR the description, e.g. ["clearance", "unpaid"]
+  excluded_title_keywords: []  # dropped only if found in the TITLE, e.g. ["intern", "new grad"]
+                             # (a description saying "you will mentor interns" must not drop a good job)
   dealbreakers: []           # things that make a job a no, judged from the posting text, e.g.
                              # ["requires on-site work in the US", "requires a security clearance"]
   max_posting_age_days: null # e.g. 30; null = no limit

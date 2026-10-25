@@ -116,3 +116,35 @@ to each snapshot. Phase 3's Greenhouse snapshots are unchanged.
 - All section 9 safety rules stand. Browser reading adds no new way to submit: `submit()`
   still requires `approved` state and a matching package hash.
 - Discovery (listing jobs) stays API-based for all three ATSs.
+
+
+## A2 (2026-10-25): Phase 1 acceptance metric for scoring
+
+### Why
+The original criterion (spec section 12, Phase 1) is "at least 70% of the system's top 20 labeled
+yes". It is only reachable when the labeled pool has at least 14 yes labels. The first real label set
+had 5 yes of 50, so the maximum possible score was 25% and the criterion could not pass or fail on
+merit (`docs/phase1_results.md`). A top-20 measure also says nothing about whether the ranking beats
+picking jobs at random on a pool where most jobs are a no.
+
+### A2.1 Replaces the Phase 1 acceptance sentence
+
+> **A2.** On a labeled pool with **at least 25 yes labels**, the scorer passes when both hold:
+> 1. **R-precision >= 70%**: of the R highest-scored jobs, where R is the number of yes labels in
+>    the pool, at least 70% are labeled yes.
+> 2. **Lift >= 2x**: R-precision divided by the base rate (yes labels / scored jobs) is at least 2.
+>
+> Below 25 yes labels the verdict is "not enough data" unless the original top-20 criterion is
+> reachable (at least 14 yes labels), in which case that criterion applies unchanged.
+> Jobs the scorer did not score (provider limits) are not counted; a partial run is labelled
+> `partial: N/M` and is not an acceptance result.
+
+### A2.2 Reported by `applypilot eval run`
+R-precision, base rate, lift, precision@10, recall@10, recall@20, and the original strict top-20,
+per backend. The verdict line names which criterion applied (`A2`, `spec top-20` or
+`none (too few yes labels)`). Exit code 3 only for an explicit fail.
+
+### A2.3 Label pool
+The pool must contain every job in the scored set, not only the top ones, so that the base rate is
+honest (`applypilot eval sample --from-scores`). The `suggested` column in a sheet is a convenience
+for the human labeler; the eval never reads it as a label.

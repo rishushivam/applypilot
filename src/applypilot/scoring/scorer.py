@@ -6,6 +6,7 @@ uncertain bucket, the reasons text and the state transitions.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import date
 from fractions import Fraction
@@ -24,7 +25,8 @@ from applypilot.core.states import JobState, transition
 from applypilot.discovery.base import JobPosting
 from applypilot.discovery.dedupe import posting_from_job
 from applypilot.discovery.htmltext import clean_text
-from applypilot.intake.integrity_gate import scan
+from applypilot.intake.integrity_gate import PATTERNS, scan
+from applypilot.llm.client import DailyCapReached, load_prompt
 from applypilot.llm.decision import (
     DecidedAnswer,
     DecisionClient,
@@ -66,6 +68,18 @@ PROMPTS = {
     "skills": "How well do the candidate's skills cover what this job requires?",
 }
 LABELS = {"role_fit": "role fit", "seniority": "seniority", "skills": "skills"}
+
+
+def rubric_version() -> str:
+    """Hash of everything that defines how a posting is judged: levels, questions, prompts, gate."""
+    parts = [
+        json.dumps([LEVELS, PROMPTS, MAX_DEALBREAKERS], sort_keys=True),
+        load_prompt("decide_fallback"),
+        load_prompt("system_untrusted_data"),
+        load_prompt("structured_json_suffix"),
+        json.dumps([p.pattern for p in PATTERNS]),
+    ]
+    return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:16]
 
 
 class DimensionResult(BaseModel):
@@ -182,6 +196,9 @@ class JobScorer:
             for i, text in enumerate(self._dealbreakers)
         ]
         self._questions = qs
+        self.profile_fingerprint = hashlib.sha256(
+            json.dumps([self._summary, self._dealbreakers], sort_keys=True, default=str).encode()
+        ).hexdigest()[:16]
 
     def _ask(self, state: dict[str, Any], order: list[Question], job_id: str | None) -> _Sample:
         res = self._decisions.decide(DecisionTask.SCORE, state, order, job_id=job_id)
@@ -339,6 +356,8 @@ class BatchResult(BaseModel):
     rejected: int = 0
     failed: list[str] = []
     stopped_by_cap: bool = False
+    stopped_by_daily_cap: bool = False
+    daily_cap_message: str = ""
     cost_usd: float = 0.0
 
 
@@ -360,6 +379,11 @@ def score_pending(session: Session, scorer: JobScorer, limit: int | None = None)
         except CostCapExceeded as exc:
             log.warning("score.cap", error=str(exc))
             out.stopped_by_cap = True
+            break
+        except DailyCapReached as exc:
+            out.stopped_by_daily_cap = True
+            out.daily_cap_message = f"daily cap reached, {out.scored} of {len(ids[:limit])} scored"
+            log.warning("score.daily_cap", error=str(exc)[:500])
             break
         record_score(session, job_id, r)
         session.commit()  # progress survives a later failure

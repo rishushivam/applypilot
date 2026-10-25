@@ -10,7 +10,7 @@ from pathlib import Path
 
 import typer
 
-from applypilot.cli_apply import apply, review, submit
+from applypilot.cli_apply import apply, mark_wrong, report, review, submit
 from applypilot.cli_common import ConfigOpt as ConfigOptShared
 from applypilot.cli_common import DataDirOpt
 from applypilot.cli_common import load as load_shared
@@ -189,10 +189,12 @@ for _fn in (
     submit,
     pause,
     resume,
+    report,
 ):  # top-level: `applypilot discover` etc.
     app.command(_fn.__name__)(_fn)
 app.command("tailor-eval")(tailor_eval)
 app.command("confirm-live")(confirm_live)
+app.command("mark-wrong")(mark_wrong)
 app.add_typer(eval_app, name="eval")
 
 ConfigOpt = ConfigOptShared

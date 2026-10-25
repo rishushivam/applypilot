@@ -11,7 +11,7 @@ submit  fill the approved package again, verify it, and click the final control 
 from __future__ import annotations
 
 from contextlib import AbstractContextManager
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -21,8 +21,15 @@ from sqlalchemy.orm import Session
 from applypilot.apply import safety, service
 from applypilot.apply.advisory import record_advisory
 from applypilot.apply.browser import FormBrowser, FormDriver
+from applypilot.apply.decisions import append_decision, decisions_path
 from applypilot.apply.essays import EssayDrafter, LlmEssayDrafter
 from applypilot.apply.models import ReviewPackage, package_hash
+from applypilot.apply.pilot_report import (
+    WRONG_SUBMISSION,
+    build_pilot_report,
+    format_pilot_report,
+    window,
+)
 from applypilot.cli_common import ConfigOpt, DataDirOpt, load, session_factory
 from applypilot.cli_pipeline import (
     _build_decisions,
@@ -34,7 +41,7 @@ from applypilot.cli_tailor import _build_llm_client, _renderer, _resolve_job, pr
 from applypilot.core.config import LoadedConfig
 from applypilot.core.costs import CostGuard, DbCostRecorder
 from applypilot.core.db import session_scope
-from applypilot.core.models import Job
+from applypilot.core.models import Job, Outcome
 from applypilot.core.paths import detect_chrome
 from applypilot.core.states import IllegalTransition, JobState, transition
 from applypilot.discovery.base import AdapterError, AtsAdapter, Http
@@ -328,10 +335,12 @@ def review(
                 service.set_answer(s, jid, name.strip(), value.strip())
             if skip:
                 transition(s, jid, JobState.SKIPPED, "user", note="skipped at review")
+                append_decision(s, decisions_path(loaded.data_dir), jid, "skipped")
                 typer.echo(f"Skipped {jid}.")
                 return
             if approve:
                 h = service.approve(s, jid, approve)
+                append_decision(s, decisions_path(loaded.data_dir), jid, "approved")
                 typer.echo(f"Approved {jid} (hash {h[:12]}). To send it: applypilot submit {jid}")
                 return
         except (service.ApplyError, IllegalTransition) as exc:
@@ -344,6 +353,7 @@ def review(
             raise typer.Exit(1)
         pkg = service.load_package(app)
         h = package_hash(pkg)
+        service.mark_review_shown(s, jid)
         _print_package(job, pkg, job.state, h)
         if app.failure_reason:
             typer.echo(f"\nEnded because: {app.failure_reason}")
@@ -392,3 +402,36 @@ def submit(
     typer.echo(f"{res.detail}\n  state: {res.state}\n  evidence: {res.screenshot}")
     if res.state in (JobState.NEEDS_ATTENTION.value, JobState.SUBMITTED_UNCONFIRMED.value):
         raise typer.Exit(1)
+
+
+def report(
+    weekly: bool = typer.Option(False, "--week", help="The last 7 days instead of one day"),
+    day: str = typer.Option(
+        None, "--date", help="YYYY-MM-DD, the last day covered (default today, UTC)"
+    ),
+    config: Path = ConfigOpt,
+    data_dir: Path | None = DataDirOpt,
+) -> None:
+    """Pilot report: states, review time, manual fixes, cost, safety counts, shortlist precision."""
+    loaded = load(config, data_dir)
+    try:
+        d = date.fromisoformat(day) if day else datetime.now(UTC).date()
+    except ValueError as exc:
+        raise typer.BadParameter(f"--date must be YYYY-MM-DD, got {day!r}") from exc
+    start, end = window(d, weekly)
+    with session_scope(session_factory(loaded)) as s:
+        typer.echo(format_pilot_report(build_pilot_report(s, start, end)))
+
+
+def mark_wrong(
+    job_id: str = typer.Argument(..., help="Job id (or a unique part of it)"),
+    note: str = typer.Argument(..., help="What was wrong with the submission"),
+    config: Path = ConfigOpt,
+    data_dir: Path | None = DataDirOpt,
+) -> None:
+    """Record that a submitted application was wrong (counted by `report`; must stay 0)."""
+    loaded = load(config, data_dir)
+    with session_scope(session_factory(loaded)) as s:
+        jid = _resolve_job(s, job_id)
+        s.add(Outcome(job_id=jid, status=WRONG_SUBMISSION, notes=note[:500]))
+    typer.echo(f"Recorded: {jid} was a wrong submission.")

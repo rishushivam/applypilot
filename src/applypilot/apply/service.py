@@ -317,8 +317,14 @@ def set_answer(session: Session, job_id: str, name: str, value: str) -> ReviewPa
         value = "; ".join(labels)
     if field.type == "file":
         raise ApplyError("file fields are set by the resume, not by hand")
+    previous = field.source
     field.value, field.source, field.flag, field.note = value, "user", "green", "entered by you"
     field.prefilled = False
+    session.add(  # a manual fix, for the pilot report
+        Event(
+            job_id=job_id, from_state=job.state, to_state="field_edited", note=f"{name}|{previous}"
+        )
+    )
     app.approved_hash = None
     _store(app, pkg)
     session.flush()
@@ -357,6 +363,26 @@ def approve(session: Session, job_id: str, shown_hash: str) -> str:
     memory.remember(session, pkg.fields)
     session.flush()
     return current
+
+
+def mark_review_shown(session: Session, job_id: str) -> None:
+    """Record that the package was shown (once per built package): the start of review time."""
+    job = session.get(Job, job_id)
+    if job is None or job.state != JobState.AWAITING_REVIEW.value:
+        return
+    latest = session.scalars(
+        select(Event)
+        .where(
+            Event.job_id == job_id,
+            Event.to_state.in_([JobState.AWAITING_REVIEW.value, "review_shown"]),
+        )
+        .order_by(Event.id.desc())
+    ).first()
+    if latest is not None and latest.to_state == "review_shown":
+        return
+    session.add(
+        Event(job_id=job_id, from_state=job.state, to_state="review_shown", note="package shown")
+    )
 
 
 def unapprove(session: Session, job_id: str) -> None:

@@ -12,7 +12,7 @@
 # Prices are the paid standard-tier prices on the pricing page; no cached-input discount is assumed.
 # Mixing is fine: any tier can point at any provider. Edit only the tier block you want to change.
 score_threshold: 70
-daily_apply_cap: 15
+daily_apply_cap: 3   # pilot: three real attempts a day; raise it only after the pilot
 daily_spend_cap_usd: 2.0
 per_job_token_budget: 150000
 dry_run: true

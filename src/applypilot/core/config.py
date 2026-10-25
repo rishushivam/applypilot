@@ -180,7 +180,7 @@ class TailorConfig(_Strict):
 
 class Config(_Strict):
     score_threshold: int = Field(default=70, ge=0, le=100)
-    daily_apply_cap: int = Field(default=15, ge=0)
+    daily_apply_cap: int = Field(default=3, ge=0)  # pilot default; raise it deliberately
     daily_spend_cap_usd: float = Field(default=2.0, ge=0)
     per_job_token_budget: int = Field(default=150_000, ge=1)
     dry_run: bool = True

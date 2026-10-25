@@ -1,11 +1,12 @@
 import shutil
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 import yaml
-from helpers_apply import PROFILE, STRIPE, FakeDriver, driver_factory
+from helpers_apply import FIXED, PROFILE, STRIPE, FakeDriver, driver_factory
 from helpers_pdf import FakeRenderer
 from sqlalchemy import select
 from test_apply_service import Adapter, schema
@@ -315,6 +316,9 @@ def test_review_set_approve_and_submit_dry_run_then_live(env: dict[str, Any]) ->
     assert (
         refused.exit_code == 2 and "--yes" in refused.output and "click" not in env["driver"].events
     )
+    unconfirmed = run(env, "submit", JID, "--yes")  # --yes alone is not enough the first time
+    assert unconfirmed.exit_code == 2 and "confirm-live" in unconfirmed.output
+    runner.invoke(app, ["confirm-live", "--config", env["cfg"]], input="send real applications\n")
     sent = run(env, "submit", JID, "--yes")
     assert sent.exit_code == 0 and job_state(env) == "submitted"
     assert env["driver"].events.count("click") == 1
@@ -434,3 +438,96 @@ def test_a_tailoring_failure_leaves_the_job_in_the_recorded_state_and_says_so(
     assert r.exit_code == 1 and "job is now needs_attention" in r.output
     assert job_state(env) == "needs_attention"  # the failure survived the non-zero exit
     assert env["driver"].events == []
+
+
+# ---- step 3.5: pilot safety switches --------------------------------------------------------------
+
+
+def set_dry_run(env: dict[str, Any], value: bool) -> None:
+    cfg = yaml.safe_load(Path(env["cfg"]).read_text())
+    cfg["dry_run"] = value
+    Path(env["cfg"]).write_text(yaml.safe_dump(cfg))
+
+
+def approved(env: dict[str, Any]) -> None:
+    run(env, "apply", "https://boards.greenhouse.io/acme/jobs/555", "--no-essays")
+    run(env, "review", JID, "--set", "q_country=India")
+    run(env, "review", JID, "--approve", package_hash_of(env)[:12])
+
+
+def test_pause_stops_apply_and_submit_until_resume(env: dict[str, Any]) -> None:
+    approved(env)
+    p = run(env, "pause", "--reason", "testing the stop")
+    assert p.exit_code == 0 and (env["root"] / "data" / "PAUSED").exists()
+    events_before = len(env["driver"].events)
+    for args in (["apply", "https://boards.greenhouse.io/acme/jobs/999"], ["submit", JID]):
+        r = run(env, *args)
+        assert r.exit_code == 2 and "emergency stop" in r.output and "testing the stop" in r.output
+    assert len(env["driver"].events) == events_before  # not even a dry run opened a page
+    with session_scope(env["factory"]) as s:
+        assert s.get(Job, "greenhouse:acme:999") is None  # the link was never fetched
+    assert run(env, "resume").exit_code == 0 and not (env["root"] / "data" / "PAUSED").exists()
+    assert run(env, "submit", JID).exit_code == 0  # dry run works again
+    assert "Was not paused" in run(env, "resume").output
+
+
+def test_the_service_itself_refuses_while_halted(env: dict[str, Any]) -> None:
+    approved(env)
+    with session_scope(env["factory"]) as s, pytest.raises(service.SubmitRefused, match="stop"):
+        service.submit(
+            s, JID, open_driver=driver_factory(env["driver"]), shots_dir=env["root"],
+            dry_run=True, daily_cap=3, today=date.today(), halt=lambda: "the emergency stop is on",
+        )  # fmt: skip
+    with session_scope(env["factory"]) as s, pytest.raises(service.ApplyError, match="stop"):
+        service.prepare_application(
+            s, JID, profile=PROFILE, fixed=FIXED, today=date.today(), adapter=Adapter(schema()),
+            open_driver=driver_factory(env["driver"]), shots_dir=env["root"],
+            halt=lambda: "the emergency stop is on",
+        )  # fmt: skip
+    assert env["driver"].events.count("click") == 0
+
+
+def test_live_sending_needs_a_one_time_typed_confirmation(env: dict[str, Any]) -> None:
+    approved(env)
+    set_dry_run(env, False)
+    r = run(env, "submit", JID, "--yes")
+    assert (
+        r.exit_code == 2 and "confirm-live" in r.output and env["driver"].events.count("click") == 0
+    )
+    wrong = runner.invoke(app, ["confirm-live", "--config", env["cfg"]], input="yes\n")
+    assert wrong.exit_code == 2 and "Not confirmed" in wrong.output
+    assert run(env, "submit", JID, "--yes").exit_code == 2
+    ok = runner.invoke(
+        app, ["confirm-live", "--config", env["cfg"]], input="send real applications\n"
+    )
+    assert ok.exit_code == 0 and (env["root"] / "data" / ".live_confirmed").exists()
+    assert "daily cap is 3" in ok.output
+    sent = run(env, "submit", JID, "--yes")
+    assert sent.exit_code == 0 and job_state(env) == "submitted"
+    assert "already confirmed" in run(env, "confirm-live").output  # one time only
+
+
+def test_a_dry_run_never_needs_the_live_confirmation(env: dict[str, Any]) -> None:
+    approved(env)
+    assert run(env, "submit", JID).exit_code == 0
+
+
+def test_the_pilot_cap_defaults_to_three(env: dict[str, Any]) -> None:
+    from applypilot.core.config import load_config
+
+    assert load_config(Path(env["cfg"]), env_file=env["root"] / ".env").config.daily_apply_cap == 3
+    for name in ("config.example.yaml", "config.groq.example.yaml", "config.gemini.example.yaml"):
+        assert yaml.safe_load((ROOT / name).read_text())["daily_apply_cap"] == 3
+        assert yaml.safe_load((ROOT / name).read_text())["dry_run"] is True
+
+
+def test_the_fourth_attempt_of_a_day_is_refused(env: dict[str, Any]) -> None:
+    approved(env)
+    with session_scope(env["factory"]) as s:  # three attempts already happened today
+        for i in range(3):
+            s.add(Event(job_id=f"other:{i}", from_state="approved", to_state="submitting"))
+    set_dry_run(env, False)
+    runner.invoke(app, ["confirm-live", "--config", env["cfg"]], input="send real applications\n")
+    r = run(env, "submit", JID, "--yes")
+    assert r.exit_code == 2 and "daily application cap" in r.output
+    assert env["driver"].events.count("click") == 0

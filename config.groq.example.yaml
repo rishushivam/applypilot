@@ -1,6 +1,6 @@
 # Copy to config.yaml. Behaviour lives here; secrets live in .env (never here).
 score_threshold: 70
-daily_apply_cap: 15
+daily_apply_cap: 3   # pilot: three real attempts a day; raise it only after the pilot
 daily_spend_cap_usd: 2.0
 per_job_token_budget: 150000
 dry_run: true

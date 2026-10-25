@@ -34,7 +34,7 @@ def _write(tmp_path: Path, **over: object) -> Path:
 def test_example_config_loads() -> None:
     cfg = load_config(ROOT / "config.example.yaml", environ={}).config
     assert cfg.score_threshold == 70
-    assert cfg.daily_apply_cap == 15
+    assert cfg.daily_apply_cap == 3
     assert cfg.daily_spend_cap_usd == 2.0
     assert cfg.dry_run is True
     assert cfg.decision.backend == "auto"

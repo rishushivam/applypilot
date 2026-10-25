@@ -18,7 +18,7 @@ from typing import Any
 import typer
 from sqlalchemy.orm import Session
 
-from applypilot.apply import service
+from applypilot.apply import safety, service
 from applypilot.apply.advisory import record_advisory
 from applypilot.apply.browser import FormBrowser, FormDriver
 from applypilot.apply.essays import EssayDrafter, LlmEssayDrafter
@@ -81,6 +81,13 @@ def _reconcile(factory: Any) -> None:
         )
 
 
+def _refuse_if_paused(loaded: LoadedConfig) -> None:
+    why = safety.pause_reason(loaded.data_dir)
+    if why is not None:
+        typer.echo(f"Refused: {why}.", err=True)
+        raise typer.Exit(2)
+
+
 def _is_url(target: str) -> bool:
     """Anything that looks like an address is treated as a link (and refused if it is a bad one),
     not looked up as a job id."""
@@ -136,6 +143,7 @@ def apply(
 ) -> None:
     """Prepare an application for review. Never submits."""
     loaded = load(config, data_dir)
+    _refuse_if_paused(loaded)
     cfg = loaded.config
     factory = session_factory(loaded)
     _reconcile(factory)
@@ -216,7 +224,7 @@ def apply(
                 s, jid, profile=profile, fixed=fixed, today=today, adapter=_adapter(),
                 open_driver=_driver_factory(loaded, headed),
                 shots_dir=loaded.data_dir / "applications", decisions=decisions, drafter=drafter,
-                warnings=warnings,
+                warnings=warnings, halt=lambda: safety.pause_reason(loaded.data_dir),
             )  # fmt: skip
         except service.ApplyError as exc:
             typer.echo(f"Cannot fill: {exc}", err=True)
@@ -354,8 +362,16 @@ def submit(
     loaded = load(config, data_dir)
     cfg = loaded.config
     factory = session_factory(loaded)
+    _refuse_if_paused(loaded)
     if not cfg.dry_run and not yes:
         typer.echo("dry_run is off: add --yes to really send this application.", err=True)
+        raise typer.Exit(2)
+    if not cfg.dry_run and not safety.live_confirmed(loaded.data_dir):
+        typer.echo(
+            "dry_run is off but you have not confirmed live sending yet. Run "
+            "`applypilot confirm-live` once (you type a sentence), then try again.",
+            err=True,
+        )
         raise typer.Exit(2)
     _reconcile(factory)
     with session_scope(factory) as s:
@@ -365,6 +381,7 @@ def submit(
                 s, jid, open_driver=_driver_factory(loaded, headed),
                 shots_dir=loaded.data_dir / "applications", dry_run=cfg.dry_run,
                 daily_cap=cfg.daily_apply_cap, today=date.today(),
+                halt=lambda: safety.pause_reason(loaded.data_dir),
             )  # fmt: skip
         except service.SubmitRefused as exc:
             typer.echo(f"Refused: {exc}", err=True)

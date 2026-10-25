@@ -120,8 +120,12 @@ def prepare_application(
     decisions: DecisionClient | None = None,
     drafter: EssayDrafter | None = None,
     warnings: list[str] | None = None,
+    halt: Callable[[], str | None] | None = None,
 ) -> PrepareResult:
-    """tailored -> filling -> awaiting_review (or manual, or needs_attention). Never submits."""
+    """tailored -> filling -> awaiting_review (or manual, or needs_attention). Never submits.
+    `halt` returns a reason while the emergency stop is on; nothing is touched then."""
+    if halt is not None and (why := halt()):
+        raise ApplyError(why)
     job = session.get(Job, job_id)
     if job is None:
         raise ApplyError(f"unknown job {job_id}")
@@ -454,8 +458,12 @@ def submit(
     dry_run: bool,
     daily_cap: int,
     today: date,
+    halt: Callable[[], str | None] | None = None,
 ) -> SubmitResult:
-    """Fill the approved package into the live form, check it, and (unless dry run) click once."""
+    """Fill the approved package into the live form, check it, and (unless dry run) click once.
+    `halt` returns a reason while the emergency stop is on; then nothing is opened or clicked."""
+    if halt is not None and (why := halt()):
+        raise SubmitRefused(why)
     job, app, pkg = _gate(session, job_id)
     if not dry_run and applied_today(session, today) >= daily_cap:
         raise SubmitRefused(f"daily application cap reached ({daily_cap}); nothing was sent")

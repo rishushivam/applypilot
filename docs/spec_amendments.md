@@ -173,3 +173,41 @@ lift and the gain in points, so a number is never read without its ceiling. The 
 ### A3.3 Not tuned to pass
 The thresholds above were fixed from the arithmetic of the pool, before the v2 re-measure was run. No scoring
 threshold, rubric or weight was changed to meet them.
+
+## A4 (2026-10-25): Phase 3 decisions (Greenhouse filler, review gate, link intake)
+
+### A4.1 State machine: `new -> manual` (system)
+Replaces the edge table in section 3.3 by adding one edge. A pasted link that no filler supports
+(Lever and Ashby until Phase 5, Workday, other, unknown, EU Greenhouse, a blocked or closed page)
+must end as `manual` with a reason, and it has not been tailored or filled, so the old path
+(`filling -> manual`) is unreachable for it. `tests/unit/test_states.py` lists the edge.
+
+### A4.2 What counts as "fillable" for Greenhouse
+A form is filled to review only if every REQUIRED field is a text, textarea, select, multi-select or
+the resume upload. A required file other than the resume (a cover letter) or an unsupported control
+ends the job as `manual` with the field names (drafts kept): nothing the user types in review can
+supply a file.
+
+### A4.3 Sensitive classification is a superset of the ATS flag
+Section 7.8 / A1.2 rules apply to Greenhouse too: every field label is classified in code
+(`apply/sensitivity.py`), the ATS `compliance` / `demographic_questions` flag only adds to it.
+Consent questions (opt-in, privacy notice, "I agree", marketing, recording) are treated as sensitive
+with key `extra.consent`: they are never answered by a model or by memory.
+
+### A4.4 Demographic questions
+Greenhouse's newer `demographic_questions` block has a different shape (`answer_options`, no
+`fields`); the adapter now reads it (field name `demographic_question_<id>`, unverified against the
+live page, see docs/apply.md). A demographic key missing from FixedAnswers leaves the field blank and
+red, as the rule says; it blocks approval only if the form marks it required.
+
+### A4.5 Review package and approval (replaces the loose wording of section 9 for Phase 3)
+The package hash covers: job id, apply URL, resume bytes (sha256), form signature, and every field's
+name, type, value and source. It does not cover screenshots, notes, flags or what the page showed.
+`approve` takes the hash the user saw (at least 12 hex characters), refuses on any mismatch, on a
+changed resume, and on any required field that is blank or red. `submit` re-checks all of it and
+re-fills the form from the stored package, compares what the page shows, and only then clicks.
+
+### A4.6 One approval, one attempt
+`approved -> submitting` is committed together with `applications.confirmation = "in_flight"` before
+the click. A restart moves `submitting` to `needs_attention`; `apply` and `submit` refuse any job that
+has an in-flight, unconfirmed or submitted attempt until the user has checked the company's site.

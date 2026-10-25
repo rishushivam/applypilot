@@ -24,3 +24,7 @@ Consequences for the design:
   `url` and build `apply_url` as `boards.greenhouse.io/{board}/jobs/{id}`.
 - Descriptions are untrusted: HTML is converted to text and zero-width/bidi characters are stripped. The full
   integrity gate (hidden text, instruction detection) arrives with link intake in Phase 3.
+- Greenhouse `demographic_questions` (the newer voluntary survey) has no `fields`: each question is
+  `{id, label, required, type, answer_options:[{id,label,decline_to_answer}]}`. The adapter reads them as sensitive
+  `compliance` fields named `demographic_question_<id>`. Seen on 6 of 24 recorded boards (2026-10-25). The name is
+  the form's convention as far as the API shows; it is not verified against the live page.

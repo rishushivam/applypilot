@@ -131,3 +131,33 @@ confirms them.
 ### P2-A4: live tailoring evaluation needs an explicit "go live"
 - `tailor-eval --live` spends real money, so it was not run. Gate 3 is deferred.
 - Status: open.
+
+## Content and scorer changes (2026-10-25)
+### P2-A1: summary variants are drafts written from the user's resume facts
+Assumed: role-specific summaries built only from facts already in the saved profile are acceptable once the user reviews them.
+Guard: the provenance checker must accept each one (numbers, tools, employers must exist in the profile). Edit or delete them in
+`data/resume_extras.yaml`. Status: open, needs the user's review of the wording.
+### P2-A2: the user's own text may name `listed` skills
+`docs/phase2_requirements.md` bans claiming a `listed` skill in prose. For text the user wrote (summary variants) that one rule is
+relaxed (Java, Kafka, AWS appear in the user's own summary); every other provenance check still applies. Model-written text is
+unchanged: still banned. Status: open, confirm.
+### P1-A5: scorer weights and title exclusions are inferred from 50 noisy labels
+See docs/scoring.md. Weights 0.8/0.0/0.2 and 13 title exclusions (AI-product, security, test, architecture, growth, PM, mobile,
+ML) come from the user's v2 labels and are reversible config. Status: open, confirm the AI-title exclusion in particular:
+the user has MCP/LLM experience but labeled every AI-framework or agentic title a "no".
+
+## Phase 3 (apply)
+### P3-A1: a required file we do not have makes the job `manual`
+A required cover letter (or any unsupported required control) ends the job as `manual` instead of going to review: nothing typed in review can supply a file.
+Undo: allow a "no file" decision at review. Status: open.
+### P3-A2: consent questions are never answered for you
+Opt-in, privacy-notice, "I agree" and recording-consent questions are sensitive with key `extra.consent`; no model, memory or default answers them.
+Undo: set `extra.consent` in fixed_answers.yaml (a blanket answer, so use with care). Status: open, confirm.
+### P3-A3: unanswered demographic keys stay blank and red
+`applypilot check` says unanswered optional demographic keys are "treated as decline". The filler follows the Phase 3 rule instead (sensitive and missing: blank and red); a required EEO question then blocks approval until you answer it. Decision for you: select the form's own "decline" option when the key is blank (one-line change in `Mapper._from_fixed`), or fill the keys in fixed_answers.yaml. Status: open, needs your decision.
+### P3-A4: the daily cap counts attempts, not confirmed submissions
+Every `approved -> submitting` counts, whatever happened next. Status: open.
+### P3-A5: unconfirmed means "check the site", and blocks a second attempt
+`submitted_unconfirmed`, `needs_attention` after a click, and `in_flight` all block `apply`/`submit` for that job until you act. Status: open.
+### P3-A6: acceptance measured on simulated pages
+The 24-form acceptance uses real public question sets rendered by a fake board; the real DOM is not verified (go live). Status: open.

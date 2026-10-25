@@ -33,3 +33,20 @@ Without it the PDF parser falls back to pypdf, which merges words ("bookings16x"
 - Fedora: `sudo dnf install poppler-utils`
 - Windows: `choco install poppler` or `scoop install poppler`, then make sure `pdftotext.exe` is on PATH.
 Check: `pdftotext -v`.
+
+## Applying (Phase 3, Greenhouse)
+```
+uv run applypilot apply <link or job id>      # intake, advisory score, tailor, fill, build the package
+uv run applypilot review <job id>             # the package: fields, source, flag, resume, hash
+uv run applypilot review <job id> --set question_123="Yes"     # answer a red field yourself
+uv run applypilot review <job id> --approve <first 12+ chars of the hash>
+uv run applypilot submit <job id>             # dry run while config dry_run is true (the default)
+uv run applypilot shortlist                   # also lists applications that need you
+```
+- `apply` never submits. A dry run fills and verifies the form but never clicks the final control.
+- To really send: set `dry_run: false` in config.yaml, then `submit <job id> --yes`.
+- Chrome uses `data/chrome-profile/` (the dedicated profile). Close any other Chrome using it first.
+- A captcha, login wall, block or closed posting makes the job `manual`: apply by hand. Drafts stay
+  in `review`. `apply <job id> --retry` tries again.
+- If a submit ended `needs_attention` or `submitted_unconfirmed`, check your email or the company
+  site before doing anything else: the application may have gone through.

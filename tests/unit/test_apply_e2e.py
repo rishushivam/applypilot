@@ -786,3 +786,50 @@ def test_location_values_match_by_words_not_by_exact_text() -> None:
     assert not service.values_match("Guru Nagar, Punjab, India", f)  # a different first word
     assert not service.values_match("Gurugram, Haryana", f)  # India is missing
     assert not service.values_match("", f)
+
+
+def test_an_uploaded_resume_that_re_fills_the_page_does_not_undo_what_was_typed(
+    env: dict[str, Any],
+) -> None:
+    """Live Greenhouse parses the resume and re-fills name, email, phone, then swaps the file input
+    for a widget showing the file name. The upload goes first and everything else after it."""
+    with FakeGreenhouse(STRIPE, resume_parser=True) as site:
+        point_job_at(env, site)
+        res = prepare(env, site)
+        assert res.state == "awaiting_review", res.reason
+        with session_scope(env["factory"]) as s:
+            pkg = service.load_package(service.latest_application(s, JID))  # type: ignore[arg-type]
+        assert pkg.observed["first_name"] == "Jane" and pkg.observed["last_name"] == "Roe"
+        assert (
+            pkg.observed["email"] == "jane@roe.example"
+            and pkg.observed["phone"] == "+91 99999 11111"
+        )
+        assert pkg.observed["resume"] == "resume.pdf"  # read from the widget; the input is gone
+        assert not [f for f in pkg.fields if f.flag == "red" and not f.blank]
+        answer_the_reds(env)
+        done = run_submit(env)
+        assert done.state == "submitted", done.detail
+        sent = site.submissions[0]["fields"]
+        assert sent["first_name"] == ["Jane"] and sent["phone"] == ["+91 99999 11111"]
+
+
+def test_a_required_field_the_page_fills_itself_is_recorded_and_read_back_not_typed(
+    env: dict[str, Any],
+) -> None:
+    """Live: the phone box sets the Country selector itself. It is not in the form API."""
+    country = '<div class="field"><label for="country">Country*</label><input type="text" id="country" name="country" value="+91" required></div>'
+    with FakeGreenhouse(STRIPE, extra_form_html=country) as site:
+        point_job_at(env, site)
+        prepare(env, site)
+        with session_scope(env["factory"]) as s:
+            pkg = service.load_package(service.latest_application(s, JID))  # type: ignore[arg-type]
+        c = next(f for f in pkg.fields if f.name == "country")
+        assert (c.value, c.source, c.flag) == (
+            "+91",
+            "page",
+            "yellow",
+        ) and c not in pkg.blocking_reds()
+        answer_the_reds(env)
+        done = run_submit(env)
+        assert done.state == "submitted", done.detail
+        assert site.submissions[0]["fields"]["country"] == ["+91"]

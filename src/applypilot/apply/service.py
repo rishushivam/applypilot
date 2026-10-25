@@ -193,13 +193,25 @@ def prepare_application(
             driver.screenshot(shot)
         pkg.screenshots = [str(shot)]
         pkg.observed = report.observed
-        for u in report.unplanned:  # required on the page but not in the form API: you answer it
-            pkg.fields.append(
-                PlannedField(
-                    name=u["name"], label=u["label"], type="text", required=True,
-                    note="on the page but not in the form's API: set it with `review --set`",
-                )
-            )  # fmt: skip
+        for u in report.unplanned:  # required on the page but not in the form API
+            shown = u.get("shown", "").strip()
+            if (
+                shown
+            ):  # the page filled it itself (the phone box sets the country): record, read back
+                pkg.fields.append(
+                    PlannedField(
+                        name=u["name"], label=u["label"], type="text", required=True, value=shown,
+                        source="page", flag="yellow",
+                        note="the page filled this itself; it is read back, not typed",
+                    )
+                )  # fmt: skip
+            else:  # nothing there: you answer it
+                pkg.fields.append(
+                    PlannedField(
+                        name=u["name"], label=u["label"], type="text", required=True,
+                        note="on the page but not in the form's API: set it with `review --set`",
+                    )
+                )  # fmt: skip
         _apply_observation(pkg, report.observed, report.failed, report.missing)
         _store(app, pkg)
         transition(session, job_id, JobState.AWAITING_REVIEW, "system", note="package ready")
@@ -546,7 +558,11 @@ def submit(
             driver.open(pkg.apply_url)
             report = driver.fill(pkg.fields, resume)
             bad = _verify(pkg, report.observed, report.failed)
-            bad += [f"{u['name']} (new required field)" for u in report.unplanned]
+            bad += [
+                f"{u['name']} (new required field)"
+                for u in report.unplanned
+                if u["name"] not in {f.name for f in pkg.fields}
+            ]
             if bad:
                 raise Blocked(
                     "unexpected", "the form differs from the approved package: " + ", ".join(bad)

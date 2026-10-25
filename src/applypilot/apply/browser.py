@@ -40,6 +40,7 @@ BlockKind = Literal["captcha", "login", "blocked", "closed", "unexpected"]
 NAV_TIMEOUT_MS = 30_000
 ACTION_TIMEOUT_MS = 20_000  # the real career pages are heavy (ads, trackers): 8 s was too tight
 CONFIRM_WAIT_S = 20.0
+UPLOAD_SETTLE_MS = 5_000  # the page parses the uploaded resume and may re-fill fields
 _SAFE_NAME = re.compile(r"^[A-Za-z0-9_.\-\[\]]{1,120}$")
 
 
@@ -138,7 +139,10 @@ _CONTROLS_JS = """() => Array.from(document.querySelectorAll('input, select, tex
     const by = document.getElementById((e.getAttribute('aria-labelledby') || '').split(' ')[0]);
     const l = (e.labels && e.labels[0]) ? e.labels[0].innerText : (by ? by.innerText : '');
     const label = l.replace(/\\s+/g, ' ').trim();
-    return {id: e.id || '', name: e.name || '', label: label, type: e.type,
+    const ctl = e.closest('[class*="select__control"]');
+    const sv = ctl ? ctl.querySelector('[class*="single-value"]') : null;
+    const shown = sv ? sv.textContent.trim() : (e.value || '');
+    return {id: e.id || '', name: e.name || '', label: label, type: e.type, shown: shown,
             required: e.required || e.getAttribute('aria-required') === 'true'
                       || /\\*\\s*$/.test(label)};
   })"""
@@ -188,6 +192,7 @@ class FormBrowser:
         self._profile_dir = profile_dir
         self._chrome = chrome_path or detect_chrome()
         self._headless = headless
+        self._upload_settle_ms = 300 if allow_local else UPLOAD_SETTLE_MS  # fake sites are instant
         self._allow_local = allow_local
         self._resolver = resolver
         self.guard = Guard(allow_local, resolver)
@@ -418,17 +423,26 @@ class FormBrowser:
         report = FillReport()
         located = 0
         self._form = None
-        for f in fields:
+        # Uploads go FIRST. Greenhouse parses an uploaded resume and re-fills name, email and phone
+        # from it (first live run: the typed names were gone and the phone had been reformatted), so
+        # everything typed after the upload settles is what stays.
+        ordered = sorted(fields, key=lambda x: 0 if x.type == "file" and not x.blank else 1)
+        for f in ordered:
             loc = self._locate(f)
             if loc is None:
                 report.missing.append(f.name)
                 continue
             located += 1
-            if self._form is None and not f.blank:
+            # the form is found through a field the page keeps (an upload input can be replaced)
+            if self._form is None and not f.blank and f.type != "file":
                 self._form = loc.locator("xpath=ancestor::form[1]")
             try:
-                if not f.blank:
+                if (
+                    not f.blank and f.source != "page"
+                ):  # "page": the page filled it, we only read it
                     self._fill_with_retry(loc, f, resume_path)
+                    if f.type == "file":
+                        self.page.wait_for_timeout(self._upload_settle_ms)
                 # every located field is read back, planned-blank ones too: a page default,
                 # browser autofill or a pre-ticked box would be sent without anyone approving it
                 report.observed[f.name] = self._read(loc, f)
@@ -436,9 +450,33 @@ class FormBrowser:
                 report.failed[f.name] = str(exc).splitlines()[0][:160]
         if fields and located == 0:
             raise Blocked("unexpected", "the application form was not found on the page")
+        self._final_read(fields, report)
         report.unplanned = self._unplanned(fields)
         self.check_blockers()  # a challenge can appear after the form is touched
         return report
+
+    def _final_read(self, fields: list[PlannedField], report: FillReport) -> None:
+        """Read every located field again after ALL of them were touched. A page can re-render and
+        clear or reformat earlier fields (the first live run showed names that read back as filled
+        but were empty in the screenshot), so only this last read is what the page holds."""
+        from playwright.sync_api import Error
+
+        self.page.wait_for_timeout(1200)
+        for f in fields:
+            if f.name in report.missing or f.name in report.failed:
+                continue
+            loc = self._locate(f)
+            if f.type == "file":
+                report.observed[f.name] = self._read_file(f, loc)
+                continue
+            if loc is None:
+                report.missing.append(f.name)
+                report.observed.pop(f.name, None)
+                continue
+            try:
+                report.observed[f.name] = self._read(loc, f)
+            except Error as exc:
+                report.failed[f.name] = str(exc).splitlines()[0][:160]
 
     def _unplanned(self, fields: list[PlannedField]) -> list[dict[str, str]]:
         """Required controls on the page that no planned field covers (the real forms have some the
@@ -457,7 +495,13 @@ class FormBrowser:
                 continue
             if key not in seen:
                 seen.add(key)
-                out.append({"name": key, "label": str(c["label"] or key).rstrip("* ").strip()})
+                out.append(
+                    {
+                        "name": key,
+                        "label": str(c["label"] or key).rstrip("* ").strip(),
+                        "shown": str(c.get("shown") or ""),
+                    }
+                )
         return out
 
     def _fill_with_retry(self, loc: Locator, f: PlannedField, resume_path: Path | None) -> None:
@@ -562,10 +606,27 @@ class FormBrowser:
                     return
         raise ValueError(f"no single dropdown option named {value!r}")
 
+    def _read_file(self, f: PlannedField, loc: Locator | None) -> str:
+        """The uploaded file's name. After an upload the real page removes the file input and shows
+        the name in a widget, so a missing input is not an error: look for the name on the page."""
+        if loc is not None and loc.count() > 0:
+            with contextlib.suppress(Exception):
+                name = str(
+                    loc.evaluate(
+                        "el => (el.files && el.files[0]) ? el.files[0].name : ''", timeout=3000
+                    )
+                )
+                if name:
+                    return name
+        want = Path(f.value).name if f.value else ""
+        if want and self.scope.get_by_text(want).count() > 0:
+            return want
+        return ""
+
     def _read(self, loc: Locator, f: PlannedField) -> str:
+        if f.type == "file":
+            return self._read_file(f, loc)
         kind = self._kind(loc)
-        if f.type == "file" or kind == "file":
-            return str(loc.evaluate("el => (el.files && el.files[0]) ? el.files[0].name : ''"))
         if kind == "choice":
             groups: list[dict[str, Any]] = loc.evaluate(_GROUP_JS)
             return "; ".join(g["label"] for g in groups if g["checked"])

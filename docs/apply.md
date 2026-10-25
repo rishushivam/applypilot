@@ -130,14 +130,38 @@ approval `field_memory` fills the repeats (the Coinbase pair test: the second fo
   unsupported links and why, and daily top-10 shortlist precision (approved vs skipped). Every approve and skip is
   appended to `data/labels/decisions.csv` (same columns as the label sheets; `label` yes/no) for re-measuring the scorer.
 
-## Not verified (needs a live dry run: say "go live")
-- Radio/checkbox markup and the `--host-resolver-rules` pin on a real site (the fake board is on localhost, where
-  pinning is off by design).
-- The real Greenhouse DOM: field ids/names (`first_name`, `question_<id>`), react-select dropdowns, the location
-  autocomplete, `demographic_question_<id>` names, the submit control and the confirmation markers. The fake board
-  follows the API field names; its markup is an assumption.
-- A live model for mapping and essays (yellow answers, `FIELD_MAP` thresholds, essay quality).
-- Whether Greenhouse boards show a captcha to this browser in practice.
+## Live dry run (2026-10-25, Gemini 3.5 flash-lite, $0.21 of the $1 cap, nothing submitted)
+Targets: Databricks `7955594002` and GitLab `8775507002`, filled in real Chrome on the real pages, never clicked.
+Stripe Payin `8185012` was not run: that job is `skipped` in the database and `skipped` has no way out.
+What the real pages showed against the fake board's assumptions, each now fixed with a regression test:
+
+| Assumption | Real page | Fix |
+|---|---|---|
+| The form is on the job page | `boards.greenhouse.io/databricks/...` redirects to a company page; the form is an iframe `job-boards.greenhouse.io/embed/job_app?for=...` that appears about 2 s later | the driver finds the page or iframe that holds the fields, waits for a late iframe, reads text from both |
+| Field ids = API names | True for `first_name`, `question_<id>`, `resume`; `location` is `candidate-location` | alias table |
+| Dropdowns open on click | react-select opens on focus + ArrowDown, filters while typing; the shown value is `select__single-value`; options are `role=option` | `_fill_combobox`, `_read` rewritten for it |
+| Location is a plain box | async autocomplete: type "Gurugram", options "Gurugram, Haryana, India" | type the first part, take the first option that starts like the answer and holds all its words; read-back by words |
+| The API lists every field | `country` (phone country) and `preferred_name` are on the page; `country` is not in the API | page-only required controls are reported; one the page filled itself is recorded (`source: page`) and read back |
+| Typed values stay | uploading the resume makes the page parse it and re-fill name, email, phone, and swaps the file input for a widget | upload first, wait 5 s, type after; read every field again at the end; read the file name from the widget |
+| Page loads quickly | heavy pages (ads, trackers) | `domcontentloaded`, 20 s action timeout, one retry on a timeout |
+| No cookie banner | OneTrust banner | click "Reject All" (the most private choice) |
+| Checkbox groups | `name=question_<id>[]`, id `question_<id>[]_<option>` | already matched |
+| Captcha | an invisible reCAPTCHA Enterprise frame is present on every page | the detector looks only for a visible challenge: it did not fire |
+Also found: a DB lock (the cost recorder's own connection vs an open write transaction in `prepare`), and a model that
+filled a LinkedIn question with the current employer at confidence 0.95 (every profile value was offered for every text
+question). Now a text question is offered only the values its label fits (`candidates_for`), a code check repeats it,
+and a question nothing can answer is not asked.
+What a real page does not tell us without submitting: the submit control and the confirmation markers. They remain
+unverified and the live dry run does not click them.
+Result on the two real forms: all name, email, phone, resume, location, employer and Yes/No fields fill and read
+back correctly (screenshot checked by eye); what stays red is what the profile or fixed answers do not hold (LinkedIn
+URL, work-authorization wording, the sponsorship visa variants, legal status, programming language).
+
+## Still not verified
+- The submit control and the confirmation page on a real board (needs one real submission).
+- Radio-button DOM on a real board (both live forms used react-select and checkboxes).
+- The `--host-resolver-rules` pin on a real site was exercised by the live dry run (it worked); IPv6-only hosts are not pinned.
+- Whether a board shows a visible captcha to this browser on submit.
 
 ## Known limits (deliberate or deferred)
 - Checkbox groups are filled only from your own `review --set` or memory: the decision tier answers single

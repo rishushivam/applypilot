@@ -90,6 +90,20 @@ document.querySelectorAll('input[role=combobox]').forEach(inp => {
 """
 
 
+_PARSER_JS = """<script>
+const r = document.getElementById('resume');
+if (r) r.addEventListener('change', () => {
+  const name = r.files[0].name;
+  setTimeout(() => {
+    ['first_name', 'last_name', 'email'].forEach(i => { const e = document.getElementById(i); if (e) e.value = ''; });
+    const p = document.getElementById('phone'); if (p) p.value = '063922 09865';
+    const w = document.createElement('span'); w.id = 'resume-name'; w.textContent = name;
+    r.replaceWith(w);
+  }, 150);
+});
+</script>"""
+
+
 class FakeGreenhouse:
     def __init__(
         self,
@@ -112,6 +126,7 @@ class FakeGreenhouse:
         embed: bool = False,
         cookie_banner: bool = False,
         location_options: tuple[str, ...] = (),
+        resume_parser: bool = False,
     ) -> None:
         self.payload = dict(payload)
         self.payload.update({"id": int(job_id), "title": title, "company_name": board.title()})
@@ -120,6 +135,9 @@ class FakeGreenhouse:
         self.group_names = set(group_names)  # rendered as radio / checkbox groups
         self.embed = embed  # the application page is a company page with the form in an iframe
         self.cookie_banner = cookie_banner
+        # live behaviour: uploading a resume makes the page re-fill (wipe) name, email and phone from
+        # it, and replace the file input by a widget that shows the file name
+        self.resume_parser = resume_parser
         self.location_options = location_options  # the page id is `candidate-location`, as live
         self.cookie_choices: list[str] = []
         self.captcha, self.login, self.block_status = captcha, login, block_status
@@ -352,7 +370,7 @@ class FakeGreenhouse:
             + "".join(blocks)
             + self.extra_form_html
             + '<button type="submit" id="submit_app">Submit application</button></form>'
-            f"<script>{_COMBO_JS}</script></body></html>"
+            f"<script>{_COMBO_JS}</script>{_PARSER_JS if self.resume_parser else ''}</body></html>"
         )
 
     # ---- lifecycle ---------------------------------------------------------------------------

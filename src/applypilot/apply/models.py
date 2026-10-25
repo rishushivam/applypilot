@@ -13,7 +13,15 @@ from applypilot.discovery.base import FieldType, FormOption, FormSchema
 
 Flag = Literal["green", "yellow", "red"]
 Source = Literal[
-    "profile", "fixed_answers", "field_memory", "mapper", "essay_draft", "resume", "user", "none"
+    "profile",
+    "fixed_answers",
+    "field_memory",
+    "mapper",
+    "essay_draft",
+    "resume",
+    "user",
+    "page",
+    "none",
 ]
 
 

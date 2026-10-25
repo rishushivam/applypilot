@@ -32,6 +32,9 @@ SNAPSHOTS = sorted((Path(__file__).resolve().parents[1] / "fixtures" / "greenhou
 pytestmark = pytest.mark.skipif(detect_chrome() is None, reason="needs Chrome")
 
 
+SITES: list[FakeGreenhouse] = []
+
+
 class SharedBrowser:
     """One Chrome for the whole module; each use just navigates it to the next page."""
 
@@ -51,6 +54,9 @@ class SharedBrowser:
 def browser(tmp_path_factory: pytest.TempPathFactory):  # type: ignore[no-untyped-def]
     with FormBrowser(tmp_path_factory.mktemp("profile"), allow_local=True) as b:
         yield SharedBrowser(b)
+    for site in SITES:
+        site.__exit__(None, None, None)
+    SITES.clear()
 
 
 def payload(path: Path) -> dict[str, Any]:
@@ -72,31 +78,26 @@ def run_form(
         f["name"] for i, q in enumerate(snap["questions"] or []) for f in q.get("fields", [])
         if f["type"] == "multi_value_single_select" and i % 2
     )  # fmt: skip
-    with FakeGreenhouse(
+    site = FakeGreenhouse(
         payload(path),
         board=snap["board"],
         job_id=str(snap["id"]),
         title=snap["title"],
         combobox_names=combos,
-    ) as site:
-        add_tailored_job(factory, tmp, site.apply_url, job_id=jid)
-        ad = GreenhouseAdapter(LocalJson(), api_base=site.api_base)  # type: ignore[arg-type]
-        with session_scope(factory) as s:
-            res = service.prepare_application(
-                s, jid, profile=PROFILE, fixed=FIXED, today=TODAY, adapter=ad,
-                open_driver=lambda: browser, shots_dir=tmp / "shots",
-            )  # fmt: skip
-            pkg = service.load_package(service.latest_application(s, jid))  # type: ignore[arg-type]
-        return {
-            "jid": jid,
-            "site": site,
-            "factory": factory,
-            "res": res,
-            "pkg": pkg,
-            "ad": ad,
-            "browser": browser,
-            "tmp": tmp,
-        }
+    ).__enter__()
+    SITES.append(site)  # stays up: the dry run below opens the same page again
+    add_tailored_job(factory, tmp, site.apply_url, job_id=jid)
+    ad = GreenhouseAdapter(LocalJson(), api_base=site.api_base)  # type: ignore[arg-type]
+    with session_scope(factory) as s:
+        res = service.prepare_application(
+            s, jid, profile=PROFILE, fixed=FIXED, today=TODAY, adapter=ad,
+            open_driver=lambda: browser, shots_dir=tmp / "shots",
+        )  # fmt: skip
+        pkg = service.load_package(service.latest_application(s, jid))  # type: ignore[arg-type]
+    return {
+        "jid": jid, "site": site, "factory": factory, "res": res, "pkg": pkg, "ad": ad,
+        "browser": browser, "tmp": tmp,
+    }  # fmt: skip
 
 
 def answer_open_fields(r: dict[str, Any]) -> list[str]:

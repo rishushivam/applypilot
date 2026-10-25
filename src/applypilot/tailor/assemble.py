@@ -7,7 +7,7 @@ from datetime import date
 from applypilot.core.config import TailorConfig
 from applypilot.profile.schema import Bullet, Profile, Skill, slug
 from applypilot.scoring.profile_summary import years_of_experience
-from applypilot.tailor.facts import DERIVED_YEARS
+from applypilot.tailor.facts import DERIVED_YEARS, listed_only_skills
 from applypilot.tailor.models import (
     TailoredBullet,
     TailoredExperience,
@@ -74,6 +74,7 @@ def assemble(
                 ],
             )
         )
+    listed = listed_only_skills(profile)
     order = {slug(s.name): i for i, s in enumerate(profile.skills)}
     by_relevance = sorted(
         profile.skills,
@@ -87,7 +88,9 @@ def assemble(
         for s in by_relevance:
             if s not in skills and len(skills) < useful:
                 skills.append(s)
-    summary, sources = build_summary(profile, skills[:4], today)
+    # prose may only name skills tied to real experience; listed-only ones stay in the skills list
+    hands_on = [x for x in skills if slug(x.name) not in listed]
+    summary, sources = build_summary(profile, hands_on[:4], today)
     return TailoredResume(
         summary=summary,
         summary_source_ids=sources,

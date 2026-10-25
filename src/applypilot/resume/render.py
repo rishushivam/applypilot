@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import io
+import re
 from pathlib import Path
 from types import TracebackType
 from typing import TYPE_CHECKING, Protocol
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
+from markupsafe import Markup, escape
 from pypdf import PdfReader
 
 from applypilot.core.paths import detect_chrome
@@ -33,6 +35,21 @@ _env = Environment(
     trim_blocks=True,
     lstrip_blocks=True,
 )
+
+
+_HYPHENATED = re.compile(r"\w+(?:-\w+)+")
+
+
+def _no_break(text: str) -> Markup:
+    """Escape, then keep hyphenated words (rule-based, real-time) in one piece.
+
+    When a line wraps at a hyphen, PDF text extraction drops the hyphen and returns "rulebased", so
+    an ATS would miss the keyword. A nowrap span moves the whole word to the next line instead."""
+    safe = str(escape(text))
+    return Markup(_HYPHENATED.sub(lambda m: f'<span class="nb">{m.group(0)}</span>', safe))  # noqa: S704
+
+
+_env.filters["nb"] = _no_break
 
 
 def html_for(doc: ResumeDocument, scale: float = 1.0) -> str:

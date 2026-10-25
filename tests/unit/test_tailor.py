@@ -433,3 +433,27 @@ def test_find_protected_ignores_short_values_and_is_case_insensitive() -> None:
     assert find_protected("my VISA status is H1B", {"visa": "visa status"}) == "visa"
     assert find_protected("abc", {"x": "abc"}) is None
     assert find_protected("nothing here", {"x": "secret-value"}) is None
+
+
+def test_the_summary_never_names_a_listed_only_skill_but_the_skills_section_may() -> None:
+    """Regression (real data): 'Skills relevant to this role: Java, Spring Boot' claimed skills the
+    candidate only lists. The checker rejected our own summary; the template now skips them."""
+    lv = {"skill:kafka": 2, "skill:docker": 2, "skill:aws": 2, "skill:python": 1}
+    r = assemble(PROFILE, lv, CFG, TODAY)
+    assert (
+        "Kafka" in r.skills and "Docker" in r.skills
+    )  # the skills section is allowed to list them
+    assert "Kafka" not in r.summary and "Docker" not in r.summary and "AWS" not in r.summary
+    assert "Python" in r.summary
+    res = check_resume(r, PROFILE, TODAY)
+    assert res.ok, res.short()
+
+
+def test_a_job_that_asks_only_for_listed_skills_still_gets_a_valid_summary() -> None:
+    lv = {"skill:kafka": 2, "skill:docker": 2, "skill:aws": 2}
+    r = assemble(PROFILE, lv, CFG, TODAY)
+    assert check_resume(r, PROFILE, TODAY).ok
+    assert (
+        r.summary.endswith("professional experience at ixigo, Policybazaar.")
+        or "Skills relevant" in r.summary
+    )

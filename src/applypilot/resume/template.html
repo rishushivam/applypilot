@@ -18,6 +18,7 @@
   ul { margin: 2pt 0 0 0; padding-left: 14pt; }
   li { margin: 0 0 1.5pt 0; }
   p { margin: 0 0 3pt 0; }
+  .nb { white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -28,7 +29,7 @@
 </p>
 {% if doc.summary %}
 <h2>Summary</h2>
-<p>{{ doc.summary }}</p>
+<p>{{ doc.summary|nb }}</p>
 {% endif %}
 {% if doc.experiences %}
 <h2>Experience</h2>
@@ -36,7 +37,7 @@
 <div class="entry">
   <p class="entry-head">{{ e.company }}</p>
   <p class="entry-sub">{{ e.role }}{% if e.location %}, {{ e.location }}{% endif %} | {{ e.dates }}</p>
-  <ul>{% for b in e.bullets %}<li>{{ b.text }}</li>{% endfor %}</ul>
+  <ul>{% for b in e.bullets %}<li>{{ b.text|nb }}</li>{% endfor %}</ul>
 </div>
 {% endfor %}
 {% endif %}
@@ -45,18 +46,18 @@
 {% for p in doc.projects %}
 <div class="entry">
   <p class="entry-head">{{ p.name }}</p>
-  <ul>{% for b in p.bullets %}<li>{{ b.text }}</li>{% endfor %}</ul>
+  <ul>{% for b in p.bullets %}<li>{{ b.text|nb }}</li>{% endfor %}</ul>
 </div>
 {% endfor %}
 {% endif %}
 {% if doc.skills %}
 <h2>Skills</h2>
-<p>{{ doc.skills|join(", ") }}</p>
+<p>{{ doc.skills|join(", ")|nb }}</p>
 {% endif %}
 {% if doc.education %}
 <h2>Education</h2>
 {% for ed in doc.education %}
-<p>{{ ed.line }}{% if ed.dates %} | {{ ed.dates }}{% endif %}</p>
+<p>{{ ed.line|nb }}{% if ed.dates %} | {{ ed.dates }}{% endif %}</p>
 {% endfor %}
 {% endif %}
 </body>

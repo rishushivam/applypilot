@@ -327,3 +327,48 @@ def test_real_chrome_shrinks_or_drops_to_respect_the_page_limit(chrome_renderer:
     fit = render_fit(d, chrome_renderer, max_pages=1)
     assert fit.pages == 1 and (fit.scale < 1.0 or fit.dropped)
     assert ats_check(fit.pdf, fit.doc, max_pages=1).ok
+
+
+# ---- hyphen line-breaks must not corrupt the text layer (found on real data) ------------------------
+
+
+def test_hyphenated_words_are_kept_in_one_piece_and_still_escaped() -> None:
+    t = TailoredResume(
+        summary="Rule-based <b>x</b> & real-time", summary_source_ids=["derived:years"],
+        experiences=[TailoredExperience(experience_id="ixigo", bullets=[TailoredBullet(text="Built a config-driven, rule-based engine; 3x faster.", source_ids=["exp:ixigo:b1"])])],
+    )  # fmt: skip
+    html = html_for(build_document(PROFILE, t))
+    assert (
+        '<span class="nb">config-driven</span>' in html
+        and '<span class="nb">rule-based</span>' in html
+    )
+    assert '<span class="nb">real-time</span>' in html
+    assert "&lt;b&gt;x&lt;/b&gt;" in html and "<b>x</b>" not in html and "&amp;" in html
+    assert "white-space: nowrap" in html
+    assert "3x faster" in html  # words without hyphens are untouched
+
+
+def test_real_chrome_never_splits_hyphenated_words_at_a_line_end(chrome_renderer: Any) -> None:
+    """Without the nowrap span, some of these wrap at the hyphen and pdftotext returns 'rulebased'."""
+    bullets = [
+        type(PROFILE.experiences[0].bullets[0])(
+            id=f"b{i}",
+            text=(
+                "Delivered a measurable backend improvement " * 1
+                + "word " * i
+                + "using a rule-based and real-time pipeline."
+            ).strip(),
+        )
+        for i in range(1, 11)
+    ]
+    big = PROFILE.model_copy(deep=True)
+    big.experiences[0].bullets = bullets
+    t = assemble(
+        big, {f"exp:ixigo:{b.id}": 2 for b in bullets}, TailorConfig(bullets_recent=10), TODAY
+    )
+    d = build_document(big, t)
+    text = pdf_text(render_fit(d, chrome_renderer, max_pages=3).pdf)
+    flat = " ".join(text.split())
+    assert flat.count("rule-based") == 10 and flat.count("real-time") == 10
+    assert "rulebased" not in flat and "realtime" not in flat
+    assert ats_check(render_fit(d, chrome_renderer, max_pages=3).pdf, d, max_pages=3).ok

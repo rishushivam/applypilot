@@ -111,3 +111,38 @@ cannot be detected without evaluating the page's CSS, which we do not do.** Such
 judged only by the instruction-pattern lines of the gate. So the gate is defence in depth, not a guarantee. The other
 layers stay in place: posting text is wrapped as untrusted data, the formula, thresholds and buckets are code, anything
 flagged or uncertain goes to a human, and no application is submitted without approval.
+
+
+## Scorer diagnosis on the v2 labels and what changed (2026-10-25, offline: no new model calls)
+Data: `data/evals/20261025T085915.json` (Gemini, 50 labeled jobs: 34 yes, 16 no) with the per-dimension levels it saved.
+Caveats first: n is small (AUC standard error about 0.09), and the labels have a noise ceiling: the same company and title
+carries different labels twice (Okta "Senior Software Engineer": yes and no; MongoDB "Software Engineer 3": no, yes, yes).
+
+**Findings (AUC, 0.5 = chance, India-only = the real pipeline, 41 jobs, 28 yes):**
+| signal | AUC |
+|---|---|
+| final score (weights 0.4/0.2/0.4) | **0.46** (no signal; R-precision 0.64 vs base rate 0.68) |
+| role fit level | 0.63 |
+| seniority level | **0.42** (anti-predictive: it penalises the senior roles the user says yes to) |
+| skills level | 0.44 (the model rates about 90% of jobs level 2: almost no variance) |
+A title-keyword rule explains the user's "no" labels better than the model: ai, agentic, security, architecture,
+in-test/sdet/qa, growth, product management, android, ios, machine learning: **10 of 10 India jobs matching were the user's
+"no", none a "yes"** (in-sample, curated by hand; a rule learned only on training splits scored 81% precision held out).
+
+**Held-out check (200 random stratified splits, tune on 2/3, judge on 1/3, India jobs):** current weights AUC 0.46;
+weights tuned on the training thirds 0.63 (they collapse to role fit alone); role fit alone 0.63.
+After the title rule, 28 of the 31 remaining India jobs are yes (about 90%), so there is almost nothing left to rank and
+every weighting is within noise (0.37 to 0.52). **On this label set the user's title preferences are the model; the LLM
+scorer adds nothing measurable.** Treat the scorer as unproven, not as proven bad.
+
+**Changes made (both are config/data, reversible):**
+1. `data/targets.yaml`: the title exclusions above in `excluded_title_keywords` (deterministic, free, applied before any
+   model call). Reviewed by hand: "payments" and other tokens an automatic learner picked up were NOT included.
+2. `scoring.weights`: role_fit 0.8, seniority 0.0, skills 0.2 (all config files). Justified by the dimension AUCs and by the
+   user's own statement that senior roles are fine; seniority is already handled by the title/seniority rules. This is NOT
+   a measured held-out win after the title rule (that comparison is within noise).
+Not changed: thresholds, rubrics, the 70 cut-off. With role fit at 0.8, a job reaches 70 only with role fit "Excellent" or
+role fit "Good" plus skills "All", so expect few shortlists; judge the daily list by rank, not by the cut-off.
+
+**What would help next:** more labels with a lower yes rate (a 68% base rate leaves little to learn), and a written list of
+what the user avoids, which the rules above already encode. Re-run `applypilot eval run --resume` after any change.

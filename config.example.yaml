@@ -63,6 +63,23 @@ tiers:
   #   input_price_per_mtok: 0
   #   output_price_per_mtok: 0
 
+# Resume tailoring. Your LaTeX template is one page, so fill one page with your best bullets in relevance order:
+# min_relevance 0 keeps lower-ranked bullets too, and the page fitter trims from the least relevant end.
+tailor:
+  mode: select
+  max_pages: 1
+  min_relevance: 0
+  bullets_recent: 6
+  bullets_other: 3
+  project_bullets: 2
+  skills_max: 30   # your template lists every skill in groups; skills cost no page space
+
+# Scoring weights, from the held-out analysis in docs/scoring.md (2026-10-25): the model's role-fit level was the only
+# dimension that separated your yes from your no (AUC 0.63); seniority was anti-predictive (0.42: it penalised the senior
+# roles you want) and skills had almost no variance. Title/seniority rules in data/targets.yaml now do the seniority job.
+scoring:
+  weights: {role_fit: 0.8, seniority: 0.0, skills: 0.2}
+
 decision:
   backend: auto          # auto | jev | fallback. auto = Jev only if a key exists AND the task is approved
   jev_tasks: []          # tasks approved for Jev after evals: score, intake, field_map, options, agent_step, tailor_select, guardrail

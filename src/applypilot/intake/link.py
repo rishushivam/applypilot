@@ -305,7 +305,7 @@ def _greenhouse_result(
     except AdapterError as exc:
         fallback = _page_posting(gh_url, ats, "", page_markup)
         return _manual(
-            url, gh_url, ats, f"cannot read the {ats} posting: {exc}", fallback,
+            url, gh_url, ats, f"cannot read the {ats.capitalize()} posting: {exc}", fallback,
             ref=ref,
         )  # fmt: skip
     gate = scan(posting.description)

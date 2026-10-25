@@ -482,7 +482,10 @@ class SubmitResult(BaseModel):
 
 
 def applied_today(session: Session, today: date) -> int:
-    start = datetime(today.year, today.month, today.day, tzinfo=UTC).isoformat(timespec="seconds")
+    # `today` is the user's local date: the day starts at local midnight, compared in UTC
+    start = (
+        datetime(today.year, today.month, today.day).astimezone(UTC).isoformat(timespec="seconds")
+    )
     # every attempt counts (each one clicked or was about to), whatever its outcome
     return int(
         session.scalar(

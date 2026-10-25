@@ -183,5 +183,5 @@ def test_a_lever_form_is_read_from_the_page_then_filled_and_the_shape_is_cached(
     by = {f.name: f for f in pkg.fields}
     assert by["name"].value == "Jane Roe" and by["email"].value == "jane@roe.example"
     assert (
-        by["resume"].source == "resume" and by["eeo[gender]"].source == "none"
-    )  # FIXED has no gender here
+        by["resume"].source == "resume" and by["eeo[gender]"].source == "fixed_answers"
+    )  # sensitive: only from FixedAnswers

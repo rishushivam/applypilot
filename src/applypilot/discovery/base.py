@@ -164,12 +164,28 @@ def is_public_address(ip: str) -> bool:
     return addr.is_global and not addr.is_multicast
 
 
+PAGE_MAX_BYTES = 3_000_000
+PAGE_TIMEOUT_S = 20.0  # per network operation
+PAGE_TOTAL_S = 40.0  # for the whole fetch, redirects included: a slow trickle cannot hold it open
+JSON_TOTAL_S = 120.0
+
+
+class FetchedPage(BaseModel):
+    """A fetched web page: the URL after redirects, the status and the decoded body."""
+
+    url: str
+    status: int
+    content_type: str = ""
+    text: str
+
+
 class Http:
-    """GET-only JSON client: https only, pinned hosts, no private IPs, byte cap, bounded retries.
+    """GET-only client: https only, pinned hosts, no private IPs, byte cap, bounded retries.
 
     allowed_hosts: hosts this client may contact, including after redirects. The ATS adapters use
-    the fixed ATS API hosts; None (link intake, Phase 3) allows any host that resolves to a public
-    address. Redirects are followed by hand, at most MAX_REDIRECTS, and every hop is re-checked.
+    the fixed ATS API hosts; None (link intake) allows any host that resolves to a public address.
+    Redirects are followed by hand, at most MAX_REDIRECTS, and every hop is re-checked.
+    allow_http: also accept plain http (link intake only; every address check still applies).
     """
 
     def __init__(
@@ -179,22 +195,29 @@ class Http:
         sleep: Callable[[float], None] = time.sleep,
         allowed_hosts: frozenset[str] | None = ATS_API_HOSTS,
         resolver: Resolver = _system_resolver,
+        allow_http: bool = False,
+        trust_env: bool = True,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._client = client or httpx.Client(
             timeout=httpx.Timeout(30.0),
             headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
             follow_redirects=False,
+            trust_env=trust_env,  # False for link intake: a proxy would resolve names unchecked
         )
+        self._clock = clock
         self._retries = retries
         self._sleep = sleep
         self._allowed = allowed_hosts
         self._resolver = resolver
+        self._allow_http = allow_http
 
     def check_url(self, url: str) -> None:
         parts = urlsplit(url)
         host = (parts.hostname or "").lower()
-        if parts.scheme != "https" or not host:
-            raise AdapterError(f"blocked: only https URLs are allowed ({url})")
+        schemes = ("https", "http") if self._allow_http else ("https",)
+        if parts.scheme not in schemes or not host:
+            raise AdapterError(f"blocked: only {'/'.join(schemes)} URLs are allowed ({url})")
         if self._allowed is not None and host not in self._allowed:
             raise AdapterError(f"blocked: host {host} is not an allowed host")
         try:
@@ -222,11 +245,69 @@ class Http:
                 self._sleep(wait)
         raise AdapterError(f"giving up on {url}: {last}")
 
+    def get_page(self, url: str, max_bytes: int = PAGE_MAX_BYTES) -> FetchedPage:
+        """GET a web page for link intake. Same address checks, redirect cap and retries as the
+        JSON calls, a smaller byte cap and a shorter timeout. 4xx/5xx statuses other than rate
+        limits are returned, not raised, so the caller can report a block or a closed posting."""
+        last = ""
+        limited: FetchedPage | None = None  # the last rate-limit or server-error page
+        for attempt in range(self._retries + 1):
+            wait = 1.0 * (attempt + 1)
+            try:
+                final, status, ctype, body = self._get_body(
+                    url,
+                    None,
+                    max_bytes,
+                    raise_for_status=False,
+                    timeout=PAGE_TIMEOUT_S,
+                    accept="text/html,application/xhtml+xml;q=0.9,*/*;q=0.5",
+                    total_s=PAGE_TOTAL_S,
+                )
+                got = FetchedPage(
+                    url=final,
+                    status=status,
+                    content_type=ctype,
+                    text=body.decode("utf-8", errors="replace"),
+                )
+                if status == 429 or status >= 500:
+                    limited = got
+                    raise _Retry(f"HTTP {status}", 2.0)
+                return got
+            except _Retry as r:
+                last, wait = r.reason, r.wait
+            except httpx.HTTPError as exc:
+                last = f"{type(exc).__name__}: {exc}"
+            if attempt < self._retries:
+                self._sleep(wait)
+        if limited is not None:  # still limited after the retries: the caller reports it as a block
+            return limited
+        raise AdapterError(f"giving up on {url}: {last}")
+
     def _fetch(self, url: str, params: dict[str, Any] | None) -> Any:
+        _final, _status, _ctype, body = self._get_body(url, params, MAX_BYTES)
+        try:
+            return json.loads(body)
+        except ValueError as exc:
+            raise AdapterError(f"invalid JSON from {url}") from exc
+
+    def _get_body(
+        self,
+        url: str,
+        params: dict[str, Any] | None,
+        max_bytes: int,
+        raise_for_status: bool = True,
+        timeout: float | None = None,
+        accept: str | None = None,
+        total_s: float = JSON_TOTAL_S,
+    ) -> tuple[str, int, str, bytes]:
         current, query = url, params
+        deadline = self._clock() + total_s
         for _hop in range(MAX_REDIRECTS + 1):
             self.check_url(current)
-            with self._client.stream("GET", current, params=query) as resp:
+            extra: dict[str, Any] = {"timeout": timeout} if timeout is not None else {}
+            if accept:
+                extra["headers"] = {"Accept": accept}
+            with self._client.stream("GET", current, params=query, **extra) as resp:
                 status = resp.status_code
                 if status in (301, 302, 303, 307, 308):
                     location = resp.headers.get("location")
@@ -234,21 +315,21 @@ class Http:
                         raise AdapterError(f"redirect without Location from {current}")
                     current, query = urljoin(current, location), None
                     continue
-                if status == 404:
-                    raise BoardNotFound(f"404 for {url}")
-                if status == 429 or status >= 500:
-                    raise _Retry(f"HTTP {status}", min(_retry_after(resp), 30.0))
-                if status >= 400:
-                    raise AdapterError(f"HTTP {status} for {url}")
+                if raise_for_status:
+                    if status == 404:
+                        raise BoardNotFound(f"404 for {url}")
+                    if status == 429 or status >= 500:
+                        raise _Retry(f"HTTP {status}", min(_retry_after(resp), 30.0))
+                    if status >= 400:
+                        raise AdapterError(f"HTTP {status} for {url}")
                 body = bytearray()
                 for chunk in resp.iter_bytes():
                     body += chunk
-                    if len(body) > MAX_BYTES:  # stop reading, do not buffer the rest
-                        raise AdapterError(f"response from {url} exceeds {MAX_BYTES} bytes")
-                try:
-                    return json.loads(bytes(body))
-                except ValueError as exc:
-                    raise AdapterError(f"invalid JSON from {url}") from exc
+                    if len(body) > max_bytes:  # stop reading, do not buffer the rest
+                        raise AdapterError(f"response from {url} exceeds {max_bytes} bytes")
+                    if self._clock() > deadline:
+                        raise AdapterError(f"response from {url} took longer than {total_s:.0f}s")
+                return current, status, resp.headers.get("content-type", ""), bytes(body)
         raise AdapterError(f"too many redirects from {url}")
 
 

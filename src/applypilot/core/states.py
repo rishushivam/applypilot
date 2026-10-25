@@ -40,6 +40,7 @@ _BOTH: frozenset[Actor] = frozenset({"system", "user"})
 _EDGES: dict[tuple[JobState, JobState], frozenset[Actor]] = {
     (S.NEW, S.SCORED): _SYS,
     (S.NEW, S.SKIPPED): _SYS,
+    (S.NEW, S.MANUAL): _SYS,  # amendment A4: a pasted link no filler supports
     (S.SCORED, S.SHORTLISTED): _BOTH,
     (S.SCORED, S.SKIPPED): _BOTH,
     (S.SHORTLISTED, S.TAILORING): _BOTH,

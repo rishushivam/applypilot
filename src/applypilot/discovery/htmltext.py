@@ -68,15 +68,22 @@ class _Extractor(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.parts: list[str] = []
-        self._stack: list[tuple[str, bool]] = []  # (tag, makes content invisible)
+        self.hidden_parts: list[str] = []  # text a human cannot see (display:none, hidden, ...)
+        # (tag, makes content invisible, invisible by a hiding attribute rather than a skipped tag)
+        self._stack: list[tuple[str, bool, bool]] = []
 
     @property
     def _invisible(self) -> bool:
-        return any(flag for _t, flag in self._stack)
+        return any(flag for _t, flag, _h in self._stack)
+
+    @property
+    def _concealed(self) -> bool:
+        return any(by_attr for _t, _f, by_attr in self._stack)
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag not in _VOID:
-            self._stack.append((tag, tag in _SKIP or _is_hidden(attrs)))
+            concealed = _is_hidden(attrs)
+            self._stack.append((tag, tag in _SKIP or concealed, concealed))
         if self._invisible:
             return
         if tag == "li":
@@ -99,6 +106,8 @@ class _Extractor(HTMLParser):
     def handle_data(self, data: str) -> None:
         if not self._invisible:
             self.parts.append(data)
+        elif self._concealed:
+            self.hidden_parts.append(data)
 
 
 def clean_text(text: str) -> str:
@@ -116,3 +125,12 @@ def html_to_text(markup: str, unescape_first: bool = False) -> str:
     parser.feed(markup)
     parser.close()
     return clean_text("".join(parser.parts))
+
+
+def split_visible_hidden(markup: str) -> tuple[str, str]:
+    """(text a person sees, text hidden by CSS or attributes). Hidden text is a prompt-injection
+    channel: it is never used as posting text, only reported."""
+    parser = _Extractor()
+    parser.feed(markup)
+    parser.close()
+    return clean_text("".join(parser.parts)), clean_text(" ".join(parser.hidden_parts))

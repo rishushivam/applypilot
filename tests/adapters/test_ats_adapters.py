@@ -483,3 +483,71 @@ def test_greenhouse_eu_boards_are_refused_clearly_not_sent_to_the_wrong_host() -
     assert a.matches("https://boards.eu.greenhouse.io/acme/jobs/55")
     with pytest.raises(UnsupportedUrl, match="EU boards"):
         a.parse_url("https://boards.eu.greenhouse.io/acme/jobs/55")
+
+
+# ---- link-intake fetch limits ---------------------------------------------------------------------
+
+
+def test_a_slow_trickle_cannot_hold_a_page_fetch_open() -> None:
+    import httpx
+
+    now = [0.0]
+
+    class Trickle(httpx.SyncByteStream):
+        def __iter__(self) -> Any:
+            for _ in range(10):
+                now[0] += 15.0  # each chunk arrives 15 s after the last
+                yield b"x"
+
+    client = httpx.Client(
+        transport=httpx.MockTransport(
+            lambda r: httpx.Response(200, stream=Trickle(), headers={"content-type": "text/html"})
+        )
+    )
+    http = Http(
+        client=client,
+        allowed_hosts=None,
+        resolver=lambda h: ["93.184.216.34"],
+        retries=0,
+        clock=lambda: now[0],
+    )
+    with pytest.raises(AdapterError, match="took longer"):
+        http.get_page("https://slow.example/")
+    assert now[0] < 100  # it gave up after ~3 chunks, not after all ten
+
+
+def test_page_fetch_returns_the_rate_limited_page_instead_of_raising() -> None:
+    import httpx
+
+    client = httpx.Client(
+        transport=httpx.MockTransport(lambda r: httpx.Response(429, text="slow down"))
+    )
+    http = Http(
+        client=client,
+        allowed_hosts=None,
+        resolver=lambda h: ["93.184.216.34"],
+        retries=1,
+        sleep=lambda s: None,
+    )
+    page = http.get_page("https://x.example/")
+    assert page.status == 429 and page.text == "slow down"
+
+
+def test_link_intake_does_not_trust_proxy_environment_variables(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:9")
+    monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:9")
+    import httpx
+
+    seen: list[bool] = []
+    real = httpx.Client
+
+    def spy(*a: Any, **kw: Any) -> Any:
+        seen.append(kw.get("trust_env", True))
+        return real(*a, **kw)
+
+    monkeypatch.setattr(httpx, "Client", spy)
+    Http(allowed_hosts=None, allow_http=True, trust_env=False)
+    Http()
+    assert seen == [False, True]

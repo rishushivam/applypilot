@@ -29,9 +29,20 @@ class AtsCheck(BaseModel):
     failures: list[str] = []
 
 
+_FOLD = {
+    "\u2013": "-", "\u2014": "-", "\u2212": "-", "\u2192": "->", "\u2018": "'", "\u2019": "'",
+    "\u201c": '"', "\u201d": '"', "\u2026": "...", "\u00a0": " ", "\u2022": "-",
+}  # fmt: skip
+
+
+def fold_text(text: str) -> str:
+    """Typographic characters to plain ASCII, so a parser's dash or arrow never breaks a match."""
+    return "".join(_FOLD.get(ch, ch) for ch in text)
+
+
 def _flat(text: str) -> str:
-    """Whitespace-collapsed, hyphen-line-break-tolerant text for substring checks."""
-    text = re.sub(r"-\s*\n\s*", "-", text)
+    """Whitespace-collapsed, hyphen-line-break-tolerant, typography-folded text for comparisons."""
+    text = re.sub(r"-\s*\n\s*", "-", fold_text(text))
     return re.sub(r"\s+", " ", text).strip().lower()
 
 

@@ -15,6 +15,7 @@ from applypilot.cli_common import DataDirOpt
 from applypilot.cli_common import load as load_shared
 from applypilot.cli_common import session_factory as session_factory_shared
 from applypilot.cli_pipeline import daily, discover, eval_app, refilter, score, shortlist
+from applypilot.cli_tailor import tailor
 from applypilot.core.config import LoadedConfig, load_config
 from applypilot.core.costs import CostGuard, DbCostRecorder
 from applypilot.core.db import (
@@ -159,7 +160,14 @@ def run() -> None:
 
 profile_app = typer.Typer(no_args_is_help=True, help="Parse, review and save your profile.")
 app.add_typer(profile_app, name="profile")
-for _fn in (discover, refilter, score, shortlist, daily):  # top-level: `applypilot discover` etc.
+for _fn in (
+    discover,
+    refilter,
+    score,
+    shortlist,
+    daily,
+    tailor,
+):  # top-level: `applypilot discover` etc.
     app.command(_fn.__name__)(_fn)
 app.add_typer(eval_app, name="eval")
 

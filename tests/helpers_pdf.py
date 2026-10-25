@@ -5,6 +5,7 @@ from __future__ import annotations
 import textwrap
 
 from applypilot.discovery.htmltext import html_to_text
+from applypilot.resume.ats_check import fold_text
 
 
 def make_text_pdf(pages: list[list[str]]) -> bytes:
@@ -21,7 +22,9 @@ def make_text_pdf(pages: list[list[str]]) -> bytes:
     page_ids: list[int] = []
     for lines in pages:
         ops = ["BT", "/F1 10 Tf", "12 TL", "40 800 Td"]
-        wrapped = [piece for line in lines for piece in (textwrap.wrap(line, 92) or [""])]
+        wrapped = [
+            piece for line in lines for piece in (textwrap.wrap(fold_text(line), 92) or [""])
+        ]
         for line in wrapped:
             safe = line.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
             ops.append(f"({safe.encode('latin-1', 'replace').decode('latin-1')}) Tj T*")

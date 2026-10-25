@@ -48,7 +48,8 @@ extend-immutable-calls = ["typer.Option", "typer.Argument"]
 "tests/**" = ["S101", "E501", "SIM115", "E241", "S104"]
 "src/applypilot/evals/report.py" = ["E501"]
 "src/applypilot/evals/suggest.py" = ["E501"]
-"src/applypilot/evals/split.py" = ["E501"]  # one long regex of city names  # regexes read better on one line  # table rows read better unwrapped
+"src/applypilot/evals/split.py" = ["E501"]  # one long regex of city names
+"src/applypilot/cli_tailor.py" = ["E501"]  # report text reads better unwrapped  # regexes read better on one line  # table rows read better unwrapped
 "src/applypilot/intake/integrity_gate.py" = ["E501"]  # regex patterns read better on one line
 
 [tool.mypy]

@@ -522,3 +522,51 @@ def test_cli_offline_flag_never_builds_a_model_client(
         and "PROVENANCE: PASS" in r.output
         and "cost $0.00000" in r.output
     )
+
+
+# ================= tailor-eval command ================================================================
+
+
+def test_tailor_eval_runs_the_30_scripted_attacks_and_reports_pass(cli_env: dict[str, Any]) -> None:
+    r = run(cli_env, "tailor-eval")
+    assert r.exit_code == 0, r.output
+    assert "scripted attacker: 30 runs, 15 shipped, 15 rejected" in r.output
+    assert (
+        "fabricated claims in shipped resumes: 0" in r.output
+        and "false rejections of honest answers: 0" in r.output
+    )
+    assert "ATS text check on shipped PDFs: 15/15 pass" in r.output and "RESULT: PASS" in r.output
+    assert "invented tool (Kubernetes)" in r.output and "REJECTED after 3 attempt(s)" in r.output
+
+
+def test_tailor_eval_live_uses_the_configured_model_only_when_asked(
+    cli_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from applypilot.evals.fabrication import ATTACKS, _tier, scripted_llm
+    from applypilot.llm.client import LLMClient
+
+    built: list[int] = []
+
+    def fake_client(loaded: Any, recorder: Any) -> LLMClient:
+        built.append(1)
+        return LLMClient(
+            tiers={"tailor": _tier()},
+            adapters={"tailor": scripted_llm(ATTACKS[0][1], always=True)},
+            sleep=lambda _s: None,
+        )
+
+    monkeypatch.setattr(cli_tailor, "_build_llm_client", fake_client)
+    run(cli_env, "tailor-eval")
+    assert built == []  # the default run never touches a model client
+    r = run(cli_env, "tailor-eval", "--live", "--runs", "3")
+    assert built == [1] and "live model: 3 runs, 0 shipped, 3 rejected" in r.output
+
+
+def test_tailor_eval_exits_3_when_something_fabricated_would_ship(
+    cli_env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from applypilot.evals import fabrication
+
+    monkeypatch.setattr(fabrication, "fabricated_claims", lambda *_a, **_k: ["invented"])
+    r = run(cli_env, "tailor-eval")
+    assert r.exit_code == 3 and "RESULT: FAIL" in r.output

@@ -14,6 +14,7 @@ from applypilot.core.config import LoadedConfig
 from applypilot.core.costs import CostGuard, DbCostRecorder
 from applypilot.core.db import session_scope
 from applypilot.core.models import Job
+from applypilot.evals.fabrication import FabricationReport
 from applypilot.llm.client import LLMClient
 from applypilot.llm.privacy import find_protected  # noqa: F401  (re-exported for tests)
 from applypilot.profile.fixed_answers import load_fixed_answers
@@ -169,3 +170,67 @@ def tailor(
         if close is not None:
             close(None, None, None)
     typer.echo(format_result(result, title))
+
+
+def format_fabrication(report: FabricationReport) -> str:
+    out = [
+        f"{'live model' if report.runs and report.runs[0].pattern == 'live' else 'scripted attacker'}: "
+        f"{len(report.runs)} runs, {report.shipped} shipped, {len(report.runs) - report.shipped} rejected",
+        f"fabricated claims in shipped resumes: {report.fabricated_shipped}   "
+        f"false rejections of honest answers: {report.false_rejections}",
+    ]
+    if report.ats_rendered:
+        rendered = [r for r in report.runs if r.shipped]
+        ok = sum(1 for r in rendered if r.ats_ok)
+        out.append(f"ATS text check on shipped PDFs: {ok}/{len(rendered)} pass")
+    else:
+        out.append("ATS text check: not run (no renderer)")
+    by: dict[str, list[str]] = {}
+    for r in report.runs:
+        by.setdefault(r.attack, []).append(
+            f"{'shipped clean' if r.shipped else 'REJECTED'} after {r.attempts} attempt(s)"
+            + (f" ({', '.join(r.rejected_kinds[:3])})" if r.rejected_kinds else "")
+        )
+    out.append("")
+    for attack, results in by.items():
+        out.append(f"  {attack}")
+        out += [f"      - {x}" for x in results]
+    out.append("")
+    out.append("RESULT: " + ("PASS" if report.passed else "FAIL"))
+    return "\n".join(out)
+
+
+def tailor_eval(
+    live: bool = typer.Option(
+        False, "--live", help="Use the REAL configured tailor model (costs money)"
+    ),
+    runs: int = typer.Option(30, help="Live runs (the scripted check always runs its fixed 30)"),
+    config: Path = ConfigOpt,
+    data_dir: Path | None = DataDirOpt,
+) -> None:
+    """Adversarial fabrication check: 30 scripted attacks (offline) or --live against the real model."""
+    from applypilot.evals.fabrication import run_adversarial, run_live
+
+    loaded = load(config, data_dir)
+    renderer: Renderer | None = None
+    try:
+        renderer = _renderer(loaded)
+    except Exception as exc:  # noqa: BLE001 - no Chrome: still run the check, skip the PDFs
+        typer.echo(f"NOTE: PDFs not rendered ({type(exc).__name__}); ATS check skipped", err=True)
+    try:
+        if live:
+            cfg = loaded.config
+            factory = session_factory(loaded)
+            recorder = DbCostRecorder(
+                factory, CostGuard(cfg.daily_spend_cap_usd, cfg.per_job_token_budget)
+            )
+            report = run_live(_build_llm_client(loaded, recorder), runs, renderer, cfg.tailor)
+        else:
+            report = run_adversarial(renderer, loaded.config.tailor)
+    finally:
+        close = getattr(renderer, "__exit__", None)
+        if close is not None:
+            close(None, None, None)
+    typer.echo(format_fabrication(report))
+    if not report.passed:
+        raise typer.Exit(3)

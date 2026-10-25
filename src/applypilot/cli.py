@@ -15,7 +15,7 @@ from applypilot.cli_common import DataDirOpt
 from applypilot.cli_common import load as load_shared
 from applypilot.cli_common import session_factory as session_factory_shared
 from applypilot.cli_pipeline import daily, discover, eval_app, refilter, score, shortlist
-from applypilot.cli_tailor import tailor
+from applypilot.cli_tailor import tailor, tailor_eval
 from applypilot.core.config import LoadedConfig, load_config
 from applypilot.core.costs import CostGuard, DbCostRecorder
 from applypilot.core.db import (
@@ -169,6 +169,7 @@ for _fn in (
     tailor,
 ):  # top-level: `applypilot discover` etc.
     app.command(_fn.__name__)(_fn)
+app.command("tailor-eval")(tailor_eval)
 app.add_typer(eval_app, name="eval")
 
 ConfigOpt = ConfigOptShared

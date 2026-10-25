@@ -68,3 +68,17 @@ def test_poppler_hint_per_os(monkeypatch) -> None:  # type: ignore[no-untyped-de
     ):
         monkeypatch.setattr(platform, "system", lambda s=system: s)
         assert expect in (poppler_warning() or "")
+
+
+def test_check_says_exactly_what_the_filler_does_with_unanswered_demographic_keys(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from applypilot.cli import fixed_answers_lines
+
+    path = tmp_path / "fixed_answers.yaml"
+    path.write_text(
+        "work_authorization: Yes\nneeds_sponsorship: false\nnotice_period: 30 days\nsalary_expectation: 1 LPA\nrelocation: Yes\n"
+    )
+    text = "\n".join(fixed_answers_lines(path))
+    assert "treated as 'decline'" not in text
+    assert "blank and red" in text and "'decline'" in text and "authorized_countries" in text
+    path.write_text(path.read_text() + "authorized_countries: [India]\n")
+    assert "authorized_countries" not in "\n".join(fixed_answers_lines(path))

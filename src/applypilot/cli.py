@@ -118,7 +118,16 @@ def fixed_answers_lines(path: Path) -> list[str]:
         "  UNANSWERED core keys (form fields stay blank and red): " + (", ".join(core) or "none")
     )
     if optional:
-        lines.append("  unanswered optional keys (treated as 'decline'): " + ", ".join(optional))
+        lines.append(
+            "  unanswered optional keys (the filler leaves those form fields blank and red; "
+            "set a key to 'decline' to pick the form's own decline option): " + ", ".join(optional)
+        )
+    answered = fa.keys()
+    if "authorized_countries" not in answered:
+        lines.append(
+            "  tip: set authorized_countries (and willing_to_relocate) so yes/no "
+            "work-authorization and relocation questions are answered from your list, not wording"
+        )
     return lines
 
 

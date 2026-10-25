@@ -17,6 +17,8 @@ CORE_KEYS = (
     "salary_expectation",
     "relocation",
 )
+# optional structured companions of the free-text answers (yes/no derived by code, never by wording)
+STRUCTURED_KEYS = ("authorized_countries", "willing_to_relocate")
 # optional self-identification keys from the template; leaving one blank means "decline"
 DEMOGRAPHIC_KEYS = (
     "gender",
@@ -41,6 +43,9 @@ class FixedAnswers(BaseModel):
     notice_period: str | None = None
     salary_expectation: str | None = None
     relocation: str | None = None
+    # structured companions, so a yes/no question never depends on free-text wording
+    authorized_countries: list[str] = []  # every country you may work in, without sponsorship
+    willing_to_relocate: bool | None = None
     demographics: dict[str, str] = {}
     extra: dict[str, str] = {}
 
@@ -49,8 +54,21 @@ class FixedAnswers(BaseModel):
     )
     @classmethod
     def _blank_is_unanswered(cls, v: object) -> object:
+        if isinstance(v, bool):  # YAML turns an unquoted Yes/No into a boolean
+            return "Yes" if v else "No"
         if isinstance(v, str):
             return v.strip() or None
+        return v
+
+    @field_validator("authorized_countries", mode="before")
+    @classmethod
+    def _countries(cls, v: object) -> object:
+        if v is None:
+            return []
+        if isinstance(v, str):  # "India, Germany" is fine too
+            v = v.split(",")
+        if isinstance(v, list):
+            return [str(x).strip() for x in v if x is not None and str(x).strip()]
         return v
 
     @field_validator("demographics", "extra", mode="before")
@@ -67,6 +85,7 @@ class FixedAnswers(BaseModel):
 
     def keys(self) -> list[str]:
         out = [k for k in CORE_KEYS if getattr(self, k) is not None]
+        out += [k for k in STRUCTURED_KEYS if self.get(k) is not None]
         out += [f"demographics.{k}" for k in self.demographics]
         out += [f"extra.{k}" for k in self.extra]
         return out
@@ -81,7 +100,9 @@ class FixedAnswers(BaseModel):
             return self.demographics.get(key.removeprefix("demographics."))
         if key.startswith("extra."):
             return self.extra.get(key.removeprefix("extra."))
-        if key not in CORE_KEYS:
+        if key == "authorized_countries":
+            return ", ".join(self.authorized_countries) or None
+        if key not in CORE_KEYS and key != "willing_to_relocate":
             return None
         value = getattr(self, key)
         if value is None:

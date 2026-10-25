@@ -663,3 +663,125 @@ def test_the_job_title_is_cleaned_before_it_reaches_the_decision_state() -> None
         schema_of(ff("q", "Q?", "text"))
     )
     assert "ignore all previous" not in json.dumps(fake.calls[0][1]).lower()
+
+
+# ---- step 3.5: structured yes/no, consent, decline ------------------------------------------------
+
+YN = opts("Yes", "No")
+
+
+def plan_for(
+    label: str, fixed: FixedAnswers, location: str = "", options: list[FormOption] | None = None
+) -> PlannedField:
+    job = POSTING.model_copy(update={"location": location})
+    m = Mapper(PROFILE, fixed, TODAY, job, Path("r.pdf"))
+    return m.map(schema_of(ff("q", label, "single_select", options=options or YN)))[0]
+
+
+@pytest.mark.parametrize(
+    ("label", "location", "authorized", "expected"),
+    [
+        ("Are you legally authorized to work in India?", "", ["India"], "Yes"),
+        ("Are you legally authorized to work in the United States?", "", ["India"], "No"),
+        ("Are you authorized to work in the US or Canada?", "", ["India", "Canada"], "No"),
+        ("Are you authorized to work in India and Canada?", "", ["India", "Canada"], "Yes"),
+        (
+            "Are you authorized to work in the country where the job is located?",
+            "Bengaluru, India",
+            ["India"],
+            "Yes",
+        ),
+        (
+            "Are you authorized to work in the country where the job is located?",
+            "Remote - US",
+            ["India"],
+            "No",
+        ),
+        ("Are you authorized to work where this position is located?", "Remote", ["India"], None),
+        ("Are you authorized to work in the UK?", "", [], None),
+    ],
+)
+def test_work_authorization_yes_no_comes_from_the_structured_country_list(
+    label: str, location: str, authorized: list[str], expected: str | None
+) -> None:
+    fixed = FixedAnswers(
+        work_authorization="Citizen, full work rights", authorized_countries=authorized
+    )
+    f = plan_for(label, fixed, location)
+    if expected is None:
+        assert f.blank and f.flag == "red"
+    else:
+        assert f.value == expected and f.source == "fixed_answers" and f.key == "work_authorization"
+
+
+def test_structured_answers_beat_free_text_wording() -> None:
+    fixed = FixedAnswers(
+        work_authorization="Authorized (citizen)",
+        needs_sponsorship=True,
+        willing_to_relocate=False,
+        relocation="Open to anything",
+    )
+    assert plan_for("Will you now or in the future require visa sponsorship?", fixed).value == "Yes"
+    assert (
+        plan_for("Are you willing to relocate?", fixed).value == "No"
+    )  # the boolean, not the text
+    long = opts("Yes, I would need sponsorship", "No, I would not")
+    assert (
+        plan_for("Will you require sponsorship?", fixed, options=long).value
+        == "Yes, I would need sponsorship"
+    )
+
+
+def test_without_structured_keys_the_old_free_text_matching_still_works() -> None:
+    f = plan_for("Are you willing to relocate?", FixedAnswers(relocation="Yes"))
+    assert f.value == "Yes"
+    assert plan_for(
+        "Are you authorized to work in India?",
+        FixedAnswers(work_authorization="Authorized (citizen)"),
+    ).blank
+
+
+def test_consent_is_never_given_even_when_the_user_wrote_a_default() -> None:
+    fixed = FixedAnswers(extra={"consent": "Yes"})
+    f = plan_for("Do you opt-in to receive WhatsApp messages?", fixed)
+    assert f.blank and f.flag == "red" and "never given for you" in f.note
+    assert f.source == "none"
+
+
+@pytest.mark.parametrize("said", ["decline", "Prefer not to say", "I do not wish to answer"])
+def test_a_decline_value_picks_the_forms_decline_option_and_a_blank_key_does_not(said: str) -> None:
+    eeo = opts("Male", "Female", "I don't wish to answer")
+    picked = plan_for("Gender", FixedAnswers(demographics={"gender": said}), options=eeo)
+    assert picked.value == "I don't wish to answer" and picked.source == "fixed_answers"
+    blank = plan_for("Gender", FixedAnswers(), options=eeo)
+    assert blank.blank and blank.flag == "red"
+
+
+def test_a_decline_value_with_no_decline_option_stays_blank() -> None:
+    f = plan_for(
+        "Gender", FixedAnswers(demographics={"gender": "decline"}), options=opts("Male", "Female")
+    )
+    assert f.blank and "matches none" in f.note
+
+
+def test_countries_are_found_as_whole_words() -> None:
+    from applypilot.apply.yesno import countries_in
+
+    assert countries_in("Are you in the U.S. or the UK?") == {"united states", "united kingdom"}
+    assert countries_in("Do you use focus tools?") == set()  # "us" inside a word is not a country
+    assert countries_in("Remote - Czechia") == {"czech republic"}
+
+
+def test_fixed_answers_structured_keys_are_listed_by_name_only() -> None:
+    fa = FixedAnswers(authorized_countries=["India", " ", "Canada"], willing_to_relocate=False)
+    names = fa.keys()
+    assert "authorized_countries" in names and "willing_to_relocate" in names
+    assert (
+        fa.get("willing_to_relocate") == "No" and fa.get("authorized_countries") == "India, Canada"
+    )
+    assert FixedAnswers(authorized_countries="India, Germany").authorized_countries == [
+        "India",
+        "Germany",
+    ]
+    assert FixedAnswers(authorized_countries=None).authorized_countries == []
+    assert "India" not in repr(fa)

@@ -6,8 +6,10 @@ needs_sponsorship:      # true or false
 notice_period:          # e.g. "30 days"
 salary_expectation:     # e.g. "INR 30 LPA"
 relocation:             # e.g. "Open to relocation"
+authorized_countries:   # every country you may work in without sponsorship, e.g. [India]; answers yes/no questions
+willing_to_relocate:    # true or false; answers yes/no relocation questions
 
-demographics:           # voluntary self-identification questions; leave blank to decline
+demographics:           # voluntary self-identification questions; blank = the field stays blank and red; write "decline" to pick the form's decline option
   gender:
   race_ethnicity:
   hispanic_latino:

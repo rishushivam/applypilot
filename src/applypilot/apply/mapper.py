@@ -25,7 +25,8 @@ from sqlalchemy.orm import Session
 from applypilot.apply import memory
 from applypilot.apply.essays import EssayDrafter
 from applypilot.apply.models import Flag, PlannedField, Source
-from applypilot.apply.sensitivity import DECLINE, classify
+from applypilot.apply.sensitivity import DECLINE, Kind, classify
+from applypilot.apply.yesno import yes_no
 from applypilot.core.config import DecisionTask
 from applypilot.discovery.base import FormField, FormOption, FormSchema, JobPosting
 from applypilot.intake.integrity_gate import scan
@@ -81,6 +82,10 @@ def match_option(value: str, options: list[FormOption]) -> FormOption | None:
 def _looks_like_instruction(p: PlannedField) -> bool:
     """The question or one of its options holds an instruction aimed at an AI (integrity gate)."""
     return bool(scan("\n".join([p.label, *(o.label for o in p.options)])).flagged)
+
+
+def _is_yes_no(options: list[FormOption]) -> bool:
+    return match_option("Yes", options) is not None and match_option("No", options) is not None
 
 
 def split_multi(value: str) -> list[str]:
@@ -222,7 +227,7 @@ class Mapper:
             p.note = "unsupported field type"
             return p
         if kind is not None and (sensitive or kind.sensitive is False):
-            return self._from_fixed(f, p, kind.key, sensitive)
+            return self._from_fixed(f, p, kind, sensitive)
         if sensitive:  # the ATS flagged it (or a rule matched) but no key is known
             p.note = "sensitive question with no matching fixed-answer key; fill it yourself"
             return p
@@ -266,8 +271,20 @@ class Mapper:
             p.note = "file field with nothing to upload"
         return p
 
-    def _from_fixed(self, f: FormField, p: PlannedField, key: str, sensitive: bool) -> PlannedField:
+    def _from_fixed(
+        self, f: FormField, p: PlannedField, kind: Kind, sensitive: bool
+    ) -> PlannedField:
+        key = kind.key
+        if kind.name == "consent":  # ticking a consent box is the user's act, never ours
+            p.note = "consent is never given for you; set it yourself with `review --set`"
+            return p
         value = self._fixed.get(key)
+        if f.type == "single_select" and _is_yes_no(f.options):
+            derived = yes_no(kind.name, f.label, self._fixed, self._job.location)
+            if derived is not None:  # structured answers decide, not the free-text wording
+                opt = match_option(derived, f.options)
+                if opt is not None:
+                    return self._fill(p, opt.label, "fixed_answers", "green", key)
         if value is None:
             p.note = f"fixed answer {key!r} is not set"
             return p

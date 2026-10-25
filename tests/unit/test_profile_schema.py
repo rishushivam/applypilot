@@ -263,3 +263,10 @@ def test_check_command_handles_a_missing_or_broken_fixed_answers_file(tmp_path: 
     bad.write_text("favorite_color: SECRET-BLUE\n")  # unknown key: invalid file
     line = fixed_answers_lines(bad)[0]
     assert "could not be read" in line and "SECRET" not in line
+
+
+def test_an_unquoted_yaml_yes_or_no_is_read_as_that_word() -> None:
+    from applypilot.profile.fixed_answers import FixedAnswers
+
+    fa = FixedAnswers.model_validate({"work_authorization": True, "relocation": False})
+    assert fa.get("work_authorization") == "Yes" and fa.get("relocation") == "No"

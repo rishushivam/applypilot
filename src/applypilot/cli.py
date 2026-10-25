@@ -44,7 +44,11 @@ app = typer.Typer(no_args_is_help=True, add_completion=False, help="ApplyPilot")
 
 
 # Coverage gate (spec section 11): 95% on the safety-critical modules.
-GATED_MODULES = ("applypilot.core.states", "applypilot.intake.integrity_gate")
+GATED_MODULES = (
+    "applypilot.core.states",
+    "applypilot.intake.integrity_gate",
+    "applypilot.tailor.provenance",
+)
 _COV = [*(f"--cov={m}" for m in GATED_MODULES), "--cov-report=term-missing", "--cov-fail-under=95"]
 
 

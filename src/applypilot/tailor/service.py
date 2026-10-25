@@ -24,6 +24,7 @@ from applypilot.resume.fit import render_fit
 from applypilot.resume.render import Renderer, RenderError
 from applypilot.tailor.assemble import assemble
 from applypilot.tailor.models import TailoredResume
+from applypilot.tailor.offline import keyword_relevance
 from applypilot.tailor.provenance import CheckResult, check_resume
 from applypilot.tailor.rewrite import TailorFailed, rewrite_resume
 from applypilot.tailor.select import score_relevance
@@ -72,6 +73,7 @@ def tailor_job(
     decisions: DecisionClient | None = None,
     llm: LLMClient | None = None,
     protected: Mapping[str, str] | None = None,
+    offline: bool = False,
 ) -> TailorResult:
     job = session.get(Job, job_id)
     if job is None:
@@ -79,7 +81,7 @@ def tailor_job(
     mode = mode or cfg.mode
     if mode not in ("select", "rewrite"):
         raise TailorError(f"unknown mode {mode!r}")
-    if mode == "select" and decisions is None:
+    if mode == "select" and decisions is None and not offline:
         raise TailorError("select mode needs a decision client")
     if mode == "rewrite" and llm is None:
         raise TailorError("rewrite mode needs an LLM client")
@@ -100,10 +102,13 @@ def tailor_job(
     rejected: list[str] = []
     regenerations = 0
     try:
-        if mode == "select" and decisions is not None:
-            rel = score_relevance(
-                decisions, profile, posting, today, cfg.description_chars, job_id=job_id
-            )
+        if mode == "select" and (decisions is not None or offline):
+            if offline or decisions is None:
+                rel = keyword_relevance(profile, posting, today)
+            else:
+                rel = score_relevance(
+                    decisions, profile, posting, today, cfg.description_chars, job_id=job_id
+                )
             tailored = assemble(profile, rel.levels, cfg, today)
             check = check_resume(tailored, profile, today)
             if not check.ok:

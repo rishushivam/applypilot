@@ -127,6 +127,9 @@ def tailor(
     out_dir: Path = typer.Option(
         None, "--out-dir", help="Where to write the PDF (default data/resumes)"
     ),
+    offline: bool = typer.Option(
+        False, "--offline", help="No model call: pick bullets by keyword overlap (select mode)"
+    ),
     config: Path = ConfigOpt,
     data_dir: Path | None = DataDirOpt,
 ) -> None:
@@ -140,9 +143,9 @@ def tailor(
     protected = protected_values(loaded, profile, today)
     recorder = DbCostRecorder(factory, CostGuard(cfg.daily_spend_cap_usd, cfg.per_job_token_budget))
     decisions = llm = None
-    if chosen == "select":
+    if chosen == "select" and not offline:
         decisions = _build_decisions(loaded, recorder, protected, None)
-    else:
+    elif chosen == "rewrite":
         llm = _build_llm_client(loaded, recorder)
     renderer = _renderer(loaded)
     try:
@@ -153,6 +156,7 @@ def tailor(
                 result = tailor_job(
                     s, jid, profile, cfg.tailor, today, renderer,
                     out_dir or loaded.data_dir / "resumes", chosen, decisions, llm, protected,
+                    offline=offline,
                 )  # fmt: skip
             except (TailorFailed, TailorError, RenderError) as exc:
                 typer.echo(f"Tailoring failed (job moved to needs_attention): {exc}", err=True)

@@ -114,3 +114,20 @@ confirms them.
 ## Resolved
 - Spec open question "Ashby's submit endpoint usable by third parties": no. See
   `docs/spec_amendments.md` A1.
+
+## Phase 2 (tailoring)
+### P2-A1: offline mode is a supported no-model path
+- `tailor --offline` ranks bullets by keyword overlap. It is a fallback and a free dry run, not the quality target.
+- Status: open until the user confirms.
+
+### P2-A2: hands-on skills only in prose
+- The summary names only skills whose level is not `listed`. Listed skills may appear in the Skills section only.
+- Status: open.
+
+### P2-A3: 2-page cap, dropping bullets only as a last resort
+- Fit tries scale 1.0 to 0.85 first and then drops last bullets, keeping at least 1 per role.
+- Status: open.
+
+### P2-A4: live tailoring evaluation needs an explicit "go live"
+- `tailor-eval --live` spends real money, so it was not run. Gate 3 is deferred.
+- Status: open.

@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 
 from applypilot.core.models import Job, utcnow_iso
 from applypilot.core.states import JobState
+from applypilot.discovery.ashby import AshbyAdapter
 from applypilot.discovery.base import (
     AdapterError,
     AtsAdapter,
@@ -38,6 +39,7 @@ from applypilot.discovery.base import (
 )
 from applypilot.discovery.greenhouse import GreenhouseAdapter
 from applypilot.discovery.htmltext import clean_text, split_visible_hidden
+from applypilot.discovery.lever import LeverAdapter
 from applypilot.intake.integrity_gate import scan
 
 Ats = Literal["greenhouse", "lever", "ashby", "workday", "other", "unknown"]
@@ -209,8 +211,8 @@ def _page_posting(final: str, ats: Ats, visible: str, markup: str) -> JobPosting
 
 
 UNSUPPORTED_REASON: dict[str, str] = {
-    "lever": "Lever forms are read in the browser from Phase 5; apply by hand for now",
-    "ashby": "Ashby forms are read in the browser from Phase 5; apply by hand for now",
+    "lever": "this Lever job is embedded in a company page: paste its jobs.lever.co link instead",
+    "ashby": "this Ashby job is embedded in a company page: paste its ashbyhq.com link instead",
     "workday": "Workday needs an account and a multi-page flow; apply by hand",
     "other": "this applicant system has no filler; apply by hand",
     "unknown": "could not recognise the application system on this page; apply by hand",
@@ -235,6 +237,10 @@ def intake_link(
     # 1. a Greenhouse board link: the public API has everything, no page fetch needed
     if gh.matches(url):
         return _greenhouse_result(url, url, gh, "", client)
+    # a Lever or Ashby posting link: the public API gives the job; the form is read in the browser
+    for other in (LeverAdapter(client), AshbyAdapter(client)):
+        if other.matches(url):
+            return _greenhouse_result(url, url, other, "", client, ats=other.ats)  # type: ignore[arg-type]
 
     # 2. any other page: fetch it safely and look at what it is
     try:
@@ -287,30 +293,30 @@ def intake_link(
 
 
 def _greenhouse_result(
-    url: str, gh_url: str, gh: AtsAdapter, page_markup: str, client: Http
+    url: str, gh_url: str, gh: AtsAdapter, page_markup: str, client: Http, ats: Ats = "greenhouse"
 ) -> IntakeResult:
     try:
         ref = gh.parse_url(gh_url)
     except UnsupportedUrl as exc:
-        posting = _page_posting(gh_url, "greenhouse", "", page_markup)
-        return _manual(url, gh_url, "greenhouse", str(exc), posting)
+        posting = _page_posting(gh_url, ats, "", page_markup)
+        return _manual(url, gh_url, ats, str(exc), posting)
     try:
         posting = gh.get_job(ref)
     except AdapterError as exc:
-        fallback = _page_posting(gh_url, "greenhouse", "", page_markup)
+        fallback = _page_posting(gh_url, ats, "", page_markup)
         return _manual(
-            url, gh_url, "greenhouse", f"cannot read the Greenhouse posting: {exc}", fallback,
+            url, gh_url, ats, f"cannot read the {ats} posting: {exc}", fallback,
             ref=ref,
         )  # fmt: skip
     gate = scan(posting.description)
     posting = posting.model_copy(
         update={
             "description": gate.text[:MAX_DESCRIPTION_CHARS],
-            "id": make_job_id("greenhouse", ref.board, ref.job_id),
+            "id": make_job_id(ats, ref.board, ref.job_id),
         }
     )
     return IntakeResult(
-        url=url, final_url=gh_url, ats="greenhouse", supported=True, ref=ref, posting=posting,
+        url=url, final_url=gh_url, ats=ats, supported=True, ref=ref, posting=posting,
         integrity_flags=gate.flagged,
     )  # fmt: skip
 

@@ -26,7 +26,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from applypilot.apply import memory
+from applypilot.apply import action_cache, memory
 from applypilot.apply.browser import Blocked, FormDriver, SubmitReport
 from applypilot.apply.essays import EssayDrafter
 from applypilot.apply.mapper import Mapper, match_option, norm, split_multi
@@ -39,7 +39,7 @@ from applypilot.apply.models import (
 )
 from applypilot.core.models import Application, Event, Job, Resume, Score, utcnow_iso
 from applypilot.core.states import JobState, transition
-from applypilot.discovery.base import AtsAdapter, JobRef
+from applypilot.discovery.base import AtsAdapter, FormSchema, JobRef
 from applypilot.discovery.dedupe import posting_from_job
 from applypilot.llm.decision import DecisionClient
 from applypilot.profile.fixed_answers import FixedAnswers
@@ -154,11 +154,10 @@ def prepare_application(
     )  # fmt: skip
     app = Application(job_id=job_id)
     session.add(app)
-    cost = 0.0
-    try:
-        schema = adapter.get_form_schema(job_ref(job))
-        if not schema.readable:
-            raise Blocked("unexpected", schema.note or "the form questions cannot be read")
+    box = {"cost": 0.0}
+
+    def plan(schema: FormSchema) -> None:
+        """Map every field, store the drafts (kept even if the browser step is blocked)."""
         if not [f for f in schema.fields if f.type != "hidden"]:
             raise Blocked("unexpected", "the form has no questions we can read")
         app.form_schema = schema.model_dump_json()
@@ -172,10 +171,10 @@ def prepare_application(
         )  # fmt: skip
         pkg.fields = mapper.map(schema)
         pkg.schema_signature = schema_signature(schema)
-        cost = mapper.cost_usd
+        box["cost"] = mapper.cost_usd
         pkg.warnings += mapper.warnings
         _store(app, pkg)
-        session.flush()  # the drafts are kept even if the browser step is blocked
+        session.flush()
         session.commit()
         stuck = [
             f.label.strip()
@@ -188,8 +187,19 @@ def prepare_application(
                 "the form requires something this tool cannot supply (a file upload or an "
                 "unsupported control): " + ", ".join(stuck[:4]),
             )
+
+    try:
+        schema = adapter.get_form_schema(job_ref(job))
+        browser_read = not schema.readable and job.ats in BROWSER_READ_ATS
+        if not schema.readable and not browser_read:
+            raise Blocked("unexpected", schema.note or "the form questions cannot be read")
+        if not browser_read:
+            plan(schema)
         with open_driver() as driver:
             driver.open(pkg.apply_url)
+            if browser_read:  # Lever, Ashby: no public question API, read the live page
+                schema = _read_or_cached(session, driver, job, pkg)
+                plan(schema)
             report = driver.fill(pkg.fields, resume_path)
             shot = shots_dir / safe_dir(job_id) / "filled.png"
             driver.screenshot(shot)
@@ -220,13 +230,13 @@ def prepare_application(
         session.commit()
         return PrepareResult(
             job_id=job_id, state=JobState.AWAITING_REVIEW.value, package_hash=app.package_hash,
-            cost_usd=cost,
+            cost_usd=box["cost"],
         )  # fmt: skip
     except Blocked as exc:
         reason = f"{exc.kind}: {exc.reason}"
         _park(session, job_id, JobState.MANUAL, reason)
         return PrepareResult(
-            job_id=job_id, state=JobState.MANUAL.value, reason=reason, cost_usd=cost
+            job_id=job_id, state=JobState.MANUAL.value, reason=reason, cost_usd=box["cost"]
         )
     except BaseException as exc:  # a decision failure, a crash, Ctrl-C: nothing is guessed
         reason = f"{type(exc).__name__}: {str(exc)[:300]}"
@@ -234,8 +244,37 @@ def prepare_application(
         if not isinstance(exc, Exception):
             raise
         return PrepareResult(
-            job_id=job_id, state=JobState.NEEDS_ATTENTION.value, reason=reason, cost_usd=cost
+            job_id=job_id, state=JobState.NEEDS_ATTENTION.value, reason=reason, cost_usd=box["cost"]
         )
+
+
+BROWSER_READ_ATS = ("lever", "ashby")
+
+
+def _read_or_cached(
+    session: Session, driver: FormDriver, job: Job, pkg: ReviewPackage
+) -> FormSchema:
+    """The page's form: from the cache when its shape is known, else read from the page and cached.
+    A form that differs from the one last filled for this job is flagged for full review."""
+    p = posting_from_job(job)
+    fp = driver.form_fingerprint()
+    cached = action_cache.get(session, job.ats, fp)
+    if cached is not None:
+        schema = cached.model_copy(update={"board": p.board, "job_id": p.job_id})
+    else:
+        schema = driver.read_form_schema(job.ats, p.board, p.job_id)
+        action_cache.put(session, job.ats, fp, schema)
+    before = latest_application(session, job.id)
+    if before is not None and before.form_schema not in ("", "{}"):
+        try:
+            old = FormSchema.model_validate_json(before.form_schema)
+            if schema_signature(old) != schema_signature(schema):
+                pkg.warnings.append(
+                    "the form changed since it was last filled for this job: review every field"
+                )
+        except ValueError:
+            pass
+    return schema
 
 
 def _park(session: Session, job_id: str, to: JobState, reason: str) -> None:

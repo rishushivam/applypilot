@@ -98,7 +98,7 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     monkeypatch.setattr(
         cli_apply, "_http", lambda: intake_http({"www.acme.com/careers": (200, COMPANY_PAGE)})
     )
-    monkeypatch.setattr(cli_apply, "_adapter", lambda: Adapter(schema()))
+    monkeypatch.setattr(cli_apply, "_adapter", lambda *a: Adapter(schema()))
     monkeypatch.setattr(cli_apply, "_driver_factory", lambda loaded, headed: driver_factory(driver))
     monkeypatch.setattr(cli_apply, "_renderer", lambda loaded: FakeRenderer(200))
     monkeypatch.setattr(cli_apply, "_make_scorer", lambda *a, **k: Scorer())

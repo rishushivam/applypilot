@@ -129,6 +129,7 @@ class FormSchema(BaseModel):
     readable: bool  # False when the ATS does not expose its questions publicly
     fields: list[FormField] = Field(default_factory=list)
     note: str = ""
+    source: Literal["api", "browser"] = "api"  # browser: read from the live page (Lever, Ashby)
 
 
 class AtsAdapter(Protocol):

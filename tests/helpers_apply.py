@@ -91,6 +91,8 @@ class FakeDriver:
         self.block, self.fail, self.shown = block, fail or {}, shown or {}
         self.confirmed, self.click_error, self.missing = confirmed, click_error, missing or []
         self.unplanned = unplanned or []
+        self.schema_to_read: Any = None
+        self.fingerprint = "fp-test"
         self.events: list[str] = []
         self.resume_paths: list[Path | None] = []
         self.url = ""
@@ -127,6 +129,14 @@ class FakeDriver:
         self.events.append("screenshot")
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"png")
+
+    def read_form_schema(self, ats: str, board: str, job_id: str) -> Any:
+        if self.schema_to_read is None:
+            raise NotImplementedError
+        return self.schema_to_read
+
+    def form_fingerprint(self) -> str:
+        return self.fingerprint
 
     def click_submit(self) -> SubmitReport:
         self.events.append("click")

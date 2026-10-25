@@ -46,7 +46,7 @@ from applypilot.core.paths import detect_chrome
 from applypilot.core.states import IllegalTransition, JobState, transition
 from applypilot.discovery.base import AdapterError, AtsAdapter, Http
 from applypilot.discovery.dedupe import posting_from_job
-from applypilot.discovery.greenhouse import GreenhouseAdapter
+from applypilot.discovery.registry import adapter_for
 from applypilot.intake.link import IntakeError, intake_link, store_job
 from applypilot.profile.fixed_answers import load_fixed_answers
 from applypilot.profile.schema import Profile
@@ -54,6 +54,7 @@ from applypilot.resume.extras import load_extras
 from applypilot.tailor.service import tailor_job
 
 MANUAL_EXIT = 3
+SUPPORTED_ATS = ("greenhouse", "lever", "ashby")
 
 
 def _http() -> Http:
@@ -61,8 +62,9 @@ def _http() -> Http:
     return Http(allowed_hosts=None, allow_http=True, trust_env=False)
 
 
-def _adapter() -> AtsAdapter:
-    return GreenhouseAdapter()
+def _adapter(ats: str = "greenhouse") -> AtsAdapter:
+    """The ATS adapter for a job (tests replace this function)."""
+    return adapter_for(ats)
 
 
 def _driver_factory(loaded: LoadedConfig, headed: bool) -> service.DriverFactory:
@@ -190,6 +192,7 @@ def apply(
         row = s.get(Job, jid)
         assert row is not None  # noqa: S101 - resolved just above
         state = JobState(row.state)
+        job_ats = row.ats
         try:
             service.check_not_attempted(s, jid)
         except service.AlreadyAttempted as exc:
@@ -206,7 +209,7 @@ def apply(
                 raise typer.Exit(MANUAL_EXIT)
             transition(s, jid, JobState.SHORTLISTED, "user", note="retry after manual")
             state = JobState.SHORTLISTED
-        if row.ats != "greenhouse":
+        if row.ats not in SUPPORTED_ATS:
             if state is JobState.NEW:
                 transition(s, jid, JobState.MANUAL, "system", note=f"no filler for {row.ats}")
             s.commit()
@@ -230,7 +233,7 @@ def apply(
     with session_scope(factory) as s:
         try:
             res = service.prepare_application(
-                s, jid, profile=profile, fixed=fixed, today=today, adapter=_adapter(),
+                s, jid, profile=profile, fixed=fixed, today=today, adapter=_adapter(job_ats),
                 open_driver=_driver_factory(loaded, headed),
                 shots_dir=loaded.data_dir / "applications", decisions=decisions, drafter=drafter,
                 warnings=warnings, halt=lambda: safety.pause_reason(loaded.data_dir),

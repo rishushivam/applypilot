@@ -19,10 +19,11 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel
 
+from applypilot.apply.form_reader import FINGERPRINT_JS, READ_JS, fingerprint, schema_from_controls
 from applypilot.apply.mapper import norm
 from applypilot.apply.models import PlannedField
 from applypilot.core.paths import detect_chrome
-from applypilot.discovery.base import Resolver, _system_resolver, is_public_address
+from applypilot.discovery.base import FormSchema, Resolver, _system_resolver, is_public_address
 
 if TYPE_CHECKING:
     from playwright.sync_api import (
@@ -78,6 +79,8 @@ class FormDriver(Protocol):
     def open(self, url: str) -> None: ...
     def fill(self, fields: list[PlannedField], resume_path: Path | None) -> FillReport: ...
     def screenshot(self, path: Path) -> None: ...
+    def read_form_schema(self, ats: str, board: str, job_id: str) -> FormSchema: ...
+    def form_fingerprint(self) -> str: ...
     def click_submit(self) -> SubmitReport: ...
     def final_url(self) -> str: ...
 
@@ -293,6 +296,38 @@ class FormBrowser:
         """The page, or the iframe that holds the application form (company career pages embed
         Greenhouse's form as `job-boards.greenhouse.io/embed/job_app`)."""
         return self._scope or self.page
+
+    def form_fingerprint(self) -> str:
+        """Cheap id of the form's shape; the same value means the cached schema still applies."""
+        self._find_scope_by_controls()
+        parts: list[str] = self.scope.evaluate(FINGERPRINT_JS)
+        return fingerprint(parts)
+
+    def _find_scope_by_controls(self) -> None:
+        """Pick the page or iframe that holds a form (for a form we have not read yet)."""
+        for attempt in range(8):
+            for frame in [self.page.main_frame, *self.page.frames]:
+                try:
+                    if frame.locator("form input, form textarea, form select").count() >= 2:
+                        self._scope = frame
+                        return
+                except Exception:  # noqa: BLE001, S112 - a frame that is navigating away
+                    continue
+            if attempt < 7:
+                self.page.wait_for_timeout(1000)
+        self._scope = None
+
+    def read_form_schema(self, ats: str, board: str, job_id: str) -> FormSchema:
+        """Read the open page's form (read-only: no typing, no clicks, no submit)."""
+        self.check_blockers()
+        self._find_scope_by_controls()
+        if self._scope is None:
+            raise Blocked("unexpected", "no application form was found on the page to read")
+        controls = self.scope.evaluate(READ_JS)
+        schema = schema_from_controls(controls, ats, board, job_id)
+        if not schema.fields:
+            raise Blocked("unexpected", "the form on the page could not be parsed")
+        return schema
 
     def _find_scope(self, fields: list[PlannedField]) -> None:
         """Pick the page or iframe that holds the form's fields; wait a while for a late iframe."""

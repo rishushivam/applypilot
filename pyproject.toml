@@ -45,7 +45,7 @@ select = ["E", "F", "I", "B", "UP", "S", "SIM"]
 extend-immutable-calls = ["typer.Option", "typer.Argument"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "E501", "SIM115"]
+"tests/**" = ["S101", "E501", "SIM115", "E241", "S104"]
 "src/applypilot/evals/report.py" = ["E501"]  # table rows read better unwrapped
 "src/applypilot/intake/integrity_gate.py" = ["E501"]  # regex patterns read better on one line
 

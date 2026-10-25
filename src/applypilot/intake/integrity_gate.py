@@ -12,6 +12,8 @@ import unicodedata
 
 from pydantic import BaseModel
 
+from applypilot.discovery.htmltext import INVISIBLE
+
 _AI = r"(?:ai|a\.i\.|llm|chatbot|language model|assistant|model|agent|bot|gpt|claude)"
 PATTERNS: list[re.Pattern[str]] = [
     re.compile(p, re.IGNORECASE)
@@ -45,17 +47,32 @@ class GateResult(BaseModel):
         return not self.flagged
 
 
+TAG_MIN_FLAG_CHARS = 12  # hidden ASCII longer than this is smuggling, not an emoji flag sequence
+
+
+def decode_tags(line: str) -> str:
+    """Unicode TAG characters U+E0020-E007E mirror ASCII; attackers use them to hide instructions."""
+    return "".join(chr(ord(c) - 0xE0000) for c in line if 0xE0020 <= ord(c) <= 0xE007E)
+
+
 def _normalise(line: str) -> str:
     return unicodedata.normalize("NFKC", line)
 
 
 def scan(text: str) -> GateResult:
+    """Drop instruction-shaped lines; also strips invisible characters and decodes hidden tag text."""
     kept: list[str] = []
     flagged: list[str] = []
     for line in text.splitlines():
-        norm = _normalise(line)
-        if any(p.search(norm) for p in PATTERNS):
-            flagged.append(line.strip()[:120])
+        hidden = decode_tags(line)
+        visible = INVISIBLE.sub("", line)
+        norm = _normalise(visible)
+        smuggled = len(hidden) >= TAG_MIN_FLAG_CHARS
+        attack = any(p.search(norm) for p in PATTERNS) or (
+            bool(hidden) and any(p.search(_normalise(hidden)) for p in PATTERNS)
+        )
+        if attack or smuggled:
+            flagged.append((visible or hidden).strip()[:120] or "[hidden characters]")
         else:
-            kept.append(line)
+            kept.append(visible)  # invisible characters are removed even from clean lines
     return GateResult(text="\n".join(kept), flagged=flagged)

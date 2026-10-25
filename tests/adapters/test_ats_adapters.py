@@ -25,8 +25,11 @@ def fx(name: str) -> Any:
     return json.loads((FX / name).read_text())
 
 
+PUBLIC = lambda _h: ["93.184.216.34"]  # noqa: E731  (tests never touch DNS)
+
+
 def http(retries: int = 2) -> Http:
-    return Http(retries=retries, sleep=lambda _s: None)
+    return Http(retries=retries, sleep=lambda _s: None, resolver=PUBLIC)
 
 
 GH = "https://boards-api.greenhouse.io/v1/boards"
@@ -360,7 +363,7 @@ def test_retries_429_then_succeeds_and_honours_retry_after() -> None:
             httpx.Response(200, json={"jobs": []}),
         ]
     )
-    h = Http(sleep=sleeps.append)
+    h = Http(sleep=sleeps.append, resolver=PUBLIC)
     assert GreenhouseAdapter(h).list_jobs("x") == []
     assert route.call_count == 2 and sleeps == [3.0]
 

@@ -1,0 +1,100 @@
+# Copy to config.yaml (or merge the tiers you want) and put GEMINI_API_KEY in .env (never here).
+# Gemini preset through Google's OpenAI-compatible endpoint, so it uses the existing openai_compat adapter:
+# no new code. Facts from ai.google.dev (read 2026-10-25, see docs/gemini.md). NOT live-tested with a key yet.
+#
+# PRIVACY: on Gemini's FREE tier "content is used to improve our products". Your resume and profile text are
+# sent in the parse tier, so use a PAID (billing-linked) key for anything with real personal data.
+#
+# structured_output is false on purpose until a live test: the adapter sends json_schema with strict=false and
+# Gemini's compatibility layer is documented as beta. With false, the client asks for JSON, validates with
+# Pydantic and retries (works on any model). Flip it to true after `applypilot eval run` shows it works.
+# Prices are the paid standard-tier prices on the pricing page; no cached-input discount is assumed.
+# Mixing is fine: any tier can point at any provider. Edit only the tier block you want to change.
+score_threshold: 70
+daily_apply_cap: 15
+daily_spend_cap_usd: 2.0
+per_job_token_budget: 150000
+dry_run: true
+agent_step_cap: 25
+discovery_time: "07:00"
+
+tiers:
+  # LIVE-TESTED 2026-10-25: gemini-2.5-flash-lite returns 404 "no longer available to new users" (use 3.5 Flash-Lite).
+  # json_schema with strict=false and reasoning_effort are accepted; plain mode wraps JSON in ```json fences.
+  score:
+    provider: openai_compat
+    model: gemini-3.5-flash-lite
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+    api_key_env: GEMINI_API_KEY
+    input_price_per_mtok: 0.30
+    output_price_per_mtok: 2.50
+    cached_input_price_per_mtok: 0.30
+    temperature: 0.0
+    capabilities: {structured_output: true}
+    max_retries: 4
+    extra_params: {reasoning_effort: low}
+  map:
+    provider: openai_compat
+    model: gemini-3.5-flash-lite
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+    api_key_env: GEMINI_API_KEY
+    input_price_per_mtok: 0.30
+    output_price_per_mtok: 2.50
+    cached_input_price_per_mtok: 0.30
+    temperature: 0.0
+    capabilities: {structured_output: true}
+    max_retries: 4
+    extra_params: {reasoning_effort: low}
+  tailor:
+    provider: openai_compat
+    model: gemini-2.5-flash
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+    api_key_env: GEMINI_API_KEY
+    input_price_per_mtok: 0.30
+    output_price_per_mtok: 2.50
+    cached_input_price_per_mtok: 0.30
+    capabilities: {structured_output: false}
+    max_retries: 4
+  agent:
+    provider: openai_compat
+    model: gemini-2.5-flash
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+    api_key_env: GEMINI_API_KEY
+    input_price_per_mtok: 0.30
+    output_price_per_mtok: 2.50
+    cached_input_price_per_mtok: 0.30
+    capabilities: {structured_output: false}
+    max_retries: 4
+  parse:
+    provider: openai_compat
+    model: gemini-2.5-flash
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+    api_key_env: GEMINI_API_KEY
+    input_price_per_mtok: 0.30
+    output_price_per_mtok: 2.50
+    cached_input_price_per_mtok: 0.30
+    capabilities: {structured_output: false}
+    max_retries: 4
+
+decision:
+  backend: auto
+  jev_tasks: []
+  shadow_mode: false
+  max_state_tokens: 24000
+  jev:
+    base_url: null
+    api_key_env: JEV_API_KEY
+    model: jev-latest
+    timeout_s: 10
+    input_price_per_mtok: 0.042
+  breaker:
+    failure_threshold: 5
+    cooldown_s: 300
+  thresholds:
+    jev: {green: 0.85, yellow: 0.60}
+    fallback: {green: 0.92, yellow: 0.75}
+
+paths:
+  data_dir: data
+  targets_file: targets.yaml
+  chrome_path: null

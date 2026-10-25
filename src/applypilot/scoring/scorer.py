@@ -23,6 +23,7 @@ from applypilot.core.models import Job, Score
 from applypilot.core.states import JobState, transition
 from applypilot.discovery.base import JobPosting
 from applypilot.discovery.dedupe import posting_from_job
+from applypilot.discovery.htmltext import clean_text
 from applypilot.intake.integrity_gate import scan
 from applypilot.llm.decision import (
     DecidedAnswer,
@@ -193,7 +194,7 @@ class JobScorer:
 
     def score(self, posting: JobPosting, job_id: str | None = None) -> ScoreResult:
         gate = scan(posting.description)
-        title_gate = scan(posting.title)
+        title_gate = scan(clean_text(posting.title))
         flagged = [*title_gate.flagged, *gate.flagged]
         safe = posting.model_copy(
             update={"description": gate.text, "title": title_gate.text or "[title removed]"}

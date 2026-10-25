@@ -18,6 +18,7 @@ from typing import Any
 import typer
 from sqlalchemy.orm import Session
 
+from applypilot.agent.service import prepare_with_agent
 from applypilot.apply import safety, service
 from applypilot.apply.advisory import record_advisory
 from applypilot.apply.browser import FormBrowser, FormDriver
@@ -47,7 +48,7 @@ from applypilot.core.states import IllegalTransition, JobState, transition
 from applypilot.discovery.base import AdapterError, AtsAdapter, Http
 from applypilot.discovery.dedupe import posting_from_job
 from applypilot.discovery.registry import adapter_for
-from applypilot.intake.link import IntakeError, intake_link, store_job
+from applypilot.intake.link import UNSUPPORTED_REASON, IntakeError, intake_link, store_job
 from applypilot.profile.fixed_answers import load_fixed_answers
 from applypilot.profile.schema import Profile
 from applypilot.resume.extras import load_extras
@@ -95,6 +96,14 @@ def _refuse_if_paused(loaded: LoadedConfig) -> None:
     if why is not None:
         typer.echo(f"Refused: {why}.", err=True)
         raise typer.Exit(2)
+
+
+def _agent_ok(cfg: Any, ats: str, reason: str | None) -> bool:
+    """The agent fallback handles only forms on an unrecognised system, and only when it is on.
+    A blocked, closed or non-page link (a different reason) is never handed to it."""
+    return bool(
+        cfg.agent.enabled and ats in ("other", "unknown") and reason == UNSUPPORTED_REASON.get(ats)
+    )
 
 
 def _is_url(target: str) -> bool:
@@ -175,7 +184,7 @@ def apply(
             typer.echo(
                 f"Link: {result.final_url}\n  ATS: {result.ats}   job: {job.company} - {job.title}"
             )
-            if not result.supported:
+            if not result.supported and not _agent_ok(cfg, result.ats, result.reason):
                 if job.state == JobState.NEW.value:
                     transition(s, jid, JobState.MANUAL, "system", note=(result.reason or "")[:500])
                 s.commit()
@@ -209,7 +218,10 @@ def apply(
                 raise typer.Exit(MANUAL_EXIT)
             transition(s, jid, JobState.SHORTLISTED, "user", note="retry after manual")
             state = JobState.SHORTLISTED
-        if row.ats not in SUPPORTED_ATS:
+        use_agent = row.ats not in SUPPORTED_ATS and _agent_ok(
+            cfg, row.ats, UNSUPPORTED_REASON.get(row.ats)
+        )
+        if row.ats not in SUPPORTED_ATS and not use_agent:
             if state is JobState.NEW:
                 transition(s, jid, JobState.MANUAL, "system", note=f"no filler for {row.ats}")
             s.commit()
@@ -232,13 +244,22 @@ def apply(
     extras = load_extras(loaded.data_dir / "resume_extras.yaml")
     with session_scope(factory) as s:
         try:
-            res = service.prepare_application(
-                s, jid, profile=profile, fixed=fixed, today=today, adapter=_adapter(job_ats),
-                open_driver=_driver_factory(loaded, headed),
-                shots_dir=loaded.data_dir / "applications", decisions=decisions, drafter=drafter,
-                warnings=warnings, halt=lambda: safety.pause_reason(loaded.data_dir),
-                extra_links=[(lk.label, lk.url) for lk in extras.links],
-            )  # fmt: skip
+            if use_agent:  # an unknown form: the agent fallback (config agent.enabled)
+                res = prepare_with_agent(
+                    s, jid, profile=profile, fixed=fixed, today=today,
+                    open_driver=_driver_factory(loaded, headed),
+                    shots_dir=loaded.data_dir / "applications",
+                    llm=_build_llm_client(loaded, recorder), cfg=cfg.agent,
+                    step_cap=cfg.agent_step_cap, halt=lambda: safety.pause_reason(loaded.data_dir),
+                )  # fmt: skip
+            else:
+                res = service.prepare_application(
+                    s, jid, profile=profile, fixed=fixed, today=today, adapter=_adapter(job_ats),
+                    open_driver=_driver_factory(loaded, headed),
+                    shots_dir=loaded.data_dir / "applications", decisions=decisions, drafter=drafter,
+                    warnings=warnings, halt=lambda: safety.pause_reason(loaded.data_dir),
+                    extra_links=[(lk.label, lk.url) for lk in extras.links],
+                )  # fmt: skip
         except service.ApplyError as exc:
             typer.echo(f"Cannot fill: {exc}", err=True)
             raise typer.Exit(1) from exc

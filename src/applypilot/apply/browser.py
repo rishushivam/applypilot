@@ -317,6 +317,13 @@ class FormBrowser:
                 self.page.wait_for_timeout(1000)
         self._scope = None
 
+    def agent_surface(self, allowed: list[str]) -> Any:
+        """The numbered-controls surface for the agent fallback (see applypilot.agent)."""
+        from applypilot.agent.surface import PlaywrightSurface
+
+        self._find_scope_by_controls()
+        return PlaywrightSurface(self.page, self._scope, allowed)
+
     def read_form_schema(self, ats: str, board: str, job_id: str) -> FormSchema:
         """Read the open page's form (read-only: no typing, no clicks, no submit)."""
         self.check_blockers()

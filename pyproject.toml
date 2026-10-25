@@ -58,6 +58,7 @@ extend-immutable-calls = ["typer.Option", "typer.Argument"]
 "src/applypilot/scoring/rescore.py" = ["E501"]
 "src/applypilot/preflight.py" = ["E501"]
 "src/applypilot/apply/form_reader.py" = ["E501"]  # JavaScript
+"src/applypilot/cli_apply.py" = ["E501"]
 "src/applypilot/agent/*.py" = ["E501"]
 "src/applypilot/cli_pipeline.py" = ["E501"]
 "src/applypilot/telegram_bot.py" = ["E501"]

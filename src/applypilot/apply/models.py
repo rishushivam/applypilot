@@ -21,6 +21,7 @@ Source = Literal[
     "resume",
     "user",
     "page",
+    "agent",
     "none",
 ]
 

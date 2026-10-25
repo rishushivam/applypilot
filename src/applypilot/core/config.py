@@ -215,6 +215,14 @@ class AlertConfig(_Strict):
     )  # alert when no discovery succeeded since
 
 
+class AgentConfig(_Strict):
+    """The fallback for forms no adapter knows. Off unless you turn it on."""
+
+    enabled: bool = False
+    allowed_hosts: list[str] = []  # extra hosts besides the job's own
+    max_input_tokens: int = Field(default=60_000, ge=1000)  # per run, on top of the per-job budget
+
+
 class Config(_Strict):
     score_threshold: int = Field(default=70, ge=0, le=100)
     daily_apply_cap: int = Field(default=3, ge=0)  # pilot default; raise it deliberately
@@ -231,6 +239,7 @@ class Config(_Strict):
     web: WebConfig = WebConfig()
     telegram: TelegramConfig = TelegramConfig()
     alerts: AlertConfig = AlertConfig()
+    agent: AgentConfig = AgentConfig()
 
 
 class Secrets:

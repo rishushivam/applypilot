@@ -35,6 +35,7 @@ LEGAL = {  # spec section 3.3, written out independently of the implementation
     (S.NEW, S.MANUAL),
     (S.MANUAL, S.SKIPPED), (S.MANUAL, S.SHORTLISTED),
     (S.NEEDS_ATTENTION, S.SHORTLISTED), (S.NEEDS_ATTENTION, S.SKIPPED),
+    (S.SKIPPED, S.SCORED), (S.SKIPPED, S.SHORTLISTED),
 }  # fmt: skip
 
 
@@ -90,7 +91,7 @@ def test_system_only_edges_reject_user() -> None:
 
 
 def test_terminal_states_have_no_exits() -> None:
-    assert TRANSITIONS[S.SKIPPED] == frozenset()
+    assert TRANSITIONS[S.SKIPPED] == frozenset({S.SCORED, S.SHORTLISTED})  # recoverable
     assert TRANSITIONS[S.SUBMITTED] == frozenset()
 
 
@@ -171,3 +172,10 @@ def test_reconcile_moves_stuck_jobs_never_retries(factory) -> None:  # type: ign
         }
         notes = [e.note for e in s.scalars(select(Event)).all()]
         assert all("restart" in (n or "") for n in notes)
+
+
+def test_a_skipped_job_can_be_recovered_by_the_user_and_by_the_system() -> None:
+    for actor in ("user", "system"):
+        assert _ok(S.SKIPPED, S.SCORED, actor)
+        assert _ok(S.SKIPPED, S.SHORTLISTED, actor)
+    assert not _ok(S.SKIPPED, S.TAILORING, "user") and not _ok(S.SKIPPED, S.APPROVED, "user")

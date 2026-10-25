@@ -65,6 +65,9 @@ _EDGES: dict[tuple[JobState, JobState], frozenset[Actor]] = {
     (S.MANUAL, S.SHORTLISTED): _USER,
     (S.NEEDS_ATTENTION, S.SHORTLISTED): _USER,
     (S.NEEDS_ATTENTION, S.SKIPPED): _USER,
+    # amendment A7: a skip is recoverable (an auto-skip once dropped a job the user labeled yes)
+    (S.SKIPPED, S.SCORED): _BOTH,
+    (S.SKIPPED, S.SHORTLISTED): _BOTH,
 }
 
 TRANSITIONS: dict[JobState, frozenset[JobState]] = {

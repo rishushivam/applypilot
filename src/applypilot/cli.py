@@ -15,7 +15,16 @@ from applypilot.cli_common import ConfigOpt as ConfigOptShared
 from applypilot.cli_common import DataDirOpt
 from applypilot.cli_common import load as load_shared
 from applypilot.cli_common import session_factory as session_factory_shared
-from applypilot.cli_pipeline import daily, discover, eval_app, refilter, score, shortlist
+from applypilot.cli_pipeline import (
+    daily,
+    discover,
+    eval_app,
+    refilter,
+    rescore,
+    score,
+    shortlist,
+    unskip,
+)
 from applypilot.cli_run import gen_secret, run, web_password
 from applypilot.cli_safety import confirm_live, pause, resume
 from applypilot.cli_tailor import tailor, tailor_eval
@@ -188,6 +197,8 @@ for _fn in (
     pause,
     resume,
     report,
+    rescore,
+    unskip,
 ):  # top-level: `applypilot discover` etc.
     app.command(_fn.__name__)(_fn)
 app.command("tailor-eval")(tailor_eval)

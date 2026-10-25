@@ -351,3 +351,19 @@ def test_the_pwa_pieces_exist(env: dict[str, Any]) -> None:
         assert r.status_code == 200 and r.content.startswith(b"\x89PNG")
     assert c.get("/static/..%2Fapp.py").status_code == 404
     assert 'name="viewport"' in c.get("/login").text and 'rel="manifest"' in c.get("/login").text
+
+
+def test_a_skipped_job_can_be_unskipped_from_the_web(env: dict[str, Any]) -> None:
+    prepared(env)
+    c = make_client(env)
+    csrf = login(c)
+    post(c, f"/review/{JID}/skip", csrf)
+    assert "Unskip" in c.get("/manual").text and "Unskip" in c.get(f"/jobs/{JID}").text
+    assert post(c, f"/jobs/{JID}/unskip", "forged").status_code == 403  # CSRF applies here too
+    assert "ok=" in post(c, f"/jobs/{JID}/unskip", csrf).headers["location"]
+    with session_scope(env["factory"]) as s:
+        assert s.get(Job, JID).state == "shortlisted"  # type: ignore[union-attr]
+    assert (
+        "err=" in post(c, f"/jobs/{JID}/unskip", csrf).headers["location"]
+    )  # not skipped any more
+    assert "Unskip" not in c.get("/manual").text

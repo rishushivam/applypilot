@@ -144,6 +144,8 @@ class PathsConfig(_Strict):
 class ScoringConfig(_Strict):
     weights: dict[str, float] = {"role_fit": 0.4, "seniority": 0.2, "skills": 0.4}
     uncertain_margin: int = Field(default=7, ge=0, le=50)  # scores within this of the threshold
+    # auto-reject only a score this far below the threshold (or a triggered dealbreaker)
+    reject_gap: int = Field(default=20, ge=0, le=100)
     max_description_chars: int = Field(default=6000, ge=500)  # keeps the call inside small limits
     dealbreaker_threshold: float = Field(default=0.5, ge=0, le=1)
     # Borderline jobs flip by a level between identical calls (QA, 2026-10-25): re-ask with the

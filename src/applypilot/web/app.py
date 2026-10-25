@@ -479,7 +479,26 @@ def create_app(deps: WebDeps) -> FastAPI:
                         or "",
                     )
                 )
-        return render(request, "manual.html", rows=rows, **notice(request))
+            skipped = list(
+                s.scalars(
+                    select(Job)
+                    .where(Job.state == JobState.SKIPPED.value)
+                    .order_by(Job.updated_at.desc())
+                    .limit(50)
+                )
+            )
+        return render(request, "manual.html", rows=rows, skipped=skipped, **notice(request))
+
+    @app.post("/jobs/{job_id:path}/unskip")
+    async def unskip(request: Request, job_id: str) -> Response:
+        await form(request)
+        try:
+            with db() as s:
+                transition(s, job_id, JobState.SHORTLISTED, "user", note="unskipped in the web app")
+                s.commit()
+        except IllegalTransition as exc:
+            return flash_redirect("/manual", str(exc), ok=False)
+        return flash_redirect("/manual", "Unskipped: it is shortlisted again.")
 
     @app.post("/manual/{job_id:path}/retry")
     async def retry(request: Request, job_id: str) -> Response:

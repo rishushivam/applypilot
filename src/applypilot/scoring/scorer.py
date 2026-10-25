@@ -151,7 +151,11 @@ def decide_bucket(
     triggered: bool,
     any_red_dimension: bool,
     any_unsure_dealbreaker: bool,
+    reject_gap: int = 20,
 ) -> Bucket:
+    """A job is auto-rejected only for a triggered dealbreaker, or a score at least `reject_gap`
+    points below the threshold with nothing unsure. Anything closer stays `scored` for a human
+    (an old rule rejected a job the user labeled yes at 53)."""
     if triggered:
         return "reject"
     unsure = any_red_dimension or any_unsure_dealbreaker
@@ -159,7 +163,9 @@ def decide_bucket(
         return "uncertain" if unsure else "shortlist"
     if score >= threshold - margin:
         return "uncertain"
-    return "uncertain" if unsure else "reject"
+    if unsure or score > threshold - reject_gap:
+        return "uncertain"
+    return "reject"
 
 
 def sanitize_posting(posting: JobPosting) -> tuple[JobPosting, list[str]]:
@@ -333,6 +339,7 @@ class JobScorer:
             bool(triggered_dbs),
             any(d.flag == "red" for d in dims),
             any(d.unsure for d in dbs),
+            self._cfg.reject_gap,
         )
         ordered = sorted(dims, key=lambda d: d.position, reverse=(bucket != "reject"))
         reasons = [f"dealbreaker: {d.text}" for d in triggered_dbs]

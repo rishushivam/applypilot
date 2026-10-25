@@ -46,6 +46,7 @@ from applypilot.profile.parser import load_draft, load_latest_profile
 from applypilot.profile.schema import Profile
 from applypilot.scoring.profile_summary import effective_profile, profile_summary
 from applypilot.scoring.report import build_report, format_report
+from applypilot.scoring.rescore import format_moves, rescore_skipped
 from applypilot.scoring.scorer import JobScorer, rubric_version, score_pending
 
 eval_app = typer.Typer(
@@ -453,3 +454,38 @@ def eval_run(
         raise typer.Exit(3)
     if any(r.stopped_by_daily_cap for r in runs):
         raise typer.Exit(4)  # incomplete: run again tomorrow with --resume
+
+
+def rescore(
+    state: str = typer.Option("skipped", "--state", help="Only `skipped` is supported"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Show what would move; change nothing"),
+    config: Path = ConfigOpt,
+    data_dir: Path | None = DataDirOpt,
+) -> None:
+    """Re-judge skipped jobs from their saved dimension results with the CURRENT weights. No model."""
+    if state != "skipped":
+        raise typer.BadParameter("only --state skipped is supported")
+    loaded = load(config, data_dir)
+    with session_scope(session_factory(loaded)) as s:
+        moves = rescore_skipped(s, loaded.config.scoring, loaded.config.score_threshold, dry_run)
+    typer.echo(format_moves(moves, dry_run))
+
+
+def unskip(
+    job_id: str = typer.Argument(..., help="Job id (or a unique part of it)"),
+    config: Path = ConfigOpt,
+    data_dir: Path | None = DataDirOpt,
+) -> None:
+    """Bring a skipped job back (to shortlisted) so it can be applied to."""
+    from applypilot.cli_tailor import _resolve_job
+    from applypilot.core.states import IllegalTransition, JobState, transition
+
+    loaded = load(config, data_dir)
+    with session_scope(session_factory(loaded)) as s:
+        jid = _resolve_job(s, job_id)
+        try:
+            transition(s, jid, JobState.SHORTLISTED, "user", note="unskipped by you")
+        except IllegalTransition as exc:
+            typer.echo(f"Refused: {exc}", err=True)
+            raise typer.Exit(2) from exc
+    typer.echo(f"{jid} is shortlisted again.")

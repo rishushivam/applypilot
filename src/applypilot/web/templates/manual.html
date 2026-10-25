@@ -1,5 +1,14 @@
 {% extends "base.html" %}
-{% block title %}Manual{% endblock %}
+{% block title %}Manual<div class="card"><h2>Skipped (recent)</h2>
+<p class="muted">Anything skipped can be brought back.</p>
+{% for j in skipped %}
+<div class="field"><b>{{ j.company }}: {{ j.title }}</b>
+<p><a href="{{ j.apply_url or j.url }}" rel="noopener noreferrer" target="_blank">Open the posting</a> &middot; <a href="/jobs/{{ j.id }}">History</a></p>
+<form method="post" action="/jobs/{{ j.id }}/unskip" class="row"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Unskip</button></form>
+</div>
+{% else %}<p class="muted">None.</p>{% endfor %}
+</div>
+{% endblock %}
 {% block body %}
 <div class="card"><h1>Apply by hand, or fix</h1>
 {% for j, why in rows %}

@@ -172,7 +172,10 @@ def test_config_rejects_bad_weights() -> None:
         (70, False, False, False, "shortlist"),
         (69, False, False, False, "uncertain"),  # inside the margin below the threshold
         (63, False, False, False, "uncertain"),
-        (62, False, False, False, "reject"),
+        (62, False, False, False, "uncertain"),  # closer than 20 below the threshold: a human looks
+        (51, False, False, False, "uncertain"),
+        (50, False, False, False, "reject"),  # at least 20 below
+        (53, True, False, False, "reject"),
         (95, True, False, False, "reject"),  # a triggered dealbreaker vetoes any score
         (95, False, True, False, "uncertain"),  # low confidence never shortlists silently
         (95, False, False, True, "uncertain"),

@@ -1,0 +1,91 @@
+{
+ "ats": "ashby",
+ "board": "clickhouse-11",
+ "job_id": "clickhouse-11",
+ "readable": true,
+ "fields": [
+  {
+   "name": "8ce57078-5031-4d95-a41f-82aaa0173bed",
+   "label": "Do you require sponsorship by an employer for your right to work in your current location?",
+   "type": "single_select",
+   "required": true,
+   "options": [
+    {
+     "label": "Yes",
+     "value": "yes"
+    },
+    {
+     "label": "No",
+     "value": "no"
+    }
+   ],
+   "section": "compliance",
+   "sensitive": true
+  },
+  {
+   "name": "4b40649b-2fc9-4e60-8811-f5889345d3c4",
+   "label": "By selecting Yes, I am consenting to the use of AI for evaluating my candidacy.",
+   "type": "single_select",
+   "required": true,
+   "options": [
+    {
+     "label": "Yes",
+     "value": "yes"
+    },
+    {
+     "label": "No",
+     "value": "no"
+    }
+   ],
+   "section": "compliance",
+   "sensitive": true
+  },
+  {
+   "name": "_systemfield_name",
+   "label": "Name",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "_systemfield_email",
+   "label": "Email",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "_systemfield_resume",
+   "label": "Resume",
+   "type": "file",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "62446156-d93f-4038-9fc9-d8a1cd83a211",
+   "label": "LinkedIn profile, personal website, or GitHub URL",
+   "type": "text",
+   "required": false,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "_systemfield_location",
+   "label": "Your Location",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  }
+ ],
+ "note": "",
+ "source": "browser"
+}

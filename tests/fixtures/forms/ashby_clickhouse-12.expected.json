@@ -1,0 +1,222 @@
+{
+ "ats": "ashby",
+ "board": "clickhouse-12",
+ "job_id": "clickhouse-12",
+ "readable": true,
+ "fields": [
+  {
+   "name": "question_14825800004",
+   "label": "Will you now or in future require sponsorship of your right to work in your current location?",
+   "type": "single_select",
+   "required": true,
+   "options": [
+    {
+     "label": "Yes",
+     "value": "yes"
+    },
+    {
+     "label": "No",
+     "value": "no"
+    }
+   ],
+   "section": "compliance",
+   "sensitive": true
+  },
+  {
+   "name": "question_14963643004",
+   "label": "Have you developed software applications or tools for a developer user audience?",
+   "type": "single_select",
+   "required": true,
+   "options": [
+    {
+     "label": "Yes",
+     "value": "yes"
+    },
+    {
+     "label": "No",
+     "value": "no"
+    }
+   ],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "question_15653469004",
+   "label": "By selecting Yes, I am consenting to the use of AI for evaluating my candidacy.",
+   "type": "single_select",
+   "required": true,
+   "options": [
+    {
+     "label": "Yes",
+     "value": "yes"
+    },
+    {
+     "label": "No",
+     "value": "no"
+    }
+   ],
+   "section": "compliance",
+   "sensitive": true
+  },
+  {
+   "name": "_systemfield_name",
+   "label": "Name",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "_systemfield_email",
+   "label": "Email",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "_systemfield_resume",
+   "label": "Resume",
+   "type": "file",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "phone",
+   "label": "Phone",
+   "type": "text",
+   "required": false,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "cover_letter",
+   "label": "Cover Letter",
+   "type": "file",
+   "required": false,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "question_14825798004",
+   "label": "LinkedIn Profile or GitHub",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "question_14825799004",
+   "label": "What is your current location?",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "question_15506552004",
+   "label": "What's your preferred approach to state management in React and why?",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "e9a6bb46-30d4-45ea-88b1-09d5f94ba0a7__systemfield_eeoc_gender",
+   "label": "Gender",
+   "type": "single_select",
+   "required": false,
+   "options": [
+    {
+     "label": "Male",
+     "value": "on"
+    },
+    {
+     "label": "Female",
+     "value": "on"
+    },
+    {
+     "label": "Decline to self-identify",
+     "value": "on"
+    }
+   ],
+   "section": "compliance",
+   "sensitive": true
+  },
+  {
+   "name": "e9a6bb46-30d4-45ea-88b1-09d5f94ba0a7__systemfield_eeoc_race",
+   "label": "Race",
+   "type": "single_select",
+   "required": false,
+   "options": [
+    {
+     "label": "Hispanic or Latino",
+     "value": "on"
+    },
+    {
+     "label": "White (Not Hispanic or Latino)",
+     "value": "on"
+    },
+    {
+     "label": "Black or African American (Not Hispanic or Latino)",
+     "value": "on"
+    },
+    {
+     "label": "Native Hawaiian or Other Pacific Islander (Not Hispanic or Latino)",
+     "value": "on"
+    },
+    {
+     "label": "Asian (Not Hispanic or Latino)",
+     "value": "on"
+    },
+    {
+     "label": "American Indian or Alaska Native (Not Hispanic or Latino)",
+     "value": "on"
+    },
+    {
+     "label": "Two or More Races (Not Hispanic or Latino)",
+     "value": "on"
+    },
+    {
+     "label": "Decline to self-identify",
+     "value": "on"
+    }
+   ],
+   "section": "compliance",
+   "sensitive": true
+  },
+  {
+   "name": "e9a6bb46-30d4-45ea-88b1-09d5f94ba0a7__systemfield_eeoc_veteran_status",
+   "label": "Veteran Status",
+   "type": "single_select",
+   "required": false,
+   "options": [
+    {
+     "label": "I identify as one or more of the classifications of protected veteran listed above",
+     "value": "on"
+    },
+    {
+     "label": "I am not a protected veteran",
+     "value": "on"
+    },
+    {
+     "label": "I decline to self-identify for protected veteran status",
+     "value": "on"
+    }
+   ],
+   "section": "compliance",
+   "sensitive": true
+  }
+ ],
+ "note": "",
+ "source": "browser"
+}

@@ -34,9 +34,10 @@ def test_unknown_target_rejected() -> None:
     raise AssertionError("expected KeyError")
 
 
-def test_run_is_not_available_until_phase_4() -> None:
-    result = runner.invoke(app, ["run"])
-    assert result.exit_code == 2
+def test_run_is_a_registered_command_and_help_does_not_start_anything() -> None:
+    # never invoke `run` itself here: with real keys in .env it would start the whole app
+    result = runner.invoke(app, ["run", "--help"])
+    assert result.exit_code == 0 and "Start the web app" in result.output
 
 
 def test_check_warns_when_poppler_is_missing_but_still_runs(monkeypatch) -> None:  # type: ignore[no-untyped-def]

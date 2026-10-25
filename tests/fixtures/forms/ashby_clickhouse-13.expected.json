@@ -1,0 +1,100 @@
+{
+ "ats": "ashby",
+ "board": "clickhouse-13",
+ "job_id": "clickhouse-13",
+ "readable": true,
+ "fields": [
+  {
+   "name": "question_19437101004",
+   "label": "Do you have experience working as a Solution Architect for Databases?",
+   "type": "single_select",
+   "required": true,
+   "options": [
+    {
+     "label": "Yes",
+     "value": "yes"
+    },
+    {
+     "label": "No",
+     "value": "no"
+    }
+   ],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "question_19437102004",
+   "label": "By selecting Yes, I am consenting to the use of AI for evaluating my candidacy.",
+   "type": "single_select",
+   "required": true,
+   "options": [
+    {
+     "label": "Yes",
+     "value": "yes"
+    },
+    {
+     "label": "No",
+     "value": "no"
+    }
+   ],
+   "section": "compliance",
+   "sensitive": true
+  },
+  {
+   "name": "_systemfield_name",
+   "label": "Name",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "_systemfield_email",
+   "label": "Email",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "_systemfield_resume",
+   "label": "Resume",
+   "type": "file",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "phone",
+   "label": "Phone",
+   "type": "text",
+   "required": false,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "cover_letter",
+   "label": "Cover Letter",
+   "type": "file",
+   "required": false,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "question_19437099004",
+   "label": "LinkedIn Profile",
+   "type": "text",
+   "required": false,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  }
+ ],
+ "note": "",
+ "source": "browser"
+}

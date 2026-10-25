@@ -1,0 +1,280 @@
+{
+ "ats": "ashby",
+ "board": "ashby-20",
+ "job_id": "ashby-20",
+ "readable": true,
+ "fields": [
+  {
+   "name": "fc627d7e-e4db-45c4-b5b9-404bbc0505bf",
+   "label": "Will you now or in the future require sponsorship for employment visa status to work in this location?",
+   "type": "single_select",
+   "required": true,
+   "options": [
+    {
+     "label": "Yes",
+     "value": "yes"
+    },
+    {
+     "label": "No",
+     "value": "no"
+    }
+   ],
+   "section": "compliance",
+   "sensitive": true
+  },
+  {
+   "name": "1267533f-bc7f-4205-8b77-3ac781594229",
+   "label": "Do you have 4+ years of experience as a full-time engineer?",
+   "type": "single_select",
+   "required": true,
+   "options": [
+    {
+     "label": "Yes",
+     "value": "yes"
+    },
+    {
+     "label": "No",
+     "value": "no"
+    }
+   ],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "_systemfield_name",
+   "label": "Name",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "_systemfield_email",
+   "label": "Email",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "_systemfield_resume",
+   "label": "Resume",
+   "type": "file",
+   "required": false,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "dda22eba-b1b3-4fc3-84a0-3716813c1118",
+   "label": "LinkedIn URL",
+   "type": "text",
+   "required": false,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "aa7d6fd0-7d69-464b-8b53-bebe20cb9cd0",
+   "label": "GitHub URL",
+   "type": "text",
+   "required": false,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "_systemfield_location",
+   "label": "Which country do you intend to work from?",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "b7c27c4c-17d7-456a-bb4f-9f59a8f11f54",
+   "label": "Describe a role you were in or a project you led that brought out your absolute best work? What setup or attributes of the role/project enabled that?",
+   "type": "textarea",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "94d96ab3-c051-423d-8c3d-eb3d0a7313f0",
+   "label": "Describe a choice you made when shipping a product or working on a technical challenge that didn’t come from a product manager or an engineering manager/lead. How did you advocate for it, and what impact did it have on your end users?",
+   "type": "textarea",
+   "required": false,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "0f5bbc09-5186-4602-adcc-cad5086c9ed7",
+   "label": "Describe a time you challenged and changed a product request for a better user experience or business outcome.",
+   "type": "textarea",
+   "required": false,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "d00043ce-6d11-47c9-a317-b48de387ea24",
+   "label": "What’s something, in a professional context, that you’ve gone deep on purely because you couldn’t let it go?",
+   "type": "textarea",
+   "required": false,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "9789e861-8b58-4a93-81ff-72cc1ca50e98_cf0f1bc7-7ce6-4eb3-aebc-b6562141cb68",
+   "label": "What is your current age?",
+   "type": "single_select",
+   "required": false,
+   "options": [
+    {
+     "label": "Under 30",
+     "value": "on"
+    },
+    {
+     "label": "30-39",
+     "value": "on"
+    },
+    {
+     "label": "40-49",
+     "value": "on"
+    },
+    {
+     "label": "50-59",
+     "value": "on"
+    },
+    {
+     "label": "60 or older",
+     "value": "on"
+    },
+    {
+     "label": "I prefer not to answer",
+     "value": "on"
+    }
+   ],
+   "section": "compliance",
+   "sensitive": true
+  },
+  {
+   "name": "9789e861-8b58-4a93-81ff-72cc1ca50e98_8d7dcc65-3a0b-476a-b679-574b869780bb",
+   "label": "What is your gender identity?",
+   "type": "single_select",
+   "required": false,
+   "options": [
+    {
+     "label": "Man",
+     "value": "on"
+    },
+    {
+     "label": "Woman",
+     "value": "on"
+    },
+    {
+     "label": "Non-Binary",
+     "value": "on"
+    },
+    {
+     "label": "Another Gender Identity",
+     "value": "on"
+    },
+    {
+     "label": "I prefer not to answer",
+     "value": "on"
+    }
+   ],
+   "section": "compliance",
+   "sensitive": true
+  },
+  {
+   "name": "1e21d43f-548e-481a-aa5f-f048c73f3de3",
+   "label": "Which ethnicity(ies) do you identify with? Please select all that apply.",
+   "type": "multi_select",
+   "required": false,
+   "options": [
+    {
+     "label": "Asian or Asian American",
+     "value": "on"
+    },
+    {
+     "label": "Black or African American",
+     "value": "on"
+    },
+    {
+     "label": "Hispanic or Latine",
+     "value": "on"
+    },
+    {
+     "label": "Indigenous or Native American",
+     "value": "on"
+    },
+    {
+     "label": "Native Hawaiian or Other Pacific Islander",
+     "value": "on"
+    },
+    {
+     "label": "White",
+     "value": "on"
+    },
+    {
+     "label": "Other",
+     "value": "on"
+    },
+    {
+     "label": "I prefer not to answer",
+     "value": "on"
+    }
+   ],
+   "section": "compliance",
+   "sensitive": true
+  },
+  {
+   "name": "a76e67f9-eeb8-4d06-a9a5-b1596a9726e7",
+   "label": "Which of the following communities do you belong to? Please select all that apply.",
+   "type": "multi_select",
+   "required": false,
+   "options": [
+    {
+     "label": "Person with disability",
+     "value": "on"
+    },
+    {
+     "label": "Neurodivergent",
+     "value": "on"
+    },
+    {
+     "label": "Veteran",
+     "value": "on"
+    },
+    {
+     "label": "Parent",
+     "value": "on"
+    },
+    {
+     "label": "Refugee or immigrant",
+     "value": "on"
+    },
+    {
+     "label": "None of the above",
+     "value": "on"
+    },
+    {
+     "label": "I prefer not to answer",
+     "value": "on"
+    }
+   ],
+   "section": "application",
+   "sensitive": false
+  }
+ ],
+ "note": "",
+ "source": "browser"
+}

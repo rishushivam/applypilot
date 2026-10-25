@@ -1,0 +1,168 @@
+{
+ "ats": "ashby",
+ "board": "notion-14",
+ "job_id": "notion-14",
+ "readable": true,
+ "fields": [
+  {
+   "name": "e01a85db-feaa-42b3-a9ad-69b1dcbbab3f",
+   "label": "We work from our offices on Mondays, Tuesdays, and Thursdays (Anchor Days). If you need an accommodation, we’ll partner with you and explore reasonable options consistent with applicable law. Are you able to commit to working from one of our offices on Anchor Days each week?",
+   "type": "single_select",
+   "required": true,
+   "options": [
+    {
+     "label": "Yes",
+     "value": "yes"
+    },
+    {
+     "label": "No",
+     "value": "no"
+    }
+   ],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "790b5934-74f5-46f5-897a-675b7f37f2f3",
+   "label": "Will you now or in the future require Notion to sponsor an immigration case in order to employ you?",
+   "type": "single_select",
+   "required": true,
+   "options": [
+    {
+     "label": "Yes",
+     "value": "yes"
+    },
+    {
+     "label": "No",
+     "value": "no"
+    }
+   ],
+   "section": "compliance",
+   "sensitive": true
+  },
+  {
+   "name": "_systemfield_name",
+   "label": "Full Name",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "_systemfield_email",
+   "label": "Email",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "8039f8aa-c269-467e-bdea-dec068474224",
+   "label": "Phone",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "_systemfield_location",
+   "label": "Location",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "_systemfield_resume",
+   "label": "Resume",
+   "type": "file",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "dbb7e595-3d7b-4a1f-b0b6-76497b74b4cb",
+   "label": "LinkedIn Profile",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "a1e6856a-f742-46ae-9514-eaeaf6cc99bc_b0a5aba8-dbb7-41a9-b548-f72cc3e48956",
+   "label": "What pronouns would you like our team to use when addressing you?",
+   "type": "single_select",
+   "required": false,
+   "options": [
+    {
+     "label": "He/Him",
+     "value": "on"
+    },
+    {
+     "label": "She/Her",
+     "value": "on"
+    },
+    {
+     "label": "They/Them",
+     "value": "on"
+    },
+    {
+     "label": "Prefer not to say",
+     "value": "on"
+    },
+    {
+     "label": "Not represented here",
+     "value": "on"
+    }
+   ],
+   "section": "compliance",
+   "sensitive": true
+  },
+  {
+   "name": "0b3b7773-f6d9-4032-9ab1-368c4164e95a",
+   "label": "How did you hear about this opportunity? (select all that apply)",
+   "type": "multi_select",
+   "required": false,
+   "options": [
+    {
+     "label": "LinkedIn",
+     "value": "on"
+    },
+    {
+     "label": "Glassdoor",
+     "value": "on"
+    },
+    {
+     "label": "Notion Blog",
+     "value": "on"
+    },
+    {
+     "label": "Notion Employee",
+     "value": "on"
+    },
+    {
+     "label": "Notion Website",
+     "value": "on"
+    },
+    {
+     "label": "Billboard/Outdoor Ads",
+     "value": "on"
+    },
+    {
+     "label": "Conference or Meetup",
+     "value": "on"
+    }
+   ],
+   "section": "application",
+   "sensitive": false
+  }
+ ],
+ "note": "",
+ "source": "browser"
+}

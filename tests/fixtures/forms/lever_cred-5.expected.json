@@ -1,0 +1,109 @@
+{
+ "ats": "lever",
+ "board": "cred-5",
+ "job_id": "cred-5",
+ "readable": true,
+ "fields": [
+  {
+   "name": "resume",
+   "label": "Resume/CV",
+   "type": "file",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "name",
+   "label": "Full name",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "email",
+   "label": "Email",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "phone",
+   "label": "Phone",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "location",
+   "label": "Current location",
+   "type": "text",
+   "required": false,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "org",
+   "label": "Current company",
+   "type": "text",
+   "required": false,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "urls[LinkedIn]",
+   "label": "LinkedIn URL",
+   "type": "text",
+   "required": false,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "urls[Twitter]",
+   "label": "Twitter URL",
+   "type": "text",
+   "required": false,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "urls[GitHub]",
+   "label": "GitHub URL",
+   "type": "text",
+   "required": false,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "urls[Portfolio]",
+   "label": "Portfolio URL",
+   "type": "text",
+   "required": false,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "urls[Other]",
+   "label": "Other website",
+   "type": "text",
+   "required": false,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  }
+ ],
+ "note": "",
+ "source": "browser"
+}

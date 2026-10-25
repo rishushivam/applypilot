@@ -38,6 +38,31 @@ ASHBY = """<html><head><title>Platform Engineer</title></head><body><h1>Platform
 <button type="submit">Submit Application</button>
 </form></body></html>"""
 
+ASHBY_JS = """<html><head><title>Staff Engineer</title></head><body><h1>Staff Engineer</h1>
+<div id="app">
+<div class="ashby-application-form-field-entry" data-field-path="_systemfield_name"><label class="ashby-application-form-question-title _required_x" for="_systemfield_name">Name</label><input id="_systemfield_name" name="_systemfield_name" type="text"></div>
+<div class="ashby-application-form-field-entry" data-field-path="_systemfield_email"><label class="ashby-application-form-question-title _required_x" for="_systemfield_email">Email</label><input id="_systemfield_email" name="_systemfield_email" type="text"></div>
+<div class="ashby-application-form-field-entry" data-field-path="_systemfield_resume"><label class="ashby-application-form-question-title _required_x" for="_systemfield_resume">Resume</label><input id="_systemfield_resume" name="_systemfield_resume" type="file"></div>
+<div class="ashby-application-form-field-entry" data-field-path="sp1"><label class="ashby-application-form-question-title _required_x" for="sp1">Do you require sponsorship by an employer for your right to work?</label>
+<div class="ashby-application-form-input-yesno"><button aria-pressed="false" data-option="yes">Yes</button><button aria-pressed="false" data-option="no">No</button><input type="checkbox" name="sp1" tabindex="-1"></div></div>
+<button type="button" id="go"><span>Submit Application</span></button>
+</div>
+<script>
+document.querySelectorAll('.ashby-application-form-input-yesno button').forEach(b => b.addEventListener('click', () => {
+  b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+}));
+document.getElementById('go').addEventListener('click', async () => {
+  const fd = new FormData();
+  for (const i of document.querySelectorAll('input[type=text]')) fd.append(i.name, i.value);
+  const f = document.getElementById('_systemfield_resume').files[0]; if (f) fd.append('_systemfield_resume', f, f.name);
+  for (const y of document.querySelectorAll('.ashby-application-form-input-yesno')) {
+    const p = y.querySelector('button[aria-pressed=true]'); fd.append(y.parentElement.dataset.fieldPath, p ? p.dataset.option : '');
+  }
+  await fetch('/submit', {method: 'POST', body: fd});
+  location.href = '/confirmation';
+});
+</script></body></html>"""
+
 DONE = "<html><body><h2>Application submitted</h2><p>Thank you for applying.</p></body></html>"
 
 
@@ -85,7 +110,7 @@ class FakeBoard:
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
 
     def page(self) -> str:
-        return LEVER if self.kind == "lever" else ASHBY
+        return {"lever": LEVER, "ashby": ASHBY, "ashby_js": ASHBY_JS}[self.kind]
 
     @property
     def apply_url(self) -> str:

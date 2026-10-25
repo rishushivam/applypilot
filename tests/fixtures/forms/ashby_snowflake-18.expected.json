@@ -1,0 +1,208 @@
+{
+ "ats": "ashby",
+ "board": "snowflake-18",
+ "job_id": "snowflake-18",
+ "readable": true,
+ "fields": [
+  {
+   "name": "28ff5b93-a104-45f7-9d46-2d13d3217dca",
+   "label": "Will you require company sponsorship now or in the future to maintain or extend your current work authorization status?",
+   "type": "single_select",
+   "required": true,
+   "options": [
+    {
+     "label": "Yes",
+     "value": "yes"
+    },
+    {
+     "label": "No",
+     "value": "no"
+    }
+   ],
+   "section": "compliance",
+   "sensitive": true
+  },
+  {
+   "name": "4c8e248b-f134-416f-9fa5-38c9e679f7b1",
+   "label": "In office attendance is an essential function for this role and necessary to enable effective teamwork and collaboration. Do you currently reside within commuting distance or are you open to relocation to the local Snowflake office(s) designated in this post?",
+   "type": "single_select",
+   "required": true,
+   "options": [
+    {
+     "label": "Yes",
+     "value": "yes"
+    },
+    {
+     "label": "No",
+     "value": "no"
+    }
+   ],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "962f2552-c3ca-4d6c-a7d8-b7b1340558ae",
+   "label": "Have you worked at Snowflake in the past in a Full-time, Part-time, contractor or Intern capacity?",
+   "type": "single_select",
+   "required": true,
+   "options": [
+    {
+     "label": "Yes",
+     "value": "yes"
+    },
+    {
+     "label": "No",
+     "value": "no"
+    }
+   ],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "a3cc08ef-4552-444a-b493-c608c65670df",
+   "label": "For Snowflake to anticipate possible immigration timelines and obligations, could you confirm you are currently authorized to work in the country to which you are applying?",
+   "type": "single_select",
+   "required": true,
+   "options": [
+    {
+     "label": "Yes",
+     "value": "yes"
+    },
+    {
+     "label": "No",
+     "value": "no"
+    }
+   ],
+   "section": "compliance",
+   "sensitive": true
+  },
+  {
+   "name": "_systemfield_name",
+   "label": "Full Name",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "_systemfield_email",
+   "label": "Email",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "3fdc76ed-6ac2-497a-a6cc-e07ed517ec1d",
+   "label": "Phone Number",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "_systemfield_resume",
+   "label": "Resume",
+   "type": "file",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "_systemfield_location",
+   "label": "Location",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "f63fdc3f-8d4c-49fc-9388-3a9ef836de55",
+   "label": "LinkedIn Profile, if available",
+   "type": "textarea",
+   "required": false,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "b1890667-a914-4163-b3c1-c5b694fd412c",
+   "label": "Additional Attachments",
+   "type": "file",
+   "required": false,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "c779ac6e-f4fe-4dfe-9dfa-acd7e2823ba7",
+   "label": "Where have you most recently worked?",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "86a2040b-e634-422e-a45f-6e96a15b90fd_0a2a2426-a42d-4c4f-a68f-5083d6b8a72a",
+   "label": "A “U.S. person” is a citizen, legal permanent resident, or legal temporary resident (i.e., a refugee or asylee) of the United States. Which of the following best describes your “U.S. person” status?",
+   "type": "single_select",
+   "required": true,
+   "options": [
+    {
+     "label": "I am a U.S. person",
+     "value": "on"
+    },
+    {
+     "label": "I am a citizen of Cuba, Iran, North Korea, or Syria AND I am NOT a U.S. person",
+     "value": "on"
+    },
+    {
+     "label": "None of the above; I am a citizen of a different country",
+     "value": "on"
+    }
+   ],
+   "section": "compliance",
+   "sensitive": true
+  },
+  {
+   "name": "86a2040b-e634-422e-a45f-6e96a15b90fd_5c859149-0940-42e7-8962-ec82679d8074",
+   "label": "Due to SEC auditor independence requirements, please let us know whether you have previously worked at, or if currently working at PricewaterhouseCoopers (PwC), who is our independent auditor.",
+   "type": "single_select",
+   "required": true,
+   "options": [
+    {
+     "label": "Yes - I have previously worked at, or is currently working at PwC",
+     "value": "on"
+    },
+    {
+     "label": "No - I have never been employed by PwC",
+     "value": "on"
+    }
+   ],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "I have read and agree to the Snowflake Candidate Privacy Notice.",
+   "label": "Snowflake will process your personal information in accordance with the Snowflake Candidate Privacy Notice.",
+   "type": "multi_select",
+   "required": true,
+   "options": [
+    {
+     "label": "I have read and agree to the Snowflake Candidate Privacy Notice.",
+     "value": "on"
+    }
+   ],
+   "section": "compliance",
+   "sensitive": true
+  }
+ ],
+ "note": "",
+ "source": "browser"
+}

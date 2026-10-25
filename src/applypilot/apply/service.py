@@ -29,7 +29,7 @@ from sqlalchemy.orm import Session
 from applypilot.apply import action_cache, memory
 from applypilot.apply.browser import Blocked, FormDriver, SubmitReport
 from applypilot.apply.essays import EssayDrafter
-from applypilot.apply.mapper import Mapper, match_option, norm, split_multi
+from applypilot.apply.mapper import Mapper, match_option, norm, place_words, split_multi
 from applypilot.apply.models import (
     PlannedField,
     ReviewPackage,
@@ -337,7 +337,7 @@ def _apply_observation(
             f.flag, f.note = "red", "the page shows a different value than planned"
 
 
-LOCATION_FIELDS = ("location", "candidate-location")
+LOCATION_FIELDS = ("location", "candidate-location", "_systemfield_location")
 
 
 def values_match(observed: str, f: PlannedField) -> bool:
@@ -345,7 +345,7 @@ def values_match(observed: str, f: PlannedField) -> bool:
     if (
         f.name in LOCATION_FIELDS
     ):  # an autocomplete expands "Gurugram" to "Gurugram, Haryana, India"
-        want, got = norm(intended).split(), norm(observed).split()
+        want, got = place_words(intended), place_words(observed)
         return bool(want) and got[:1] == want[:1] and set(want) <= set(got)
     if f.type == "file":
         return norm(Path(observed).name) == norm(Path(intended).name)

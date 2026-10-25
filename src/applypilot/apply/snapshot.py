@@ -30,7 +30,7 @@ _SCRIPT = re.compile(
 )
 _STYLE_LINK = re.compile(r"<link\b[^>]*>", re.I)
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
-_PHONE = re.compile(r"\+?\d[\d\s().-]{8,}\d")
+_PHONE = re.compile(r"(?<![\w-])\+?\d[\d\s().-]{8,}\d(?![\w-])")
 _HIDDEN = re.compile(r'(<input\b[^>]*type="hidden"[^>]*?)\svalue="[^"]*"', re.I)
 _ATTR_TOKEN = re.compile(r'\s(nonce|integrity|data-csrf[\w-]*|authenticity_token)="[^"]*"', re.I)
 
@@ -68,8 +68,13 @@ def snapshot_live(
 
 
 @contextmanager
-def _serve(directory: Path) -> Iterator[str]:
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(directory))
+def serve_dir(directory: Path) -> Iterator[str]:
+
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, format: str, *args: object) -> None:
+            return None
+
+    handler = functools.partial(Quiet, directory=str(directory))
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -93,7 +98,7 @@ def check_snapshots(root: Path) -> list[SnapshotCheck]:
     if not files:
         return results
     with (
-        _serve(root) as base,
+        serve_dir(root) as base,
         tempfile.TemporaryDirectory() as tmp,
         FormBrowser(Path(tmp), allow_local=True) as browser,
     ):

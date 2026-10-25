@@ -56,6 +56,23 @@ def norm(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", s.lower()).strip()
 
 
+_PLACE_ALIAS = {
+    "gurgaon": "gurugram", "bangalore": "bengaluru", "bombay": "mumbai", "calcutta": "kolkata",
+    "madras": "chennai", "ind": "india", "gbr": "uk", "usa": "usa",
+}  # fmt: skip
+_PLACE_SPELLINGS = {"gurugram": "gurgaon", "bengaluru": "bangalore", "mumbai": "bombay"}
+
+
+def place_words(text: str) -> list[str]:
+    """Words of a place name with a city's other spelling and a country code made the same (Gurgaon is
+    Gurugram, IND is India), so an autocomplete's spelling can be compared with ours."""
+    return [_PLACE_ALIAS.get(w, w) for w in norm(text).split()]
+
+
+def other_spelling(city: str) -> str | None:
+    return _PLACE_SPELLINGS.get(norm(city))
+
+
 def match_option(value: str, options: list[FormOption]) -> FormOption | None:
     """The one option that means `value`, or None. Never guesses between several."""
     nv = norm(value)

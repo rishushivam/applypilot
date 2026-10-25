@@ -22,7 +22,12 @@ READ_JS = """() => {
     return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'
            && e.getAttribute('aria-hidden') !== 'true'; };
   const clean = (t) => (t || '').replace(/\\s+/g, ' ').replace(/[\\u2731*]\\s*$/, '').trim();
+  const entryOf = (e) => e.closest('[data-field-path]');
+  const entryTitle = (e) => { const en = entryOf(e); return en ? en.querySelector('.ashby-application-form-question-title') : null; };
+  const qLab = (e) => { const q = e.closest('.application-question'); return q ? q.querySelector('.application-label') : null; };
   const labelOf = (e) => {
+    const et = entryTitle(e); if (et) return et.innerText;
+    const ql = qLab(e); if (ql) { const t = ql.querySelector('.text'); return (t || ql).innerText; }
     if (e.labels && e.labels[0]) return e.labels[0].innerText;
     const by = (e.getAttribute('aria-labelledby') || '').split(' ').map(id => document.getElementById(id)).filter(Boolean);
     if (by.length) return by.map(x => x.innerText).join(' ');
@@ -31,18 +36,27 @@ READ_JS = """() => {
     const wrap = e.closest('label'); if (wrap) return wrap.innerText;
     return e.getAttribute('placeholder') || '';
   };
-  const requiredOf = (e, label) => e.required || e.getAttribute('aria-required') === 'true' || /[*\\u2731]\\s*$/.test(label);
+  const requiredOf = (e, label) => e.required || (entryTitle(e) && /required/i.test(entryTitle(e).className)) || (qLab(e) && !!qLab(e).querySelector('.required')) || e.getAttribute('aria-required') === 'true' || /[*\\u2731]\\s*$/.test(label);
   const out = []; const groups = {};
   const root = document.querySelector('form') || document;
+  for (const yn of root.querySelectorAll('.ashby-application-form-input-yesno')) {
+    const en = entryOf(yn); const ti = en ? en.querySelector('.ashby-application-form-question-title') : null;
+    out.push({kind: 'yesno', name: en ? en.getAttribute('data-field-path') : '', id: '', path: en ? en.getAttribute('data-field-path') : '',
+      label: clean(ti ? ti.innerText : ''), required: !!ti && /required/i.test(ti.className),
+      options: [{label: 'Yes', value: 'yes'}, {label: 'No', value: 'no'}]});
+  }
   for (const e of root.querySelectorAll('input, select, textarea')) {
+    if (e.closest('.ashby-application-form-input-yesno')) continue;
     const t = (e.type || '').toLowerCase();
     if (['hidden', 'submit', 'button', 'image', 'reset'].includes(t)) continue;
     if (/recaptcha|hcaptcha|h-captcha|cf-turnstile/i.test(e.name + e.id + e.className)) continue;
     if (!vis(e) && t !== 'file' && t !== 'radio' && t !== 'checkbox') continue;
     const rawLabel = labelOf(e); const label = clean(rawLabel);
-    const id = e.id || ''; const name = e.name || '';
+    const id = e.id || ''; const name = e.name || (entryOf(e) ? entryOf(e).getAttribute('data-field-path') : '') || '';
     if (t === 'radio' || t === 'checkbox') {
-      const key = name || id; if (!key) continue;
+      const en = entryOf(e);
+      const key = (en && t === 'checkbox' && en.querySelectorAll('input[type=checkbox]').length > 1) ? en.getAttribute('data-field-path') : (name || id);
+      if (!key) continue;
       const lab = clean((e.labels && e.labels[0] ? e.labels[0].innerText : (e.closest('label') ? e.closest('label').innerText : e.value)));
       if (!groups[key]) { const fs = e.closest('fieldset'); const q = fs && fs.querySelector('legend') ? clean(fs.querySelector('legend').innerText) : label;
         groups[key] = {kind: t, name: key, id: '', label: q || key, required: requiredOf(e, rawLabel), options: []}; out.push(groups[key]); }
@@ -70,9 +84,13 @@ FINGERPRINT_JS = """() => {
     .map(e => [e.tagName, e.type || '', e.name || '', e.id || ''].join('|'));
 }"""
 
+_SURVEY_NAME = re.compile(
+    r"(eeo|surveysResponses|diversity|demographic)\b|(eeo|surveysResponses)\[", re.I
+)
+
 _KIND: dict[str, FieldType] = {
     "text": "text", "combobox": "text", "textarea": "textarea", "file": "file",
-    "select": "single_select", "radio": "single_select",
+    "select": "single_select", "radio": "single_select", "yesno": "single_select",
     "multiselect": "multi_select", "checkbox": "multi_select",
 }  # fmt: skip
 
@@ -90,7 +108,7 @@ def schema_from_controls(
     seen: set[str] = set()
     for c in controls:
         label = re.sub(r"\s+", " ", str(c.get("label") or "")).strip()
-        name = str(c.get("name") or c.get("id") or "")
+        name = str(c.get("name") or c.get("id") or c.get("path") or "")
         if not name:
             if not label:
                 continue  # an unnamed, unlabelled control cannot be addressed: skip, never guess
@@ -105,6 +123,8 @@ def schema_from_controls(
             if str(o.get("label", "")).strip()
         ]
         sensitive, _kind = classify(label or name)
+        # a self-identification survey is sensitive whatever its question says (Lever: eeo[..], surveysResponses[..])
+        sensitive = sensitive or bool(_SURVEY_NAME.match(name))
         fields.append(
             FormField(
                 name=name, label=label or name, type=kind, required=bool(c.get("required")),

@@ -1,0 +1,271 @@
+{
+ "ats": "lever",
+ "board": "meesho-6",
+ "job_id": "meesho-6",
+ "readable": true,
+ "fields": [
+  {
+   "name": "resume",
+   "label": "Resume/CV",
+   "type": "file",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "name",
+   "label": "Full name",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "email",
+   "label": "Email",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "phone",
+   "label": "Phone",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "location",
+   "label": "Current location",
+   "type": "text",
+   "required": false,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "org",
+   "label": "Current company",
+   "type": "text",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "urls[LinkedIn]",
+   "label": "LinkedIn URL",
+   "type": "text",
+   "required": false,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "urls[Naukri]",
+   "label": "Naukri URL",
+   "type": "text",
+   "required": false,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "urls[GitHub]",
+   "label": "GitHub URL",
+   "type": "text",
+   "required": false,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "urls[Portfolio]",
+   "label": "Portfolio URL",
+   "type": "text",
+   "required": false,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "urls[Other ]",
+   "label": "Other URL",
+   "type": "text",
+   "required": false,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "cards[ce67e5ee-e732-4106-a9bb-10d734605969][field0]",
+   "label": "As part of our commitment to creating a diverse and inclusive workplace, we invite you to voluntarily disclose your gender. This information is collected for record-keeping and statistical purposes only and will not be used in any hiring decisions or affect your job application process in any way. Please note that Meesho is an Equal Opportunity Employer, and all applicants will be considered for employment without regard to gender, race, ethnicity, disability, or any other characteristic protected by law. Your response will be kept confidential and will only be accessible to limited authorized personnel on need to know basis. Please select the option that best describes your gender:",
+   "type": "single_select",
+   "required": true,
+   "options": [
+    {
+     "label": "Male",
+     "value": "Male"
+    },
+    {
+     "label": "Female",
+     "value": "Female"
+    },
+    {
+     "label": "Others",
+     "value": "Others"
+    },
+    {
+     "label": "Prefer not to disclose",
+     "value": "Prefer not to disclose"
+    }
+   ],
+   "section": "compliance",
+   "sensitive": true
+  },
+  {
+   "name": "cards[ce67e5ee-e732-4106-a9bb-10d734605969][field1]",
+   "label": "Total Years of experience",
+   "type": "single_select",
+   "required": true,
+   "options": [
+    {
+     "label": "Below 2 yrs",
+     "value": "Below 2 yrs"
+    },
+    {
+     "label": "3 yrs to 7 yrs",
+     "value": "3 yrs to 7 yrs"
+    },
+    {
+     "label": "7+ yrs",
+     "value": "7+ yrs"
+    }
+   ],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "cards[ce67e5ee-e732-4106-a9bb-10d734605969][field2]",
+   "label": "Current Compensation",
+   "type": "single_select",
+   "required": true,
+   "options": [
+    {
+     "label": "<20 Lacs Per Annum",
+     "value": "<20 Lacs Per Annum"
+    },
+    {
+     "label": ">20 Lacs Per Annum",
+     "value": ">20 Lacs Per Annum"
+    }
+   ],
+   "section": "compliance",
+   "sensitive": true
+  },
+  {
+   "name": "cards[ce67e5ee-e732-4106-a9bb-10d734605969][field3]",
+   "label": "Expected Compensation (Yearly)",
+   "type": "textarea",
+   "required": true,
+   "options": [],
+   "section": "compliance",
+   "sensitive": true
+  },
+  {
+   "name": "cards[ce67e5ee-e732-4106-a9bb-10d734605969][field4]",
+   "label": "Are you based out of Bangalore ?",
+   "type": "single_select",
+   "required": true,
+   "options": [
+    {
+     "label": "Yes",
+     "value": "Yes"
+    },
+    {
+     "label": "No",
+     "value": "No"
+    }
+   ],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "cards[ce67e5ee-e732-4106-a9bb-10d734605969][field5]",
+   "label": "Are you willing to relocate to Bangalore?",
+   "type": "single_select",
+   "required": true,
+   "options": [
+    {
+     "label": "Yes",
+     "value": "Yes"
+    },
+    {
+     "label": "No",
+     "value": "No"
+    },
+    {
+     "label": "Not Applicable",
+     "value": "Not Applicable"
+    }
+   ],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "cards[ce67e5ee-e732-4106-a9bb-10d734605969][field6]",
+   "label": "Notice Perion (In days)",
+   "type": "textarea",
+   "required": true,
+   "options": [],
+   "section": "application",
+   "sensitive": false
+  },
+  {
+   "name": "cards[ce67e5ee-e732-4106-a9bb-10d734605969][field7]",
+   "label": "How did you get to know about this role?",
+   "type": "single_select",
+   "required": true,
+   "options": [
+    {
+     "label": "Linkedin",
+     "value": "Linkedin"
+    },
+    {
+     "label": "Meesho Job Site",
+     "value": "Meesho Job Site"
+    },
+    {
+     "label": "Naukri",
+     "value": "Naukri"
+    },
+    {
+     "label": "Instahyre",
+     "value": "Instahyre"
+    },
+    {
+     "label": "IIM Jobs",
+     "value": "IIM Jobs"
+    },
+    {
+     "label": "Glassdoor",
+     "value": "Glassdoor"
+    },
+    {
+     "label": "Others",
+     "value": "Others"
+    }
+   ],
+   "section": "application",
+   "sensitive": false
+  }
+ ],
+ "note": "",
+ "source": "browser"
+}

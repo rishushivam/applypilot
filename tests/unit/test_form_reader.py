@@ -185,3 +185,44 @@ def test_a_lever_form_is_read_from_the_page_then_filled_and_the_shape_is_cached(
     assert (
         by["resume"].source == "resume" and by["eeo[gender]"].source == "fixed_answers"
     )  # sensitive: only from FixedAnswers
+
+
+def test_a_survey_is_sensitive_whatever_its_question_says() -> None:
+    controls = [
+        {
+            "kind": "radio", "name": "surveysResponses[abc][responses][field0]", "id": "",
+            "label": "What is your age range?", "required": False,
+            "options": [{"label": "17 or younger", "value": "a"}],
+        },
+        {"kind": "text", "name": "eeo[x]", "id": "", "label": "Anything", "required": False, "options": []},
+    ]  # fmt: skip
+    schema = schema_from_controls(controls, "lever", "b", "1")
+    assert all(f.sensitive and f.section == "compliance" for f in schema.fields)
+
+
+def test_an_ashby_yes_no_pair_is_one_single_select_with_two_options() -> None:
+    controls = [
+        {
+            "kind": "yesno", "name": "q1", "id": "", "path": "q1",
+            "label": "Do you require sponsorship?", "required": True,
+            "options": [{"label": "Yes", "value": "yes"}, {"label": "No", "value": "no"}],
+        }
+    ]  # fmt: skip
+    (f,) = schema_from_controls(controls, "ashby", "b", "1").fields
+    assert (
+        f.type == "single_select" and f.sensitive and [o.label for o in f.options] == ["Yes", "No"]
+    )
+
+
+def test_a_control_with_only_a_field_path_is_addressed_by_it() -> None:
+    controls = [{"kind": "text", "name": "", "id": "", "path": "_systemfield_location", "label": "Location", "required": True, "options": []}]  # fmt: skip
+    (f,) = schema_from_controls(controls, "ashby", "b", "1").fields
+    assert f.name == "_systemfield_location"
+
+
+def test_city_spellings_and_country_codes_compare_equal() -> None:
+    from applypilot.apply.mapper import other_spelling, place_words
+
+    assert place_words("Gurgaon, Haryana, IND")[0] == place_words("Gurugram, India")[0]
+    assert set(place_words("Gurugram, India")) <= set(place_words("Gurgaon, Haryana, India"))
+    assert other_spelling("Gurugram") == "gurgaon" and other_spelling("Pune") is None

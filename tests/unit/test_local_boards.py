@@ -125,3 +125,20 @@ def test_a_second_submit_of_the_same_job_is_refused(browser: Shared, tmp_path: P
         with pytest.raises(Exception):  # noqa: B017, PT011 - any refusal is the point
             do_submit(factory, jid, tmp_path, browser, dry_run=False)
         assert len(board.posts) == 1
+
+
+def test_a_form_without_a_form_element_and_with_yes_no_buttons_fills_and_submits(
+    browser: Shared, tmp_path: Path
+) -> None:
+    with FakeBoard("ashby_js") as board:
+        factory, jid = prepare("ashby", board, tmp_path, browser)
+        with session_scope(factory) as s:
+            pkg = service.load_package(service.latest_application(s, jid))  # type: ignore[arg-type]
+        sp = next(f for f in pkg.fields if f.name == "sp1")
+        assert sp.sensitive and sp.value == "No" and sp.source == "fixed_answers"
+        fix_reds_and_approve(factory, jid)
+        do_submit(factory, jid, tmp_path, browser, dry_run=False)
+        assert len(board.posts) == 1
+        post = board.posts[0]
+        assert post["fields"]["sp1"] == "no" and post["fields"]["_systemfield_name"] == "Jane Roe"
+        assert post["files"]

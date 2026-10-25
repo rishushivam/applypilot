@@ -20,7 +20,7 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel
 
 from applypilot.apply.form_reader import FINGERPRINT_JS, READ_JS, fingerprint, schema_from_controls
-from applypilot.apply.mapper import norm
+from applypilot.apply.mapper import norm, other_spelling, place_words
 from applypilot.apply.models import PlannedField
 from applypilot.core.paths import detect_chrome
 from applypilot.discovery.base import FormSchema, Resolver, _system_resolver, is_public_address
@@ -43,6 +43,10 @@ ACTION_TIMEOUT_MS = 20_000  # the real career pages are heavy (ads, trackers): 8
 CONFIRM_WAIT_S = 20.0
 UPLOAD_SETTLE_MS = 5_000  # the page parses the uploaded resume and may re-fill fields
 _SAFE_NAME = re.compile(r"^[A-Za-z0-9_.\-\[\]]{1,120}$")
+
+
+_CAPTCHA_FRAME = re.compile(r"recaptcha|hcaptcha|turnstile|challenges\.cloudflare", re.I)
+_BARE_CONTROLS = "input:not([type=hidden]):not([type=submit]):not([type=button]), textarea, select"
 
 
 class Blocked(RuntimeError):
@@ -119,8 +123,11 @@ _LOGIN_JS = """() => {
 # the radio buttons or checkboxes that share one name with the located input, with their labels
 _GROUP_JS = """el => {
   const scope = el.form || document;
-  const items = Array.from(scope.querySelectorAll('input[type=radio], input[type=checkbox]'))
-    .filter(i => i.name === el.name);
+  const en = el.closest('[data-field-path]');
+  const multi = en && en.querySelectorAll('input[type=checkbox]').length > 1;
+  const all = (root, sel) => Array.from(root.querySelectorAll(sel));
+  const items = multi ? all(en, 'input[type=checkbox]')
+    : all(scope, 'input[type=radio], input[type=checkbox]').filter(i => i.name === el.name);
   return items.map(i => {
     const l = (i.labels && i.labels[0]) ? i.labels[0].textContent
       : (i.closest('label') ? i.closest('label').textContent
@@ -128,12 +135,16 @@ _GROUP_JS = """el => {
     return {label: l.replace(/\\s+/g, ' ').trim(), checked: i.checked}; }); }"""
 _SET_GROUP_JS = """(el, wanted) => {
   const scope = el.form || document;
-  const items = Array.from(scope.querySelectorAll('input[type=radio], input[type=checkbox]'))
-    .filter(i => i.name === el.name);
+  const en = el.closest('[data-field-path]');
+  const multi = en && en.querySelectorAll('input[type=checkbox]').length > 1;
+  const all = (root, sel) => Array.from(root.querySelectorAll(sel));
+  const items = multi ? all(en, 'input[type=checkbox]')
+    : all(scope, 'input[type=radio], input[type=checkbox]').filter(i => i.name === el.name);
   items.forEach((i, n) => { if (i.checked !== wanted.includes(n)) { i.click(); } });
   return items.map(i => i.checked); }"""
 # API field name -> the id the real page uses (verified on live Greenhouse forms, 2026-10-25)
 _ALIASES = {"location": "candidate-location"}
+_LOCATION_NAMES = {"location", "candidate-location", "_systemfield_location"}
 # visible, named form controls in a scope, with their label and whether they are marked required
 _CONTROLS_JS = """() => Array.from(document.querySelectorAll('input, select, textarea'))
   .filter(e => e.type !== 'hidden' && e.id !== 'g-recaptcha-response' && !/recaptcha/i.test(e.name)
@@ -307,8 +318,14 @@ class FormBrowser:
         """Pick the page or iframe that holds a form (for a form we have not read yet)."""
         for attempt in range(8):
             for frame in [self.page.main_frame, *self.page.frames]:
+                if _CAPTCHA_FRAME.search(frame.url):
+                    continue
                 try:
                     if frame.locator("form input, form textarea, form select").count() >= 2:
+                        self._scope = frame
+                        return
+                    # some boards (Ashby) have no <form> element at all
+                    if frame.locator(_BARE_CONTROLS).count() >= 3:
                         self._scope = frame
                         return
                 except Exception:  # noqa: BLE001, S112 - a frame that is navigating away
@@ -420,14 +437,37 @@ class FormBrowser:
             ]
             if f.name in _ALIASES:  # the API's name and the page's id differ (seen live)
                 selectors.append(f'[id="{_ALIASES[f.name]}"]')
+        if _SAFE_NAME.match(f.name):  # Ashby yes/no buttons: the hidden checkbox shares the name
+            yes_no = scope.locator(
+                f'[data-field-path="{f.name}"] .ashby-application-form-input-yesno'
+            )
+            if yes_no.count() == 1:
+                return yes_no
         for sel in selectors:
             loc = scope.locator(sel)
             if loc.count() >= 1:
                 return loc.first
+        if _SAFE_NAME.match(
+            f.name
+        ):  # Ashby: every question sits in an entry keyed by its field path
+            entry = scope.locator(f'[data-field-path="{f.name}"]')
+            if entry.count() == 1:
+                inner = entry.locator("input:not([type=hidden]), select, textarea")
+                if inner.count() >= 1:
+                    return inner.first
         if f.label.strip():
             loc = scope.get_by_label(f.label.strip(), exact=True)
             if loc.count() == 1:
                 return loc.first
+            # Lever: the question text is a div inside the question block, not a <label for>
+            text = re.compile(rf"^\s*{re.escape(f.label.strip())}\s*\*?\s*$")
+            blocks = scope.locator(".application-question").filter(
+                has=scope.locator(".application-label", has_text=text)
+            )
+            if blocks.count() == 1:
+                inner = blocks.locator("input:not([type=hidden]), select, textarea")
+                if inner.count() == 1:
+                    return inner.first
         return None
 
     def _reveal_form(self, fields: list[PlannedField]) -> None:
@@ -478,6 +518,13 @@ class FormBrowser:
             # the form is found through a field the page keeps (an upload input can be replaced)
             if self._form is None and not f.blank and f.type != "file":
                 self._form = loc.locator("xpath=ancestor::form[1]")
+                if (
+                    self._form.count() == 0
+                ):  # no <form>: the nearest block that holds a submit button
+                    self._form = loc.locator(
+                        "xpath=ancestor::*[.//button[contains(translate(normalize-space(.), "
+                        "'SUBMIT', 'submit'), 'submit')]][1]"
+                    )
             try:
                 if (
                     not f.blank and f.source != "page"
@@ -559,8 +606,11 @@ class FormBrowser:
     def _kind(self, loc: Locator) -> str:
         info: dict[str, Any] = loc.evaluate(
             "el => ({tag: el.tagName.toLowerCase(), type: (el.type || '').toLowerCase(), "
-            "role: (el.getAttribute('role') || '').toLowerCase()})"
+            "role: (el.getAttribute('role') || '').toLowerCase(), "
+            "yesno: el.classList.contains('ashby-application-form-input-yesno')})"
         )
+        if info.get("yesno"):
+            return "yesno"
         if info["tag"] == "select":
             return "select"
         if info["type"] == "file":
@@ -596,11 +646,39 @@ class FormBrowser:
                 if f.type == "multi_select"
                 else [value]
             ):
-                self._fill_combobox(loc, part, location=f.name in _ALIASES)
+                self._fill_combobox(loc, part, location=f.name in _LOCATION_NAMES)
         elif kind == "choice":
             self._fill_choice(loc, f, value)
+        elif kind == "yesno":
+            want = value.strip().lower()
+            if want not in ("yes", "no"):
+                raise ValueError(f"a yes/no question cannot take {value!r}")
+            loc.locator(f'button[data-option="{want}"]').click()
+        elif "location-input" in (loc.get_attribute("class") or ""):
+            self._fill_lever_location(loc, value)
         else:
             loc.fill(value)
+
+    def _fill_lever_location(self, loc: Locator, value: str) -> None:
+        """Lever's location box: type the city, wait for its suggestion list, click the first one
+        that starts with the city and holds every word of the answer (ISO country codes read as the
+        country). Nothing else is ever picked."""
+        loc.click()
+        loc.fill("")
+        self.page.keyboard.type(value.split(",")[0].strip()[:40], delay=40)
+        options = self.scope.locator(".dropdown-location:visible")
+        for _ in range(16):
+            self.page.wait_for_timeout(250)
+            if options.count() > 0:
+                break
+        want = [w for w in place_words(value) if w != "india"] or place_words(value)
+        for i in range(options.count()):
+            got = place_words(options.nth(i).inner_text())
+            if got[:1] == want[:1] and set(want) <= set(got):
+                options.nth(i).click()
+                self.page.wait_for_timeout(300)
+                return
+        raise ValueError(f"no location suggestion matches {value!r}")
 
     def _fill_choice(self, loc: Locator, f: PlannedField, value: str) -> None:
         """Radio or checkbox group: tick exactly the options whose own label equals the answer(s),
@@ -625,27 +703,32 @@ class FormBrowser:
         filters it (location boxes fetch suggestions, so wait for them), then click the ONE option
         whose text equals the answer. A location box takes the first suggestion that starts with
         the answer ("Gurugram" -> "Gurugram, Haryana, India"); nothing else is ever guessed."""
-        loc.click()
-        loc.focus()
-        self.page.keyboard.press("ArrowDown")
-        typed = value.split(",")[0].strip() if location else value
-        self.page.keyboard.type(typed[:40], delay=25)
-        options = self.scope.locator('[role="option"]:visible')
-        for _ in range(16):  # up to 4 s for async suggestions
-            self.page.wait_for_timeout(250)
-            if options.count() > 0:
-                break
-        exact = options.filter(has_text=re.compile(rf"^\s*{re.escape(value)}\s*$"))
-        if exact.count() == 1:  # one exact match only; never a partial or ambiguous pick
-            exact.first.click()
-            return
-        if location:  # first suggestion that starts like the answer and contains all its words
-            want = norm(value).split()
-            for i in range(options.count()):
-                got = norm(options.nth(i).inner_text()).split()
-                if got[:1] == want[:1] and set(want) <= set(got):
-                    options.nth(i).click()
-                    return
+        city = value.split(",")[0].strip()
+        spellings = [city, other_spelling(city) or ""] if location else [value]
+        for attempt, typed in enumerate(t for t in spellings if t):
+            loc.click()
+            loc.focus()
+            if attempt:
+                self.page.keyboard.press("ControlOrMeta+A")
+                self.page.keyboard.press("Backspace")
+            self.page.keyboard.press("ArrowDown")
+            self.page.keyboard.type(typed[:40], delay=25)
+            options = self.scope.locator('[role="option"]:visible')
+            for _ in range(16):  # up to 4 s for async suggestions
+                self.page.wait_for_timeout(250)
+                if options.count() > 0:
+                    break
+            exact = options.filter(has_text=re.compile(rf"^\s*{re.escape(value)}\s*$"))
+            if exact.count() == 1:  # one exact match only; never a partial or ambiguous pick
+                exact.first.click()
+                return
+            if location:  # first suggestion that starts like the answer and holds all its words
+                want = place_words(value)
+                for i in range(options.count()):
+                    got = place_words(options.nth(i).inner_text())
+                    if got[:1] == want[:1] and set(want) <= set(got):
+                        options.nth(i).click()
+                        return
         raise ValueError(f"no single dropdown option named {value!r}")
 
     def _read_file(self, f: PlannedField, loc: Locator | None) -> str:
@@ -669,6 +752,13 @@ class FormBrowser:
         if f.type == "file":
             return self._read_file(f, loc)
         kind = self._kind(loc)
+        if kind == "yesno":
+            return str(
+                loc.evaluate(
+                    "el => { const b = el.querySelector('button[aria-pressed=\"true\"]'); "
+                    "return b ? b.textContent.trim() : ''; }"
+                )
+            )
         if kind == "choice":
             groups: list[dict[str, Any]] = loc.evaluate(_GROUP_JS)
             return "; ".join(g["label"] for g in groups if g["checked"])
@@ -725,7 +815,7 @@ class FormBrowser:
         if form is None or form.count() == 0:
             raise Blocked("unexpected", "the form that was filled is not on the page")
         button = None
-        for sel in ("#submit_app", 'button[type="submit"]', 'input[type="submit"]'):
+        for sel in ("#submit_app", 'button[type="submit"]', 'input[type="submit"]', "button"):
             cands = form.locator(sel)
             for i in range(cands.count()):
                 cand = cands.nth(i)

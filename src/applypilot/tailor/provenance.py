@@ -243,6 +243,7 @@ def _check_claim(
     own: tuple[str, str] | None,
     where: str,
     out: list[Violation],
+    extra_evidence: str = "",
 ) -> None:
     missing = [s for s in source_ids if s not in ctx.facts]
     for sid in missing:
@@ -276,6 +277,8 @@ def _check_claim(
                         )
                     )
     evidence = _evidence(ctx, [s for s in source_ids if s in ctx.facts], own)
+    if extra_evidence:  # public context the answer may restate: the question, job title, employer
+        evidence = f"{evidence} \n {extra_evidence}"
     ev_words = _evidence_words(evidence)
     ev_numbers = _numbers(evidence)
     reported: set[str] = set()
@@ -309,6 +312,21 @@ def _check_claim(
     for company in ctx.companies:
         if _mentions_tool(text, company) and company.lower() not in evidence.lower():
             report("employer_not_in_sources", f"{company!r} is named but not in the cited sources")
+
+
+def check_text(
+    text: str,
+    source_ids: list[str],
+    profile: Profile,
+    today: date,
+    where: str = "answer",
+    extra_evidence: str = "",
+) -> CheckResult:
+    """The same claim check for one free-text answer (a form essay): every number, tool, proper noun
+    and employer must be in the cited profile facts or in `extra_evidence` (question and job)."""
+    out: list[Violation] = []
+    _check_claim(_Context(profile, today), text, source_ids, None, where, out, extra_evidence)
+    return CheckResult(ok=not out, violations=out)
 
 
 def check_resume(resume: TailoredResume, profile: Profile, today: date) -> CheckResult:

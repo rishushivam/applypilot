@@ -39,8 +39,9 @@ _TYPES = {
 class GreenhouseAdapter:
     ats = "greenhouse"
 
-    def __init__(self, http: Http | None = None) -> None:
+    def __init__(self, http: Http | None = None, api_base: str = API) -> None:
         self._http = http or Http()
+        self._api = api_base  # tests point this at a local fake board
 
     def matches(self, url: str) -> bool:
         return (urlparse(url).hostname or "").lower() in HOSTS
@@ -82,7 +83,7 @@ class GreenhouseAdapter:
 
     def list_jobs(self, board: str, company: str | None = None) -> list[JobPosting]:
         validate_board(board)
-        data = self._http.get_json(f"{API}/{board}/jobs", {"content": "true"})
+        data = self._http.get_json(f"{self._api}/{board}/jobs", {"content": "true"})
         if not isinstance(data, dict) or not isinstance(data.get("jobs"), list):
             raise AdapterError(f"unexpected Greenhouse list shape for board {board}")
         return parse_items(
@@ -91,14 +92,16 @@ class GreenhouseAdapter:
 
     def get_job(self, ref: JobRef) -> JobPosting:
         validate_board(ref.board)
-        data = self._http.get_json(f"{API}/{ref.board}/jobs/{ref.job_id}")
+        data = self._http.get_json(f"{self._api}/{ref.board}/jobs/{ref.job_id}")
         if not isinstance(data, dict) or "id" not in data:
             raise AdapterError(f"unexpected Greenhouse job shape for {ref.job_id}")
         return self._posting(ref.board, data, None)
 
     def get_form_schema(self, ref: JobRef) -> FormSchema:
         validate_board(ref.board)
-        data = self._http.get_json(f"{API}/{ref.board}/jobs/{ref.job_id}", {"questions": "true"})
+        data = self._http.get_json(
+            f"{self._api}/{ref.board}/jobs/{ref.job_id}", {"questions": "true"}
+        )
         if not isinstance(data, dict) or not isinstance(data.get("questions"), list):
             raise AdapterError(f"no questions in Greenhouse job {ref.job_id}")
         fields: list[FormField] = []
@@ -109,8 +112,9 @@ class GreenhouseAdapter:
         for block in data.get("compliance") or []:  # EEOC and similar self-identification
             sections.append(("compliance", block.get("questions") or [], True))
         demo = data.get("demographic_questions")
-        if isinstance(demo, dict):
-            sections.append(("compliance", demo.get("questions") or [], True))
+        demographic: list[dict[str, Any]] = (
+            demo.get("questions") or [] if isinstance(demo, dict) else []
+        )
         for section, questions, sensitive in sections:
             for q in questions:
                 for f in q.get("fields") or []:
@@ -130,6 +134,23 @@ class GreenhouseAdapter:
                             sensitive=sensitive,
                         )
                     )
+        for q in demographic:  # the newer survey: one field per question, options are objects
+            if not isinstance(q, dict) or "id" not in q:
+                continue
+            fields.append(
+                FormField(
+                    name=f"demographic_question_{q['id']}",
+                    label=(q.get("label") or "").strip(),
+                    type=_TYPES.get(q.get("type", ""), "unknown"),
+                    required=bool(q.get("required")),
+                    options=[
+                        FormOption(label=str(o.get("label", "")), value=str(o.get("id", "")))
+                        for o in q.get("answer_options") or []
+                    ],
+                    section="compliance",
+                    sensitive=True,
+                )
+            )
         return FormSchema(
             ats=self.ats, board=ref.board, job_id=ref.job_id, readable=True, fields=fields
         )

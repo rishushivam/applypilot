@@ -601,7 +601,7 @@ def test_record_adds_a_new_header_block_when_the_columns_changed(tmp_path: Path)
     append_results(p, [_run(5, 5)], 5)
     text = p.read_text()
     assert "| x | y |" in text and text.count("| when (UTC) |") == 1
-    assert "R-precision" in text and "| lift |" in text
+    assert "R-precision" in text and "lift (max)" in text and "base rate" in text
 
 
 # ================= A4: metrics and amendment A2 ====================================================
@@ -650,17 +650,43 @@ def _run_from(labels: list[str], top_k: int = 20) -> BackendRun:
     )
 
 
-def test_amendment_a2_applies_from_25_yes_labels() -> None:
-    # 25 yes in the first 25 ranks of 100: R-precision 100%, lift 4x -> pass
-    assert acceptance(_run_from(["yes"] * 25 + ["no"] * 75)) == ("A2", True)
-    # R-precision 60% (15 of the top 25 are yes) -> fail
+def test_amendment_a3_applies_from_25_yes_labels_and_ignores_lift() -> None:
+    # 25 yes of 100 ranked first: R-precision 100% vs base 25% -> pass
+    assert acceptance(_run_from(["yes"] * 25 + ["no"] * 75)) == ("A3", True)
+    # R-precision 60% (15 of the top 25) -> fails the 70% floor
     assert acceptance(_run_from(["yes"] * 15 + ["no"] * 10 + ["yes"] * 10 + ["no"] * 65)) == (
-        "A2",
+        "A3",
         False,
     )
-    # R-precision 100% but a base rate of 80% gives only 1.25x lift -> fails the lift condition
-    name, verdict = acceptance(_run_from(["yes"] * 40 + ["no"] * 10))
-    assert name == "A2" and verdict is False
+
+
+def test_a3_on_the_users_real_pool_shape_68_percent_base_rate() -> None:
+    # 34 yes of 50: base rate 68%, the best possible lift is only 1.47x (A2's 2x could never pass)
+    perfect = _run_from(["yes"] * 34 + ["no"] * 16)
+    assert acceptance(perfect) == ("A3", True)  # 100% beats 68% by 32 points
+    assert perfect.metrics.max_lift == pytest.approx(
+        50 / 34
+    ) and perfect.metrics.lift == pytest.approx(50 / 34)
+    # 70% R-precision is only +2 points over a 68% base rate: not enough
+    labels = ["yes"] * 24 + ["no"] * 10 + ["yes"] * 10 + ["no"] * 6  # top 34 hold 24 yes = 70.6%
+    assert acceptance(_run_from(labels)) == ("A3", False)
+    # exactly +10 points passes: base 60% (30 of 50) and R-precision 70% (21 of the top 30)
+    edge = _run_from(["yes"] * 21 + ["no"] * 9 + ["yes"] * 9 + ["no"] * 11)
+    assert edge.metrics.base_rate == pytest.approx(
+        0.6
+    ) and edge.metrics.r_precision == pytest.approx(0.7)
+    assert acceptance(edge) == ("A3", True)
+
+
+def test_a3_has_no_verdict_when_the_base_rate_makes_the_margin_impossible() -> None:
+    name, verdict = acceptance(_run_from(["yes"] * 46 + ["no"] * 4))  # base rate 92%
+    assert verdict is None and "base rate too high" in name
+
+
+def test_report_prints_base_rate_and_maximum_possible_lift_with_every_result() -> None:
+    text = format_run(_run_from(["yes"] * 34 + ["no"] * 16), 70)
+    assert "base rate 68%" in text and "maximum possible lift 1.47x" in text
+    assert "gain over base rate +32 points" in text and "A3" in text
 
 
 def test_below_25_yes_the_original_criterion_applies_only_if_it_is_reachable() -> None:
@@ -673,7 +699,9 @@ def test_below_25_yes_the_original_criterion_applies_only_if_it_is_reachable() -
 
 def test_amendment_text_is_in_the_spec_amendments_file() -> None:
     text = (ROOT / "docs" / "spec_amendments.md").read_text()
-    assert "## A2" in text and "R-precision" in text and "25" in text and "2x" in text
+    assert (
+        "## A2" in text and "## A3" in text and "1.47x" in text and "10 percentage points" in text
+    )
 
 
 # ================= A5/A6 and B8: CLI ===============================================================
@@ -1205,3 +1233,66 @@ def test_runner_saves_full_results_and_counts_causes_and_the_report_prints_them(
     text = format_run(run, 70)
     assert "why jobs were not decided" in text and "3  low confidence (red dimension)" in text
     assert "results" in json.loads(run.model_dump_json())  # saved with the run for later diagnosis
+
+
+# ================= fix 3: refilter =================================================================
+
+
+def test_refilter_new_skips_failures_through_the_state_machine_with_a_note(
+    env: dict[str, Any],
+) -> None:
+    from sqlalchemy import select
+
+    from applypilot.core.models import Event
+    from applypilot.discovery.dedupe import refilter_new
+
+    posts = [
+        post(1, title="Backend Engineer"),
+        post(2, title="Graduate Software Engineer"),
+        post(3, title="University Recruiter, Engineering"),
+        post(4, title="Campus Software Engineer"),
+        post(5, title="Software Engineer, Early Career"),
+        post(6, title="Postgraduate Research Engineer"),  # "postgraduate" is a different word
+        post(7, title="Graduate Backend Engineer", id="lever:acme:7"),
+    ]
+    crit = SearchCriteria(
+        excluded_title_keywords=["graduate", "university", "campus", "early career"]
+    )
+    with session_scope(env["factory"]) as s:
+        upsert_jobs(s, posts)
+        s.get(Job, "lever:acme:7").state = "shortlisted"  # type: ignore[union-attr]  # progressed: never touched
+        dropped = refilter_new(s, crit)
+        assert sorted(dropped) == ["lever:acme:2", "lever:acme:3", "lever:acme:4", "lever:acme:5"]
+        states = {j.id: j.state for j in s.scalars(select(Job)).all()}
+        assert states["lever:acme:1"] == "new" and states["lever:acme:6"] == "new"
+        assert states["lever:acme:7"] == "shortlisted"
+        notes = [e.note for e in s.scalars(select(Event)).all()]
+        assert len(notes) == 4 and all(
+            n and n.startswith("refilter: excluded title keyword") for n in notes
+        )
+        assert refilter_new(s, crit) == {}  # idempotent: nothing left to drop
+
+
+def test_refilter_command_uses_the_targets_file(env: dict[str, Any]) -> None:
+    (env["root"] / "data" / "targets.yaml").write_text(
+        "companies: []\nsearch:\n  excluded_title_keywords: [graduate, campus]\n"
+    )
+    with session_scope(env["factory"]) as s:
+        upsert_jobs(s, [post(1, title="Graduate Engineer"), post(2, title="Backend Engineer")])
+    r = run(env, "refilter")
+    assert (
+        r.exit_code == 0 and "Skipped 1 job(s)" in r.output and "excluded title keyword" in r.output
+    )
+    with session_scope(env["factory"]) as s:
+        assert s.get(Job, "lever:acme:1").state == "skipped"  # type: ignore[union-attr]
+        assert s.get(Job, "lever:acme:2").state == "new"  # type: ignore[union-attr]
+
+
+def test_the_active_targets_exclude_graduate_university_campus_and_early_career() -> None:
+    from applypilot.discovery.targets import load_targets
+
+    path = ROOT / "data" / "targets.yaml"
+    if not path.exists():
+        pytest.skip("no local data/targets.yaml (it is user data, not in git)")
+    words = set(load_targets(path).search.excluded_title_keywords)
+    assert {"intern", "new grad", "graduate", "university", "campus", "early career"} <= words

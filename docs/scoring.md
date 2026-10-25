@@ -101,3 +101,13 @@ The decision layer is the weak part, not the ordering.
    "yes"-leaning answer or disagreement between resamples).
 6. Method: draw the v2 sheet with `eval sample --from-scores`, label it, hold out one third, tune on two thirds, and
    report the held-out R-precision and lift (amendment A2) as the number that counts.
+
+
+## Limit of the integrity gate: hidden text it cannot see
+The gate and `htmltext.py` drop what is hidden by markup they can read: `display:none`, `visibility:hidden`,
+`font-size:0`, `opacity:0`, the `hidden` and `aria-hidden` attributes, script/style/head content, zero-width, bidi and
+Unicode TAG characters. **Text hidden through a CSS class (for example `class="sr-only"` or any rule in a stylesheet)
+cannot be detected without evaluating the page's CSS, which we do not do.** Such text is kept as ordinary text and is
+judged only by the instruction-pattern lines of the gate. So the gate is defence in depth, not a guarantee. The other
+layers stay in place: posting text is wrapped as untrusted data, the formula, thresholds and buckets are code, anything
+flagged or uncertain goes to a human, and no application is submitted without approval.

@@ -17,7 +17,7 @@ from applypilot.core.costs import CostGuard, DbCostRecorder
 from applypilot.core.db import session_scope
 from applypilot.core.models import Job
 from applypilot.discovery.base import JobPosting
-from applypilot.discovery.dedupe import posting_from_job
+from applypilot.discovery.dedupe import posting_from_job, refilter_new
 from applypilot.discovery.filters import filter_posting
 from applypilot.discovery.pipeline import run_discovery
 from applypilot.discovery.targets import SearchCriteria, Targets, load_targets
@@ -124,6 +124,18 @@ def discover(config: Path = ConfigOpt, data_dir: Path | None = DataDirOpt) -> No
         f"New jobs: {report.new}, filtered out: {report.filtered_out}, closed: {report.closed}"
     )
     typer.echo(f"Board errors: {len(report.errors)}")
+
+
+def refilter(config: Path = ConfigOpt, data_dir: Path | None = DataDirOpt) -> None:
+    """Re-apply the rule filter to jobs still `new` and skip the ones that no longer pass."""
+    loaded = load(config, data_dir)
+    targets = _targets(loaded)
+    with session_scope(session_factory(loaded)) as s:
+        dropped = refilter_new(s, targets.search)
+    reasons = Counter(r.split(":")[0] for rs in dropped.values() for r in rs)
+    typer.echo(f"Skipped {len(dropped)} job(s) that no longer pass the filter.")
+    for why, n in reasons.most_common():
+        typer.echo(f"  {n:4d}  {why}")
 
 
 def _score(loaded: LoadedConfig, limit: int | None, use_draft: bool, backend: str | None) -> None:

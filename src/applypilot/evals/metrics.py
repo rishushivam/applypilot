@@ -43,6 +43,7 @@ class Metrics(BaseModel):
     base_rate: float | None  # n_yes / n_scored: what random picking would achieve
     r_precision: float | None  # share of yes inside the top R, R = n_yes
     lift: float | None  # r_precision / base_rate
+    max_lift: float | None  # 1 / base_rate: the best lift any ranking could reach on this pool
     precision_at_10: float | None
     recall_at_10: float | None
     recall_at_20: float | None
@@ -120,6 +121,7 @@ def compute_metrics(
         base_rate=base,
         r_precision=r_prec,
         lift=lift,
+        max_lift=1 / base if base else None,
         precision_at_10=_ratio(hits(10), len(ten)),
         recall_at_10=_ratio(hits(10), all_yes),
         recall_at_20=_ratio(hits(20), all_yes),

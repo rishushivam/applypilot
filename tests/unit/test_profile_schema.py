@@ -174,3 +174,92 @@ def test_load_fixed_answers_from_yaml(tmp_path: Any) -> None:
 def test_fixed_answers_unknown_top_level_key_rejected() -> None:
     with pytest.raises(ValidationError):
         FixedAnswers.model_validate({"favorite_color": "blue"})
+
+
+# ---- fix 1: blank values are NOT answers ---------------------------------------------------------
+
+
+def test_blank_and_whitespace_core_fields_count_as_unanswered_everywhere() -> None:
+    fa = FixedAnswers.model_validate(
+        {
+            "work_authorization": "   ",
+            "notice_period": "",
+            "salary_expectation": "\t\n",
+            "relocation": "Open to relocation",
+            "needs_sponsorship": False,
+            "demographics": {"gender": "  ", "pronouns": "they/them"},
+            "extra": {"visa": "", "note": " kept "},
+        }
+    )
+    assert fa.keys() == ["needs_sponsorship", "relocation", "demographics.pronouns", "extra.note"]
+    for key in (
+        "work_authorization",
+        "notice_period",
+        "salary_expectation",
+        "demographics.gender",
+        "extra.visa",
+    ):
+        assert fa.get(key) is None
+    assert fa.get("extra.note") == "kept"  # surrounding whitespace is trimmed
+    assert sorted(fa.sensitive_values()) == ["No", "Open to relocation", "kept", "they/them"]
+    assert "" not in fa.sensitive_values() and not any(
+        v.strip() == "" for v in fa.sensitive_values()
+    )
+
+
+def test_answers_are_trimmed_and_false_is_a_real_answer() -> None:
+    fa = FixedAnswers.model_validate(
+        {"work_authorization": "  Authorized  ", "needs_sponsorship": False}
+    )
+    assert fa.get("work_authorization") == "Authorized" and fa.get("needs_sponsorship") == "No"
+
+
+def test_unanswered_lists_key_names_only() -> None:
+    fa = FixedAnswers.model_validate(
+        {
+            "work_authorization": "SECRET-A",
+            "notice_period": " ",
+            "demographics": {"gender": "SECRET-G"},
+        }
+    )
+    core, optional = fa.unanswered()
+    assert core == ["needs_sponsorship", "notice_period", "salary_expectation", "relocation"]
+    assert "demographics.gender" not in optional and "demographics.pronouns" in optional
+    assert "SECRET" not in repr((core, optional)) and "SECRET" not in repr(fa)
+
+
+def test_check_command_lists_unanswered_keys_by_name_and_never_prints_values(
+    tmp_path: Any, monkeypatch: Any
+) -> None:
+    from typer.testing import CliRunner
+
+    from applypilot import cli
+
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "fixed_answers.yaml").write_text(
+        "work_authorization: SECRET-WORK-AUTH\nnotice_period: '   '\nsalary_expectation: SECRET-SALARY\n"
+        "demographics:\n  gender: SECRET-GENDER\n"
+    )
+    monkeypatch.setattr(cli, "_run", lambda _name: None)
+    r = CliRunner().invoke(cli.app, ["check", "--config", str(tmp_path / "config.yaml")])
+    assert r.exit_code == 0
+    assert "UNANSWERED core keys" in r.output
+    for name in ("needs_sponsorship", "notice_period", "relocation"):
+        assert name in r.output
+    assert "work_authorization" not in r.output.split("UNANSWERED core keys")[1].split("\n")[0]
+    assert (
+        "SECRET" not in r.output and "SECRET" not in r.stderr_bytes.decode()
+        if hasattr(r, "stderr_bytes")
+        else True
+    )
+
+
+def test_check_command_handles_a_missing_or_broken_fixed_answers_file(tmp_path: Any) -> None:
+    from applypilot.cli import fixed_answers_lines
+
+    assert "not found" in fixed_answers_lines(tmp_path / "nope.yaml")[0]
+    bad = tmp_path / "bad.yaml"
+    bad.write_text("favorite_color: SECRET-BLUE\n")  # unknown key: invalid file
+    line = fixed_answers_lines(bad)[0]
+    assert "could not be read" in line and "SECRET" not in line

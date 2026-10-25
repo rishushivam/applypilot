@@ -14,7 +14,7 @@ from applypilot.cli_common import ConfigOpt as ConfigOptShared
 from applypilot.cli_common import DataDirOpt
 from applypilot.cli_common import load as load_shared
 from applypilot.cli_common import session_factory as session_factory_shared
-from applypilot.cli_pipeline import daily, discover, eval_app, score, shortlist
+from applypilot.cli_pipeline import daily, discover, eval_app, refilter, score, shortlist
 from applypilot.core.config import LoadedConfig, load_config
 from applypilot.core.costs import CostGuard, DbCostRecorder
 from applypilot.core.db import (
@@ -22,6 +22,7 @@ from applypilot.core.db import (
 )
 from applypilot.core.paths import detect_chrome
 from applypilot.llm.client import CallRecorder, LLMClient
+from applypilot.profile.fixed_answers import load_fixed_answers
 from applypilot.profile.parser import (
     extract_text,
     format_draft,
@@ -89,12 +90,35 @@ def poppler_warning() -> str | None:
     )
 
 
+def fixed_answers_lines(path: Path) -> list[str]:
+    """Which fixed-answer keys are unanswered. Key NAMES only: values are never read into output."""
+    if not path.exists():
+        return [
+            f"fixed answers: {path} not found (copy data/fixed_answers.example.yaml and fill it in)"
+        ]
+    try:
+        fa = load_fixed_answers(path)
+    except Exception as exc:  # noqa: BLE001 - a broken file must not stop `check`
+        return [f"fixed answers: {path.name} could not be read ({type(exc).__name__})"]
+    core, optional = fa.unanswered()
+    lines = [f"fixed answers: {len(fa.keys())} answered"]
+    lines.append(
+        "  UNANSWERED core keys (form fields stay blank and red): " + (", ".join(core) or "none")
+    )
+    if optional:
+        lines.append("  unanswered optional keys (treated as 'decline'): " + ", ".join(optional))
+    return lines
+
+
 @app.command()
-def check() -> None:
-    """ruff + mypy + pytest (excluding live tests). Also warns about missing system tools."""
+def check(config: Path = ConfigOptShared, data_dir: Path | None = DataDirOpt) -> None:
+    """ruff + mypy + pytest (excluding live tests). Also warns about missing tools and answers."""
     warning = poppler_warning()
     if warning:
         typer.echo(warning, err=True)
+    base = data_dir or (config.resolve().parent / "data")
+    for line in fixed_answers_lines(base / "fixed_answers.yaml"):
+        typer.echo(line)
     _run("check")
 
 
@@ -131,7 +155,7 @@ def run() -> None:
 
 profile_app = typer.Typer(no_args_is_help=True, help="Parse, review and save your profile.")
 app.add_typer(profile_app, name="profile")
-for _fn in (discover, score, shortlist, daily):  # top-level: `applypilot discover` etc.
+for _fn in (discover, refilter, score, shortlist, daily):  # top-level: `applypilot discover` etc.
     app.command(_fn.__name__)(_fn)
 app.add_typer(eval_app, name="eval")
 

@@ -107,3 +107,22 @@ def close_missing(session: Session, ats: str, board: str, seen_ids: set[str]) ->
             session, job_id, JobState.SKIPPED, "system", note="posting no longer on the board"
         )
     return closed
+
+
+def refilter_new(
+    session: Session, criteria: SearchCriteria, now: datetime | None = None
+) -> dict[str, list[str]]:
+    """Re-apply the rule filter to every job still `new` (for example after the targets changed).
+
+    A job that now fails is skipped through the state machine with the reasons as the note. Jobs
+    that already progressed (scored, shortlisted ...) are never touched. Returns {job_id: reasons}.
+    """
+    now = now or datetime.now(UTC)
+    dropped: dict[str, list[str]] = {}
+    for job in session.scalars(select(Job).where(Job.state == JobState.NEW.value)).all():
+        res = filter_posting(posting_from_job(job), criteria, now)
+        if not res.keep:
+            note = "refilter: " + "; ".join(res.reasons)
+            transition(session, job.id, JobState.SKIPPED, "system", note=note)
+            dropped[job.id] = res.reasons
+    return dropped

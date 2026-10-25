@@ -10,8 +10,30 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, ConfigDict, field_validator
 
+CORE_KEYS = (
+    "work_authorization",
+    "needs_sponsorship",
+    "notice_period",
+    "salary_expectation",
+    "relocation",
+)
+# optional self-identification keys from the template; leaving one blank means "decline"
+DEMOGRAPHIC_KEYS = (
+    "gender",
+    "race_ethnicity",
+    "hispanic_latino",
+    "veteran_status",
+    "disability_status",
+    "sexual_orientation",
+    "transgender",
+    "pronouns",
+)
+
 
 class FixedAnswers(BaseModel):
+    """Blank or whitespace-only text counts as NOT answered everywhere (keys, get, values), so the
+    form field stays blank and red instead of being filled with an empty or invisible answer."""
+
     model_config = ConfigDict(extra="forbid")
 
     work_authorization: str | None = None
@@ -22,6 +44,15 @@ class FixedAnswers(BaseModel):
     demographics: dict[str, str] = {}
     extra: dict[str, str] = {}
 
+    @field_validator(
+        "work_authorization", "notice_period", "salary_expectation", "relocation", mode="before"
+    )
+    @classmethod
+    def _blank_is_unanswered(cls, v: object) -> object:
+        if isinstance(v, str):
+            return v.strip() or None
+        return v
+
     @field_validator("demographics", "extra", mode="before")
     @classmethod
     def _drop_blank(cls, v: object) -> object:
@@ -29,21 +60,13 @@ class FixedAnswers(BaseModel):
         if v is None:
             return {}
         if isinstance(v, dict):
-            return {k: val for k, val in v.items() if val is not None and str(val).strip() != ""}
+            return {
+                k: str(val).strip() for k, val in v.items() if val is not None and str(val).strip()
+            }
         return v
 
     def keys(self) -> list[str]:
-        out = [
-            k
-            for k in (
-                "work_authorization",
-                "needs_sponsorship",
-                "notice_period",
-                "salary_expectation",
-                "relocation",
-            )
-            if getattr(self, k) is not None
-        ]
+        out = [k for k in CORE_KEYS if getattr(self, k) is not None]
         out += [f"demographics.{k}" for k in self.demographics]
         out += [f"extra.{k}" for k in self.extra]
         return out
@@ -58,20 +81,26 @@ class FixedAnswers(BaseModel):
             return self.demographics.get(key.removeprefix("demographics."))
         if key.startswith("extra."):
             return self.extra.get(key.removeprefix("extra."))
-        if key not in {
-            "work_authorization",
-            "needs_sponsorship",
-            "notice_period",
-            "salary_expectation",
-            "relocation",
-        }:
+        if key not in CORE_KEYS:
             return None
         value = getattr(self, key)
         if value is None:
             return None
         if isinstance(value, bool):
             return "Yes" if value else "No"
-        return str(value)
+        return str(value).strip() or None
+
+    def unanswered(self) -> tuple[list[str], list[str]]:
+        """(core keys not answered, optional demographic keys not answered). Names, never values.
+
+        An unanswered core key leaves its form field blank and red for the user to fill.
+        """
+        answered = set(self.keys())
+        core = [k for k in CORE_KEYS if k not in answered]
+        optional = [
+            f"demographics.{k}" for k in DEMOGRAPHIC_KEYS if f"demographics.{k}" not in answered
+        ]
+        return core, optional
 
     def __repr__(self) -> str:
         return f"FixedAnswers(keys={self.keys()})"

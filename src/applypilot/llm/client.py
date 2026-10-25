@@ -49,8 +49,12 @@ _DAILY = re.compile(r"per\s?day|\bTPD\b|\bRPD\b|daily", re.IGNORECASE)
 
 
 def classify_rate_limit(message: str, retry_after: float | None) -> ProviderError:
-    """Daily quotas stop everything; per-minute limits are waited out."""
-    if _DAILY.search(message) and not re.search(r"per\s?minute", message, re.IGNORECASE):
+    """Daily quotas stop everything; per-minute limits are waited out.
+
+    If one message names both a daily and a per-minute quota, the daily quota wins: waiting a minute
+    cannot help when the day's quota is already used up.
+    """
+    if _DAILY.search(message):
         return DailyCapReached(message, rate_limited=True, retry_after=retry_after)
     return ProviderError(message, rate_limited=True, retry_after=retry_after)
 

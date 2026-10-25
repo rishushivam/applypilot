@@ -105,9 +105,11 @@ confirms them.
   label set should come from `eval sample --from-scores` after `discover` and `score` on the real targets.
 - Status: open until the user confirms the title-only choice.
 
-### P1-A9: amendment A2 is applied in code but still pending approval
-- `docs/spec_amendments.md` A2 (R-precision >= 70% and lift >= 2x on >= 25 yes labels) drives the verdict line and
-  exit code 3 of `eval run`. It replaces the unreachable top-20 criterion for the current labels. Status: open.
+### P1-A9: acceptance amendment (A2 superseded by A3)
+- `docs/spec_amendments.md` A2 (lift >= 2x) could never pass at a 68% base rate (best possible lift 1.47x). **A3** replaces
+  its lift test: R-precision >= 70% AND at least 10 points above the base rate, on >= 25 yes labels. It drives the verdict
+  line and exit code 3 of `eval run`. Phase 1 acceptance is waived by the user and does not block Phase 2.
+- Status: open (A3 awaits the user's explicit approval; fixed from pool arithmetic, not tuned to pass).
 
 ## Resolved
 - Spec open question "Ashby's submit endpoint usable by third parties": no. See

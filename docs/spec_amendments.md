@@ -148,3 +148,28 @@ per backend. The verdict line names which criterion applied (`A2`, `spec top-20`
 The pool must contain every job in the scored set, not only the top ones, so that the base rate is
 honest (`applypilot eval sample --from-scores`). The `suggested` column in a sheet is a convenience
 for the human labeler; the eval never reads it as a label.
+
+
+## A3 (2026-10-25): replaces the lift test of A2
+
+### Why
+A2 required lift >= 2x. Lift is R-precision divided by the base rate, so its ceiling is 1 / base rate. On the
+user's v2 labels the base rate is 68% (34 yes of 50), so **the best possible lift is 1.47x and A2 could never
+pass**, however good the ranking. A threshold that cannot be met measures nothing.
+
+### A3.1 Replaces A2.1 (A2's "at least 25 yes labels" and the 70% R-precision floor stay)
+> **A3.** On a labeled pool with **at least 25 yes labels**, the scorer passes when both hold:
+> 1. **R-precision >= 70%** (R = the number of yes labels in the pool; the share of yes among the R highest-scored jobs).
+> 2. **R-precision beats the base rate by at least 10 percentage points** (base rate = yes labels / scored jobs).
+>
+> Lift (R-precision / base rate) is reported for information only. If the base rate is so high that beating it by
+> 10 points is impossible (above 90%), there is no verdict. Below 25 yes labels the verdict is "not enough data"
+> unless the original top-20 criterion is reachable (at least 14 yes labels).
+
+### A3.2 Reporting
+Every `eval run` result prints the **base rate and the maximum possible lift (1 / base rate)** next to R-precision,
+lift and the gain in points, so a number is never read without its ceiling. The results table records the same.
+
+### A3.3 Not tuned to pass
+The thresholds above were fixed from the arithmetic of the pool, before the v2 re-measure was run. No scoring
+threshold, rubric or weight was changed to meet them.

@@ -5,16 +5,23 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from pathlib import Path
 
+from applypilot.evals.metrics import Metrics
 from applypilot.evals.runner import BackendRun
 
 ACCEPTANCE_TOP_K = 0.70
-A2_MIN_YES = 25  # amendment A2 needs a pool with at least this many yes labels
-A2_R_PRECISION = 0.70
-A2_LIFT = 2.0
+A3_MIN_YES = 25  # amendment A3 needs a pool with at least this many yes labels
+A3_R_PRECISION = 0.70
+A3_MARGIN = 0.10  # R-precision must beat the base rate by at least 10 percentage points
 
 
 def _pct(x: float | None) -> str:
     return "n/a" if x is None else f"{x * 100:.0f}%"
+
+
+def _gain(m: Metrics) -> str:
+    if m.r_precision is None or m.base_rate is None:
+        return "n/a"
+    return f"{(m.r_precision - m.base_rate) * 100:+.0f} points"
 
 
 def _num(x: float | None, fmt: str) -> str:
@@ -24,15 +31,21 @@ def _num(x: float | None, fmt: str) -> str:
 def acceptance(run: BackendRun) -> tuple[str, bool | None]:
     """Which criterion applies to this run and whether it passes.
 
-    A2 (docs/spec_amendments.md): R-precision >= 70% AND lift >= 2x, on a pool with >= 25 yes labels.
-    Below that the original spec criterion (strict top-20 >= 70%) applies, but only if 70% is even
-    reachable (at least 14 yes labels); otherwise there is no valid verdict.
+    A3 (docs/spec_amendments.md): R-precision >= 70% AND R-precision beats the base rate by at least
+    10 percentage points, on a pool with >= 25 yes labels. Lift is reported but is not the test: when
+    most jobs are yes the best possible lift is small (a 68% base rate caps it at 1.47x).
+    Below 25 yes labels the original spec criterion (strict top-20 >= 70%) applies, but only if 70%
+    is reachable (at least 14 yes labels); otherwise there is no valid verdict. If the base rate is
+    so high that beating it by 10 points is impossible, there is no verdict either.
     """
     m = run.metrics
-    if m.n_yes >= A2_MIN_YES:
-        if m.r_precision is None or m.lift is None:
-            return "A2", None
-        return "A2", m.r_precision >= A2_R_PRECISION and m.lift >= A2_LIFT
+    if m.n_yes >= A3_MIN_YES:
+        if m.r_precision is None or m.base_rate is None:
+            return "A3", None
+        if 1.0 - m.base_rate < A3_MARGIN:
+            return "none (base rate too high to measure)", None
+        beats = m.r_precision - m.base_rate >= A3_MARGIN - 1e-9
+        return "A3", m.r_precision >= A3_R_PRECISION and beats
     if m.n_yes * 1.0 >= ACCEPTANCE_TOP_K * m.top_k and m.top_k_strict is not None:
         return "spec top-20", m.top_k_strict >= ACCEPTANCE_TOP_K
     return "none (too few yes labels)", None
@@ -63,8 +76,10 @@ def format_run(run: BackendRun, threshold: int) -> str:
         )
     lines += [
         f"acceptance [{name}]: {word}",
-        f"R-precision (k={m.n_yes}): {_pct(m.r_precision)}   base rate {_pct(m.base_rate)}   lift {_num(m.lift, '.1f')}x"
-        f"   [A2 needs >= 70% and >= 2x on >= {A2_MIN_YES} yes labels]",
+        f"base rate {_pct(m.base_rate)} (a random ranking scores this)   maximum possible lift {_num(m.max_lift, '.2f')}x",
+        f"R-precision (k={m.n_yes}): {_pct(m.r_precision)}   lift {_num(m.lift, '.2f')}x   "
+        f"gain over base rate {_gain(m)}   [A3: R-precision >= 70% and >= +10 points over the base rate, "
+        f">= {A3_MIN_YES} yes labels]",
         f"precision@10 {_pct(m.precision_at_10)}   recall@10 {_pct(m.recall_at_10)}   recall@20 {_pct(m.recall_at_20)}",
         f"top-{m.top_k} strict (yes only): {_pct(m.top_k_strict)}   lenient (yes or maybe): {_pct(m.top_k_lenient)}",
         f"agreement on decided jobs: {_pct(m.agreement_decided)} (coverage {_pct(m.coverage)}); "
@@ -103,16 +118,17 @@ def results_row(run: BackendRun, labeled: int, when: datetime | None = None) -> 
     mono = "yes" if m.calibration_monotonic else "no" if m.calibration_monotonic is False else "n/a"
     return (
         f"| {when:%Y-%m-%d %H:%M} | {run.backend} | {', '.join(run.models)} | {_scored_label(run)} | "
-        f"{_pct(m.top_k_strict)} | {m.n_yes} | {_pct(m.r_precision)} | {_num(m.lift, '.1f')}x | "
+        f"{_pct(m.top_k_strict)} | {m.n_yes} | {_pct(m.base_rate)} | {_pct(m.r_precision)} | "
+        f"{_num(m.lift, '.2f')}x of {_num(m.max_lift, '.2f')}x | "
         f"{_pct(m.agreement_decided)} | {_pct(m.coverage)} | ${_num(m.cost_per_job, '.5f')} | "
         f"{_num(m.latency_p50_ms, '.0f')} ms | {mono} |"
     )
 
 
 RESULTS_HEADER = (
-    "| when (UTC) | backend | model(s) | scored | top-20 yes | yes labels | R-precision | lift | "
+    "| when (UTC) | backend | model(s) | scored | top-20 yes | yes labels | base rate | R-precision | lift (max) | "
     "agreement (decided) | coverage | cost/job | p50 latency | calibration rises |\n"
-    "|---|---|---|---|---|---|---|---|---|---|---|---|---|\n"
+    "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n"
 )
 
 

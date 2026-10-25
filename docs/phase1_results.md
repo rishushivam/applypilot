@@ -60,3 +60,32 @@ proposal), `docs/eval.md`, `docs/spec_amendments.md` (A2), `docs/assumptions.md`
   is stripped and decoded by the gate.
 - Findings to act on after v2 labels exist: confidence thresholds sit above the model's range, scores clump at 60, and
   the seniority dimension penalises the senior roles the user wants.
+
+
+## Run D: v2 re-measure on the user's v2 labels (2026-10-25, Gemini gemini-3.5-flash-lite, all 50 scored, $0.159)
+Labels: 34 yes, 16 no (base rate **68%**, **maximum possible lift 1.47x**). Command:
+`eval run --labels data/labels/to_label_v2.csv --config config.gemini.example.yaml --resume --record --max-cost 1`.
+Raw: `data/evals/20261025T085915.json` (full per-job detail inside).
+
+| Pool | scored | yes | base rate | max lift | R-precision | lift | gain vs base | A3 |
+|---|---|---|---|---|---|---|---|---|
+| All | 50 | 34 | 68% | 1.47x | 65% | 0.95x | -3 points | **FAIL** |
+| India only | 41 | 28 | 68% | 1.46x | 64% | 0.94x | -4 points | FAIL |
+| non-India | 9 | 6 | 67% | 1.50x | 67% | 1.00x | 0 points | n/a (< 25 yes) |
+
+Other numbers (all pool): precision@10 60%, recall@10 18%, recall@20 38%, top-20 strict 65%, decided jobs 36% with 39%
+agreement, cost $0.00318 per job, p50 17.9 s per job (pacing and rate-limit waits). Why not decided: 28 low confidence
+(red dimension), 7 inside the score margin, 2 unsure dealbreaker. All 50 jobs fall in the 0.70-0.85 confidence bucket, so
+calibration cannot be read.
+
+Descriptive findings (nothing was tuned):
+1. **The scorer does not separate yes from no on these labels**: AUC 0.49 (0.5 = random), mean score yes 58 vs no 54.
+2. **Per-dimension mean level (0-3), yes vs no:** role fit 2.06 vs 1.62 (the only dimension that separates), seniority
+   1.18 vs 1.38 (the user's yes jobs score LOWER on seniority: it penalises the senior roles the user wants), skills
+   1.71 vs 1.75 (no signal).
+3. **A title/level rule beats the model here.** `evals/suggest.py` (the user's rule: backend or full-stack SWE, mid to
+   senior, no ML/design/security/intern/new-grad/staff-plus) says yes on 39 jobs and the user agrees on 32 (82% precision);
+   it matches the user's label on 41 of 50. It is not tuned on these labels (written before them).
+4. Worth a human look: the user labeled Stripe "Android BSP Engineer" (Taipei) **yes** and Stripe "Backend/API Engineer,
+   Money as a Service (Product)" (United Kingdom) **no**. The first looks like a slip; the second may be location-driven.
+   The sheet mixes India and non-India jobs, so a location preference may be inside the labels.

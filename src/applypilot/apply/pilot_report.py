@@ -244,3 +244,42 @@ def format_pilot_report(r: PilotReport) -> str:
                 f"  {p.day}: {p.approved} / {p.skipped} / {p.pending} of {p.top}   precision {rate}"
             )
     return "\n".join(out)
+
+
+def weekly_summary(session: Session, now: datetime, backup_age_h: float | None = None) -> str:
+    """A short text for Telegram: the week's counts, spend and the safety numbers. No private data."""
+    start, end = now - timedelta(days=7), now + timedelta(minutes=1)
+    r = build_pilot_report(session, start, end)
+    entered = r.entered
+    lines = [
+        "ApplyPilot, last 7 days",
+        f"prepared {r.prepared}, approved {entered.get('approved', 0)}, skipped {entered.get('skipped', 0)}, "
+        f"sent {entered.get('submitted', 0)}, unconfirmed {entered.get('submitted_unconfirmed', 0)}, "
+        f"manual {entered.get('manual', 0)}",
+        f"model cost ${r.cost_usd:.2f}"
+        + (
+            f", ${r.cost_per_prepared:.3f} per prepared application"
+            if r.cost_per_prepared is not None
+            else ""
+        ),
+    ]
+    if r.review_minutes:
+        lines.append(
+            f"median review {statistics.median(r.review_minutes):.1f} min; {r.clean_forms} of {r.prepared} forms needed no fix"
+        )
+    safety = [
+        ("fabricated claims", r.fabricated_claims),
+        ("duplicate submissions", r.duplicate_submissions),
+        ("wrong submissions", r.wrong_submissions),
+    ]
+    bad = [f"{n} {name}" for name, n in safety if n]
+    lines.append(
+        "STOP RULE: " + ", ".join(bad) + ". Pause and look." if bad else "stop rules: none tripped"
+    )
+    if backup_age_h is None:
+        lines.append("backup: none yet")
+    else:
+        lines.append(
+            f"last backup {backup_age_h:.0f} h ago" + ("  (OLD)" if backup_age_h > 36 else "")
+        )
+    return "\n".join(lines)

@@ -233,3 +233,11 @@ re-fills the form from the stored package, compares what the page shows, and onl
 `approved -> submitting` is committed together with `applications.confirmation = "in_flight"` before
 the click. A restart moves `submitting` to `needs_attention`; `apply` and `submit` refuse any job that
 has an in-flight, unconfirmed or submitted attempt until the user has checked the company's site.
+
+## A8. Phases 5 to 7 (built without a test or live run)
+- A8.1 Lever and Ashby forms are read from the page (`form_reader`), classified by code, cached by form
+  fingerprint in `action_cache`; fillers share the mapper, review package and approval hash.
+- A8.2 The agent fallback (docs/agent.md) is off by default, cannot submit, and is host allow-listed.
+- A8.3 Backup, log rotation, weekly summary, snapshot tools: docs/operations.md.
+- A8.4 Not verified: real Lever/Ashby forms, the 10+10 snapshots, the agent live, the framework comparison,
+  Telegram live, the definition-of-done run. Unit tests exist for most and have not been run since Phase 4.5.

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from applypilot.core.config import LoadedConfig, load_config
 from applypilot.core.db import make_engine, make_session_factory, sqlite_url, upgrade
-from applypilot.core.logging import configure_logging
+from applypilot.core.logging import RotatingLogFile, configure_logging
 
 ConfigOpt = typer.Option(Path("config.yaml"), "--config", help="Path to config.yaml")
 DataDirOpt = typer.Option(
@@ -39,8 +39,8 @@ def load(config: Path, data_dir: Path | None = None) -> LoadedConfig:
     # JSON logs go to a file so command output stays readable; secrets are redacted either way.
     log_dir = loaded.data_dir / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
-    stream = (log_dir / "applypilot.jsonl").open("a", encoding="utf-8", buffering=1)
-    configure_logging(loaded.secrets.values(), stream=stream)
+    stream = RotatingLogFile(log_dir / "applypilot.jsonl")  # 5 MB files, 5 kept
+    configure_logging(loaded.secrets.values(), stream=stream)  # type: ignore[arg-type]
     return loaded
 
 

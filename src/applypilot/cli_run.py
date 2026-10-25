@@ -116,3 +116,59 @@ def preflight(
     typer.echo(format_preflight(checks))
     if any(c.status == "FAIL" for c in checks):
         raise typer.Exit(1)
+
+
+def backup(
+    keep: int = typer.Option(14, "--keep", help="How many of each kind to keep"),
+    config: Path = ConfigOpt,
+    data_dir: Path | None = DataDirOpt,
+) -> None:
+    """Back up the database, resumes and your data files now (the app also does it nightly)."""
+    from applypilot.backup import run_backup
+
+    loaded = load(config, data_dir)
+    r = run_backup(loaded.data_dir, keep)
+    for name in r.made:
+        typer.echo(f"wrote data/backups/{name}")
+    for note in r.skipped:
+        typer.echo(f"skipped: {note}")
+    if r.removed:
+        typer.echo(f"removed {len(r.removed)} old backup(s)")
+
+
+def snapshot_form(
+    url: str = typer.Argument(..., help="An application page to record (read-only)"),
+    ats: str = typer.Option(..., "--ats", help="lever or ashby"),
+    name: str = typer.Option(..., "--name", help="A short name, e.g. paytm-backend"),
+    out: Path = typer.Option(Path("tests/fixtures/forms"), "--out", help="Where to save it"),
+    config: Path = ConfigOpt,
+    data_dir: Path | None = DataDirOpt,
+) -> None:
+    """Record a real application form as a sanitized snapshot plus its expected schema (live, read-only)."""
+    from applypilot.apply.snapshot import snapshot_live
+    from applypilot.intake.link import IntakeError, check_link
+
+    loaded = load(config, data_dir)
+    try:
+        check_link(url)
+    except IntakeError as exc:
+        typer.echo(f"Refused: {exc}", err=True)
+        raise typer.Exit(2) from exc
+    html, js = snapshot_live(url, ats, name, out, loaded.data_dir / "chrome-profile")
+    typer.echo(f"saved {html} and {js}; review them for anything private before committing")
+
+
+def snapshot_check(
+    root: Path = typer.Option(Path("tests/fixtures/forms"), "--root"),
+) -> None:
+    """Re-read every saved snapshot with the current reader and compare with its expected schema."""
+    from applypilot.apply.snapshot import check_snapshots
+
+    results = check_snapshots(root)
+    if not results:
+        typer.echo(f"no snapshots in {root}")
+        return
+    for r in results:
+        typer.echo(f"{'OK  ' if r.ok else 'FAIL'}  {r.name}  {r.detail}".rstrip())
+    if not all(r.ok for r in results):
+        raise typer.Exit(1)

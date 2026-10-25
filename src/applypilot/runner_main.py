@@ -12,6 +12,7 @@ import signal
 import subprocess  # noqa: S404
 import time
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import IO, Any
 
@@ -20,6 +21,8 @@ import uvicorn
 from sqlalchemy.orm import Session, sessionmaker
 
 from applypilot.apply import safety
+from applypilot.apply.pilot_report import weekly_summary
+from applypilot.backup import latest_backup_age_hours, run_backup
 from applypilot.core.config import LoadedConfig
 from applypilot.core.db import session_scope
 from applypilot.core.states import reconcile_stuck
@@ -31,6 +34,8 @@ from applypilot.worker.runner import Worker, subprocess_runner
 
 log = structlog.get_logger()
 LOCK_FILE = "run.lock"
+BACKUP_HOUR = 3  # local time: the nightly backup runs after 03:00
+SUMMARY_HOUR = 20  # Sunday evening: the weekly summary to Telegram
 TAILSCALE_PATHS = ("/Applications/Tailscale.app/Contents/MacOS/Tailscale",)
 
 
@@ -99,6 +104,7 @@ class Services:
         self.data_dir = loaded.data_dir
         self.stop = asyncio.Event()
         self.notifier: Any = None  # set by the Telegram part; None means log only
+        self.pending_alerts: list[str] = []
 
     async def notify(self, text: str) -> None:
         log.info("notify", text=text[:200])
@@ -148,20 +154,40 @@ class Services:
         )
         await worker.run_forever(self.stop)
 
+    def nightly_backup(self) -> None:
+        """Back up the database, resumes and data files; a failure is an alert, never a crash."""
+        try:
+            result = run_backup(self.data_dir)
+            log.info("backup", made=result.made, removed=len(result.removed))
+        except Exception as exc:  # noqa: BLE001 - the scheduler must keep running
+            log.error("backup.failed", error=type(exc).__name__)
+            self.pending_alerts.append(f"ALERT: the nightly backup failed ({type(exc).__name__}).")
+
+    def summary_text(self) -> str:
+        with session_scope(self.factory) as s:
+            return weekly_summary(s, datetime.now(UTC), latest_backup_age_hours(self.data_dir))
+
     async def serve_schedule(self) -> None:
         """Queue discovery once a day at `discovery_time` (local time), and check the alerts."""
         dog = Watchdog(self.factory, self.data_dir, self.cfg.alerts, time.time)
         hh, mm = (int(x) for x in self.cfg.discovery_time.split(":"))
-        last_day = ""
+        last_day = last_backup = last_summary = ""
         while not self.stop.is_set():
             now = time.localtime()
             today = time.strftime("%Y-%m-%d", now)
+            if now.tm_hour >= BACKUP_HOUR and last_backup != today:
+                last_backup = today
+                await asyncio.to_thread(self.nightly_backup)
+            if now.tm_wday == 6 and now.tm_hour >= SUMMARY_HOUR and last_summary != today:
+                last_summary = today
+                await self.notify(self.summary_text())
             if (now.tm_hour, now.tm_min) >= (hh, mm) and last_day != today:
                 last_day = today
                 with session_scope(self.factory) as s:
                     tasks.enqueue(s, "discover", payload=today)
-            for msg in dog.evaluate():
+            for msg in [*dog.evaluate(), *self.pending_alerts]:
                 await self.notify(msg)
+            self.pending_alerts.clear()
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(self.stop.wait(), 60)
 

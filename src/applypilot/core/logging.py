@@ -5,7 +5,9 @@ from __future__ import annotations
 import logging
 import re
 import sys
+import threading
 from collections.abc import Callable, Iterable, MutableMapping
+from pathlib import Path
 from typing import Any, TextIO
 
 import structlog
@@ -55,6 +57,44 @@ def make_redactor(secret_values: Iterable[str]) -> Redactor:
         }
 
     return redact
+
+
+class RotatingLogFile:
+    """A text stream for structlog that rotates by size: applypilot.jsonl, .1, .2 ... to `keep`.
+
+    Written line by line (the logger writes whole lines), flushed each time, safe to share between the
+    app and its threads. Rotation renames in place; the oldest file beyond `keep` is deleted."""
+
+    def __init__(self, path: Path, max_bytes: int = 5_000_000, keep: int = 5) -> None:
+        self._path, self._max, self._keep = path, max_bytes, keep
+        self._lock = threading.Lock()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self._fh = path.open("a", encoding="utf-8", buffering=1)
+
+    def write(self, text: str) -> int:
+        with self._lock:
+            if self._fh.tell() + len(text) > self._max:
+                self._rotate()
+            return self._fh.write(text)
+
+    def flush(self) -> None:
+        with self._lock:
+            self._fh.flush()
+
+    def close(self) -> None:
+        with self._lock:
+            self._fh.close()
+
+    def _rotate(self) -> None:
+        self._fh.close()
+        oldest = self._path.with_name(f"{self._path.name}.{self._keep}")
+        oldest.unlink(missing_ok=True)
+        for i in range(self._keep - 1, 0, -1):
+            src = self._path.with_name(f"{self._path.name}.{i}")
+            if src.exists():
+                src.rename(self._path.with_name(f"{self._path.name}.{i + 1}"))
+        self._path.rename(self._path.with_name(f"{self._path.name}.1"))
+        self._fh = self._path.open("a", encoding="utf-8", buffering=1)
 
 
 def configure_logging(

@@ -28,7 +28,7 @@ LEGAL = {  # spec section 3.3, written out independently of the implementation
     (S.FILLING, S.AWAITING_REVIEW), (S.FILLING, S.MANUAL), (S.FILLING, S.NEEDS_ATTENTION),
     (S.AWAITING_REVIEW, S.APPROVED), (S.AWAITING_REVIEW, S.SKIPPED),
     (S.AWAITING_REVIEW, S.SHORTLISTED),
-    (S.APPROVED, S.SUBMITTING),
+    (S.APPROVED, S.SUBMITTING), (S.APPROVED, S.AWAITING_REVIEW), (S.APPROVED, S.SKIPPED),
     (S.SUBMITTING, S.SUBMITTED), (S.SUBMITTING, S.SUBMITTED_UNCONFIRMED),
     (S.SUBMITTING, S.NEEDS_ATTENTION),
     (S.SUBMITTED_UNCONFIRMED, S.SUBMITTED), (S.SUBMITTED_UNCONFIRMED, S.NEEDS_ATTENTION),
@@ -80,6 +80,8 @@ def test_user_only_edges_reject_system() -> None:
     assert not _ok(S.AWAITING_REVIEW, S.APPROVED, "system")
     assert not _ok(S.APPROVED, S.SUBMITTING, "system")
     assert _ok(S.AWAITING_REVIEW, S.APPROVED, "user")
+    assert not _ok(S.APPROVED, S.AWAITING_REVIEW, "system")
+    assert not _ok(S.APPROVED, S.SKIPPED, "system")
 
 
 def test_system_only_edges_reject_user() -> None:

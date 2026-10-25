@@ -395,14 +395,29 @@ def test_a_recent_job_is_never_parked_by_another_command(env: dict[str, Any]) ->
     assert job_state(env) == "submitting"  # another terminal may still be submitting it
 
 
-def test_skipping_an_approved_job_is_a_clear_refusal_not_a_traceback(env: dict[str, Any]) -> None:
+def test_an_approved_job_can_be_unapproved_edited_and_skipped(env: dict[str, Any]) -> None:
     run(env, "apply", "https://boards.greenhouse.io/acme/jobs/555", "--no-essays")
     run(env, "review", JID, "--set", "q_country=India")
     h = package_hash_of(env)
     assert run(env, "review", JID, "--approve", h[:12]).exit_code == 0
-    r = run(env, "review", JID, "--skip")
-    assert r.exit_code == 2 and "Refused" in r.output and "Traceback" not in r.output
-    assert job_state(env) == "approved"
+    r = run(env, "review", JID, "--unapprove")
+    assert r.exit_code == 0 and job_state(env) == "awaiting_review"
+    with session_scope(env["factory"]) as s:
+        assert service.latest_application(s, JID).approved_hash is None  # type: ignore[union-attr]
+    assert run(env, "review", JID, "--set", "q_country=Germany").exit_code == 0
+    stale = run(env, "review", JID, "--approve", h[:12])  # the old hash can no longer approve
+    assert stale.exit_code == 2
+    assert run(env, "submit", JID).exit_code == 2  # not approved any more
+    h2 = package_hash_of(env)
+    run(env, "review", JID, "--approve", h2[:12])
+    skipped = run(env, "review", JID, "--skip")
+    assert skipped.exit_code == 0 and job_state(env) == "skipped"
+
+
+def test_unapprove_only_works_on_an_approved_job(env: dict[str, Any]) -> None:
+    run(env, "apply", "https://boards.greenhouse.io/acme/jobs/555", "--no-essays")
+    r = run(env, "review", JID, "--unapprove")
+    assert r.exit_code == 2 and "only an approved job" in r.output
 
 
 def test_a_tailoring_failure_leaves_the_job_in_the_recorded_state_and_says_so(

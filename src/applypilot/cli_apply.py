@@ -296,6 +296,7 @@ def review(
     approve: str = typer.Option(None, "--approve", help="Approve the package with this hash"),
     set_: list[str] = typer.Option([], "--set", help="name=value: answer a field yourself"),
     skip: bool = typer.Option(False, "--skip", help="Drop this job"),
+    unapprove: bool = typer.Option(False, "--unapprove", help="Withdraw an approval to edit"),
     config: Path = ConfigOpt,
     data_dir: Path | None = DataDirOpt,
 ) -> None:
@@ -308,6 +309,10 @@ def review(
         job = s.get(Job, jid)
         assert job is not None  # noqa: S101
         try:
+            if unapprove:
+                service.unapprove(s, jid)
+                typer.echo(f"Approval withdrawn for {jid}: it is awaiting review again.")
+                return
             for item in set_:
                 name, sep, value = item.partition("=")
                 if not sep or not name.strip():

@@ -54,6 +54,8 @@ _EDGES: dict[tuple[JobState, JobState], frozenset[Actor]] = {
     (S.AWAITING_REVIEW, S.SKIPPED): _USER,
     (S.AWAITING_REVIEW, S.SHORTLISTED): _USER,
     (S.APPROVED, S.SUBMITTING): _USER,
+    (S.APPROVED, S.AWAITING_REVIEW): _USER,  # amendment A5: un-approve to edit or drop
+    (S.APPROVED, S.SKIPPED): _USER,
     (S.SUBMITTING, S.SUBMITTED): _SYS,
     (S.SUBMITTING, S.SUBMITTED_UNCONFIRMED): _SYS,
     (S.SUBMITTING, S.NEEDS_ATTENTION): _SYS,

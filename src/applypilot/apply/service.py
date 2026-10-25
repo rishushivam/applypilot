@@ -355,6 +355,18 @@ def approve(session: Session, job_id: str, shown_hash: str) -> str:
     return current
 
 
+def unapprove(session: Session, job_id: str) -> None:
+    """approved -> awaiting_review: the approval is cleared, so answers can be edited again and a
+    new hash must be approved. Only before a submit has started."""
+    job = session.get(Job, job_id)
+    app = latest_application(session, job_id)
+    if job is None or app is None or job.state != JobState.APPROVED.value:
+        raise ApplyError("only an approved job can be un-approved")
+    app.approved_hash = None
+    transition(session, job_id, JobState.AWAITING_REVIEW, "user", note="approval withdrawn")
+    session.flush()
+
+
 # ---- submit ------------------------------------------------------------------------------------
 
 

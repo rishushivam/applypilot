@@ -47,7 +47,8 @@ extend-immutable-calls = ["typer.Option", "typer.Argument"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "E501", "SIM115", "E241", "S104"]
 "src/applypilot/evals/report.py" = ["E501"]
-"src/applypilot/evals/suggest.py" = ["E501"]  # regexes read better on one line  # table rows read better unwrapped
+"src/applypilot/evals/suggest.py" = ["E501"]
+"src/applypilot/evals/split.py" = ["E501"]  # one long regex of city names  # regexes read better on one line  # table rows read better unwrapped
 "src/applypilot/intake/integrity_gate.py" = ["E501"]  # regex patterns read better on one line
 
 [tool.mypy]

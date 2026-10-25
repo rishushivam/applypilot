@@ -1296,3 +1296,44 @@ def test_the_active_targets_exclude_graduate_university_campus_and_early_career(
         pytest.skip("no local data/targets.yaml (it is user data, not in git)")
     words = set(load_targets(path).search.excluded_title_keywords)
     assert {"intern", "new grad", "graduate", "university", "campus", "early career"} <= words
+
+
+# ================= India / non-India split =========================================================
+
+
+@pytest.mark.parametrize(
+    ("loc", "india"),
+    [
+        ("Bengaluru, India", True), ("Gurugram", True), ("Bangalore; Hyderabad", True), ("Remote - India", True),
+        ("Seattle; Bengaluru", True), ("New Delhi", True), ("Noida, Uttar Pradesh", True),
+        ("San Francisco, CA", False), ("Toronto, Canada", False), ("Indianapolis, IN", False),
+        ("Remote - US", False), ("", False), ("Dublin, Ireland", False),
+    ],
+)  # fmt: skip
+def test_is_india(loc: str, india: bool) -> None:
+    from applypilot.evals.split import is_india
+
+    assert is_india(loc) is india
+
+
+def test_subset_runs_have_their_own_base_rate_and_max_lift(env: dict[str, Any]) -> None:
+    from applypilot.evals.split import is_india, subset_run
+
+    jobs: dict[str, JobPosting] = {}
+    labels = []
+    for i in range(1, 9):
+        loc = "Bengaluru, India" if i <= 4 else "Seattle, WA"
+        p = post(i, location=loc)
+        jobs[p.id] = p
+        labels.append("yes" if i in (1, 2, 3, 5) else "no")
+    sc = scorer_for(CountingBackend())
+    run = run_backend("fallback", sc, jobs, labels_for(jobs, labels), 70, 5.0)
+    india = subset_run(run, jobs, is_india, "India only", 70, 7, 20)
+    other = subset_run(run, jobs, lambda loc: not is_india(loc), "non-India", 70, 7, 20)
+    assert india.metrics.n_scored == 4 and other.metrics.n_scored == 4
+    assert india.metrics.base_rate == 0.75 and india.metrics.max_lift == pytest.approx(1 / 0.75)
+    assert other.metrics.base_rate == 0.25 and other.metrics.max_lift == pytest.approx(4.0)
+    assert india.backend == "fallback [India only]" and run.metrics.n_scored == 8
+    assert "base rate 75%" in format_run(india, 70) and "maximum possible lift 4.00x" in format_run(
+        other, 70
+    )

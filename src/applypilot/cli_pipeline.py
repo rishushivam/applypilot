@@ -36,6 +36,7 @@ from applypilot.evals.labels import (
 from applypilot.evals.pool import scored_pool
 from applypilot.evals.report import append_results, format_run, passes_acceptance
 from applypilot.evals.runner import BackendRun, run_backend
+from applypilot.evals.split import is_india, subset_run
 from applypilot.evals.suggest import suggest
 from applypilot.llm.decision import DecisionClient, DecisionError
 from applypilot.profile.fixed_answers import load_fixed_answers
@@ -328,6 +329,9 @@ def eval_run(
     record: bool = typer.Option(
         False, "--record", help="Append the result to docs/eval_results.md"
     ),
+    india_split: bool = typer.Option(
+        True, "--india-split/--no-india-split", help="Also print India-only and non-India subsets"
+    ),
     config: Path = ConfigOpt,
     data_dir: Path | None = DataDirOpt,
 ) -> None:
@@ -381,6 +385,16 @@ def eval_run(
         )  # fmt: skip
         typer.echo("")
         typer.echo(format_run(run, cfg.score_threshold))
+        if india_split and run.rows:
+            for label, keep in (
+                ("India only", is_india),
+                ("non-India", lambda loc: not is_india(loc)),
+            ):
+                sub = subset_run(
+                    run, jobs, keep, label, cfg.score_threshold, cfg.scoring.uncertain_margin, top_k
+                )
+                typer.echo("")
+                typer.echo(format_run(sub, cfg.score_threshold))
         runs.append(run)
     if not runs:
         raise typer.Exit(1)

@@ -96,7 +96,43 @@ required questions (5.0 per form: "have you worked at X before", "how did you he
 consent, AI-usage attestations, "at least 18"). With a model the factual ones become yellow answers; after one
 approval `field_memory` fills the repeats (the Coinbase pair test: the second form needs fewer answers).
 
+## Step 3.5 additions
+- **Radio and checkbox groups** (`browser._fill_choice`): the group is found by the located input's `name`; each
+  option is matched by its own label (exact, ignoring case and punctuation, one hit only); the others are unticked;
+  read-back is the ticked labels. Sensitive groups come only from FixedAnswers; **consent boxes are never ticked for
+  you, not even from `extra.consent`** (only your explicit `review --set`); a box that is already ticked on the page is
+  `prefilled` and blocks approval.
+- **Structured yes/no** (`apply/yesno.py`): `needs_sponsorship` (boolean) and `willing_to_relocate` (boolean) answer
+  their questions directly. `authorized_countries` (the full list you may work in) answers work-authorization yes/no:
+  Yes when every country the question names is on the list, No when one is not, and when it names none the job's
+  location decides; with no country anywhere the field stays blank and red. The free-text answers remain for text
+  fields and as the fallback. `applypilot check` tells you when `authorized_countries` is not set.
+- **Un-approve**: `approved -> awaiting_review` and `approved -> skipped` (user only): `review --unapprove`,
+  `review --skip`. The approval is cleared, so a new hash must be approved.
+- **Decline**: a demographic key set to a decline value ("decline", "prefer not to say", ...) picks the form's own
+  decline option; unset stays blank and red. `check` says exactly this.
+- **Closing the address gap**. Link intake connects to the address it verified (`PinnedTransport`: it resolves,
+  requires every answer to be public, and sends the request to that IP with the original Host and TLS server name,
+  so nothing is looked up a second time). Chrome starts at the first `open` with
+  `--host-resolver-rules=MAP <apply host> <verified IPv4>`, so the application page itself connects to the checked
+  address. Still open: other hosts the page loads (scripts, fonts, analytics) are checked once by the request guard
+  and then resolved by Chrome; a DNS server that flips its answer to a private address in that gap could reach a
+  local service. Acceptable on a home machine because the page is a real ATS page, the attacker would need control
+  of DNS for a third-party host the page loads and perfect timing, Chrome's own private-network protections apply,
+  and nothing sensitive is reachable that the user's normal browsing could not reach. Not pinned: IPv6-only hosts.
+- **Pilot safety**: `daily_apply_cap` defaults to 3; `dry_run` stays true; turning it off is not enough: run
+  `applypilot confirm-live` once and type `send real applications`. `applypilot pause` creates `data/PAUSED`; while it
+  exists `apply` and `submit` (and the service functions they call) refuse; `applypilot resume` removes it.
+- **Pilot report** (`applypilot report`, `--week`, `--date`): states entered and current, review minutes (first
+  time a package is shown to approve or skip), share of forms with no manual fix, fields you edited by name, cost per
+  prepared application, fabricated claims (resumes whose provenance check failed; must be 0), duplicate submissions
+  (more than one `submitting` event for a job; must be 0), wrong submissions (`applypilot mark-wrong <job> <note>`),
+  unsupported links and why, and daily top-10 shortlist precision (approved vs skipped). Every approve and skip is
+  appended to `data/labels/decisions.csv` (same columns as the label sheets; `label` yes/no) for re-measuring the scorer.
+
 ## Not verified (needs a live dry run: say "go live")
+- Radio/checkbox markup and the `--host-resolver-rules` pin on a real site (the fake board is on localhost, where
+  pinning is off by design).
 - The real Greenhouse DOM: field ids/names (`first_name`, `question_<id>`), react-select dropdowns, the location
   autocomplete, `demographic_question_<id>` names, the submit control and the confirmation markers. The fake board
   follows the API field names; its markup is an assumption.
@@ -104,14 +140,10 @@ approval `field_memory` fills the repeats (the Coinbase pair test: the second fo
 - Whether Greenhouse boards show a captcha to this browser in practice.
 
 ## Known limits (deliberate or deferred)
-- Radio and checkbox groups are not filled (red); a required one means filling by hand.
-- Work authorization is a free-text FixedAnswer; a yes/no question matches only if the answer starts with yes/no or
-  is an option's text. Add a yes/no wording to the answer, or use `review --set`.
-- Demographic questions with no FixedAnswer stay blank and red (`applypilot check` prints "treated as decline" for
-  optional keys: the filler does not do that, see P3-A3).
-- DNS rebinding: the intake client and the browser guard resolve a name once and check it; Chrome and httpx resolve
-  again. Chrome's private-network protections limit this; it is not closed.
-- An approved job cannot be edited or skipped (no state edge); do not submit it and it stays `approved`.
+- Checkbox groups are filled only from your own `review --set` or memory: the decision tier answers single
+  choices (select, radio), not multi-picks.
+- Radio and checkbox DOM is verified on the fake board only (see "Not verified").
+- DNS rebinding, what remains (see "Closing the address gap"): third-party subresource hosts the page loads.
 - `applications.confirmation` doubles as the in-flight mark (no migration).
 - EU Greenhouse, Lever, Ashby: `manual` until Phase 5 (spec amendment A1).
 

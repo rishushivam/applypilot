@@ -151,9 +151,10 @@ the user has MCP/LLM experience but labeled every AI-framework or agentic title 
 A required cover letter (or any unsupported required control) ends the job as `manual` instead of going to review: nothing typed in review can supply a file.
 Undo: allow a "no file" decision at review. Status: open.
 ### P3-A2: consent questions are never answered for you
-Opt-in, privacy-notice, "I agree" and recording-consent questions are sensitive with key `extra.consent`; no model, memory or default answers them.
-Undo: set `extra.consent` in fixed_answers.yaml (a blanket answer, so use with care). Status: open, confirm.
-### P3-A3: unanswered demographic keys stay blank and red
+Opt-in, privacy-notice, "I agree" and recording-consent questions are sensitive; no model, memory or fixed answer fills them, and a consent box is never ticked by the filler (step 3.5: not even from `extra.consent`). Only your `review --set` can. Status: open, confirm.
+### P3-A3 (closed in step 3.5): unanswered demographic keys stay blank and red; a key set to "decline" picks the decline option
+Decided by the user's step-3.5 instruction. `applypilot check` now says exactly that. The original text follows.
+### P3-A3 (original): unanswered demographic keys stay blank and red
 `applypilot check` says unanswered optional demographic keys are "treated as decline". The filler follows the Phase 3 rule instead (sensitive and missing: blank and red); a required EEO question then blocks approval until you answer it. Decision for you: select the form's own "decline" option when the key is blank (one-line change in `Mapper._from_fixed`), or fill the keys in fixed_answers.yaml. Status: open, needs your decision.
 ### P3-A4: the daily cap counts attempts, not confirmed submissions
 Every `approved -> submitting` counts, whatever happened next. Status: open.
@@ -161,3 +162,10 @@ Every `approved -> submitting` counts, whatever happened next. Status: open.
 `submitted_unconfirmed`, `needs_attention` after a click, and `in_flight` all block `apply`/`submit` for that job until you act. Status: open.
 ### P3-A6: acceptance measured on simulated pages
 The 24-form acceptance uses real public question sets rendered by a fake board; the real DOM is not verified (go live). Status: open.
+
+### P3-A7: country detection for work-authorization yes/no is a built-in list of about 45 countries
+A question naming a country outside the list (and a job location likewise) cannot be answered by `authorized_countries`: the field stays blank and red. Add countries in `apply/yesno.py`. Status: open.
+### P3-A8: review time is "first package shown to approve or skip"
+Time spent thinking before the first `review` is not counted, and a package looked at, left, and approved a day later counts the whole gap. Status: open.
+### P3-A9: the pilot cap counts attempts, default 3
+Changed from 15 by the step-3.5 instruction; your own config.yaml keeps its value until you edit it. Status: open.

@@ -174,6 +174,11 @@ lift and the gain in points, so a number is never read without its ceiling. The 
 The thresholds above were fixed from the arithmetic of the pool, before the v2 re-measure was run. No scoring
 threshold, rubric or weight was changed to meet them.
 
+## A5 (2026-10-25): approved jobs can leave, and the pilot's switches
+Adds two user-only edges to section 3.3: `approved -> awaiting_review` (un-approve) and `approved -> skipped`.
+Adds `data/PAUSED` (emergency stop honoured by `apply`/`submit`), `data/.live_confirmed` (one-time typed
+confirmation before `dry_run: false` can send) and the pilot default `daily_apply_cap: 3`. See docs/apply.md.
+
 ## A4 (2026-10-25): Phase 3 decisions (Greenhouse filler, review gate, link intake)
 
 ### A4.1 State machine: `new -> manual` (system)

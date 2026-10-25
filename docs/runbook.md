@@ -44,7 +44,13 @@ uv run applypilot submit <job id>             # dry run while config dry_run is 
 uv run applypilot shortlist                   # also lists applications that need you
 ```
 - `apply` never submits. A dry run fills and verifies the form but never clicks the final control.
-- To really send: set `dry_run: false` in config.yaml, then `submit <job id> --yes`.
+- To really send: set `dry_run: false` in config.yaml, run `applypilot confirm-live` once (type the phrase), then
+  `submit <job id> --yes`. The daily cap defaults to 3.
+- `applypilot pause` is the emergency stop (`data/PAUSED`); `applypilot resume` lifts it.
+- `review <id> --unapprove` withdraws an approval; `review <id> --skip` drops the job (both before sending).
+- `applypilot report` (or `--week`) is the pilot scorecard; `applypilot mark-wrong <id> "why"` records a bad submit.
+- Add `authorized_countries: [India]` and `willing_to_relocate: true/false` to data/fixed_answers.yaml so yes/no
+  questions are answered from structure, not wording.
 - Chrome uses `data/chrome-profile/` (the dedicated profile). Close any other Chrome using it first.
 - A captcha, login wall, block or closed posting makes the job `manual`: apply by hand. Drafts stay
   in `review`. `apply <job id> --retry` tries again.

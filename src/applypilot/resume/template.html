@@ -4,40 +4,74 @@
 <meta charset="utf-8">
 <title>{{ doc.name }} - Resume</title>
 <style>
-  @page { size: A4; margin: {{ margin }}mm; }
-  :root { --fs: {{ font_pt }}pt; }
-  html { -webkit-print-color-adjust: exact; }
-  body { font-family: Helvetica, Arial, sans-serif; font-size: var(--fs); line-height: 1.32; color: #000; margin: 0; }
-  h1 { font-size: 1.9em; margin: 0 0 2pt 0; letter-spacing: 0.2pt; }
-  .contact { margin: 0 0 6pt 0; }
-  h2 { font-size: 1.1em; text-transform: uppercase; letter-spacing: 0.6pt; border-bottom: 0.8pt solid #000;
-       margin: 9pt 0 4pt 0; padding-bottom: 1pt; }
-  .entry { margin: 0 0 5pt 0; page-break-inside: avoid; }
-  .entry-head { font-weight: bold; margin: 0; }
-  .entry-sub { margin: 0 0 1pt 0; }
-  ul { margin: 2pt 0 0 0; padding-left: 14pt; }
-  li { margin: 0 0 1.5pt 0; }
-  p { margin: 0 0 3pt 0; }
+  /* Cloned from the user's LaTeX resume (data/resume_template.tex): Charter, 10pt, accent #1F3A5F, muted #4A4A4A,
+     margins 0.4in x 0.52in, \small (0.9em) for items, header, dates and places, 0.6pt accent rule under uppercase
+     bold headings, dates right-aligned, role italic, place italic muted. Single column, no tables. */
+  @page { size: A4; margin: {{ margin }}mm {{ margin_x }}mm; }
+  :root { --fs: {{ font_pt }}pt; --accent: #1F3A5F; --muted: #4A4A4A; --ink: #000; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: Charter, "Bitstream Charter", "Charis SIL", "Iowan Old Style", Georgia, "Times New Roman", serif;
+         font-size: var(--fs); line-height: 1.2; color: var(--ink); margin: 0; }
+  a { color: inherit; text-decoration: underline; }
+  .small { font-size: 0.9em; }
+  header { text-align: center; margin: 0 0 4pt 0; }
+  h1 { font-size: 2.2em; line-height: 26pt; margin: 0 0 4pt 0; color: var(--accent); font-weight: 700; }
+  .headline, .contact { margin: 0; font-size: 0.9em; line-height: 1.25; }
+  .headline { margin-bottom: 2pt; }
+  .sep { color: var(--muted); padding: 0 0.35em; }
+  h2 { font-size: 1em; text-transform: uppercase; font-weight: 700; color: var(--accent);
+       border-bottom: 0.6pt solid var(--accent); margin: 8pt 0 4pt 0; padding-bottom: 1pt; line-height: 1.2; }
+  p { margin: 0; }
+  /* Header rows are inline-blocks, NOT flex or grid: Chrome writes flex/grid text into the PDF out of document
+     order (right-hand items before left-hand ones), which scrambles the text layer an ATS reads. */
+  .row { white-space: normal; }
+  .l { display: inline-block; width: 69%; vertical-align: baseline; }
+  .r { display: inline-block; width: 30%; text-align: right; vertical-align: baseline; }
+  .entry { margin: 0 0 4pt 0; page-break-inside: avoid; }
+  .head { font-weight: 700; color: var(--accent); }
+  .when { font-weight: 700; font-size: 0.9em; white-space: nowrap; }
+  .role { font-style: italic; font-size: 0.9em; }
+  .place { font-style: italic; font-size: 0.9em; color: var(--muted); white-space: nowrap; }
+  .stack { font-style: italic; font-size: 0.9em; }
+  .bar { font-style: normal; color: var(--muted); padding: 0 0.3em; }
+  .link { font-size: 0.9em; }
+  /* Bullets are a flex row (marker + text), NOT position:relative: Chrome paints positioned boxes after
+     all in-flow content, which put every bullet after every entry header in the PDF text layer and let an
+     ATS attach one employer's bullets to another. Normal flow keeps the reading order. */
+  ul { margin: 1.5pt 0 0 0; padding: 0 0 0 4pt; list-style: none; }
+  li { display: flex; gap: 0; margin: 0 0 1.4pt 0; font-size: 0.9em; }
+  li .t { flex: 1 1 auto; min-width: 0; }  /* one text box, so inline <strong> keeps its spaces */
+  li::before { content: "\2022"; flex: 0 0 8pt; font-size: 0.8em; line-height: 1.5; }
+  .skills { font-size: 0.9em; }
+  .skills p { margin: 0 0 1.5pt 0; }
+  .label { font-weight: 700; }
   .nb { white-space: nowrap; }
+  strong { font-weight: 700; }
 </style>
 </head>
 <body>
-<h1>{{ doc.name }}</h1>
-<p class="contact">
-  {{ ([doc.email] + ([doc.phone] if doc.phone else []) + ([doc.location] if doc.location else []))|join(" | ") }}
-  {%- for label, url in doc.links %} | {{ label }}: {{ url }}{% endfor %}
-</p>
+<header>
+  <h1>{{ doc.name }}</h1>
+  {% if doc.headline or doc.location %}
+  <p class="headline">{{ (([doc.location] if doc.location else []) + ([doc.headline] if doc.headline else []))|join(" | ") }}</p>
+  {% endif %}
+  <p class="contact">
+    {%- if doc.phone %}{{ doc.phone }}<span class="sep">|</span>{% endif -%}
+    {{ doc.email }}
+    {%- for label, url in doc.links %}<span class="sep">|</span><a href="{{ url }}">{{ label }}</a>{% endfor -%}
+  </p>
+</header>
 {% if doc.summary %}
 <h2>Summary</h2>
-<p>{{ doc.summary|nb }}</p>
+<p class="small">{{ doc.summary|bt(doc.bold_phrases) }}</p>
 {% endif %}
 {% if doc.experiences %}
 <h2>Experience</h2>
 {% for e in doc.experiences %}
 <div class="entry">
-  <p class="entry-head">{{ e.company }}</p>
-  <p class="entry-sub">{{ e.role }}{% if e.location %}, {{ e.location }}{% endif %} | {{ e.dates }}</p>
-  <ul>{% for b in e.bullets %}<li>{{ b.text|nb }}</li>{% endfor %}</ul>
+  <div class="row"><span class="l head">{{ e.company }}</span><span class="r when">{{ e.dates }}</span></div>
+  <div class="row"><span class="l role">{{ e.role }}</span>{% if e.location %}<span class="r place">{{ e.location }}</span>{% endif %}</div>
+  <ul>{% for b in e.bullets %}<li><span class="t">{{ b.text|bt(doc.bold_phrases) }}</span></li>{% endfor %}</ul>
 </div>
 {% endfor %}
 {% endif %}
@@ -45,20 +79,41 @@
 <h2>Projects</h2>
 {% for p in doc.projects %}
 <div class="entry">
-  <p class="entry-head">{{ p.name }}</p>
-  <ul>{% for b in p.bullets %}<li>{{ b.text|nb }}</li>{% endfor %}</ul>
+  <div class="row">
+    <span class="l"><span class="head">{{ p.name }}</span>{% if p.stack %}<span class="bar">|</span><span class="stack">{{ p.stack }}</span>{% endif %}</span>
+    {% if p.link_url %}<a class="r link" href="{{ p.link_url }}">{{ p.link_label or p.link_url }}</a>{% endif %}
+  </div>
+  <ul>{% for b in p.bullets %}<li><span class="t">{{ b.text|bt(doc.bold_phrases) }}</span></li>{% endfor %}</ul>
 </div>
 {% endfor %}
 {% endif %}
 {% if doc.skills %}
 <h2>Skills</h2>
+<div class="skills">
+{% if doc.skill_groups %}
+{% for label, names in doc.skill_groups %}<p><span class="label">{{ label }}:</span> {{ names|join(", ")|nb }}</p>
+{% endfor %}
+{% else %}
 <p>{{ doc.skills|join(", ")|nb }}</p>
+{% endif %}
+</div>
 {% endif %}
 {% if doc.education %}
 <h2>Education</h2>
 {% for ed in doc.education %}
-<p>{{ ed.line|nb }}{% if ed.dates %} | {{ ed.dates }}{% endif %}</p>
+<div class="entry">
+  {% if ed.institution %}
+  <div class="row"><span class="l head">{{ ed.institution }}</span>{% if ed.dates %}<span class="r when">{{ ed.dates }}</span>{% endif %}</div>
+  <div class="row"><span class="l role">{{ ed.degree }}</span>{% if ed.place %}<span class="r place">{{ ed.place }}</span>{% endif %}</div>
+  {% else %}
+  <p class="small">{{ ed.line|nb }}{% if ed.dates %} | {{ ed.dates }}{% endif %}</p>
+  {% endif %}
+</div>
 {% endfor %}
+{% endif %}
+{% if doc.achievements %}
+<h2>Achievements</h2>
+<ul>{% for a in doc.achievements %}<li><span class="t">{{ a|rich }}</span></li>{% endfor %}</ul>
 {% endif %}
 </body>
 </html>

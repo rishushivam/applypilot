@@ -96,7 +96,9 @@ def test_html_is_single_column_with_standard_headings_and_no_tables_or_images() 
         for h in ("Summary", "Experience", "Projects", "Skills", "Education")
     ]
     assert order == sorted(order)
-    assert "jane@roe.example" in html and "LinkedIn: https://linkedin.com/in/janeroe" in html
+    assert "jane@roe.example" in html
+    # links are clickable words (like the user's LaTeX resume); the URL is the href
+    assert '<a href="https://linkedin.com/in/janeroe">LinkedIn</a>' in html
 
 
 def test_html_escapes_text_so_nothing_can_inject_markup() -> None:
@@ -117,9 +119,9 @@ def test_scale_shrinks_font_and_margins() -> None:
         return float(html.split("margin: ")[1].split("mm")[0])
 
     full, small = html_for(doc(), 1.0), html_for(doc(), 0.85)
-    assert fs(full) == 10.5 and margin(full) == 14.0
-    assert fs(small) == pytest.approx(8.93, abs=0.01) and margin(small) == pytest.approx(
-        11.9, abs=0.1
+    assert fs(full) == 10.0 and margin(full) == 10.2
+    assert fs(small) == pytest.approx(8.5, abs=0.01) and margin(small) == pytest.approx(
+        8.7, abs=0.1
     )
 
 
@@ -135,8 +137,8 @@ def test_a_short_resume_fits_at_full_size_in_one_render() -> None:
 def test_it_shrinks_before_it_drops_anything() -> None:
     d = doc()
     r = FakeRenderer(
-        lines_per_page=11
-    )  # 23 lines: three pages at full size, two once shrunk to 0.9
+        lines_per_page=12
+    )  # 25 lines: three pages at full size, two once shrunk to 0.9
     fit = render_fit(d, r, max_pages=2)
     assert fit.pages == 2 and fit.scale == 0.9 and fit.dropped == []
     assert fit.doc.bullet_count() == d.bullet_count() and len(r.calls) == 3
@@ -144,7 +146,7 @@ def test_it_shrinks_before_it_drops_anything() -> None:
 
 def test_it_drops_the_last_bullets_of_the_longest_role_and_reports_them() -> None:
     d = doc()
-    r = FakeRenderer(lines_per_page=8)  # too small for 2 pages even when shrunk
+    r = FakeRenderer(lines_per_page=9)  # too small for 2 pages even when shrunk
     fit = render_fit(d, r, max_pages=2)
     assert fit.pages <= 2 and len(fit.dropped) >= 1
     assert fit.doc.bullet_count() == d.bullet_count() - len(fit.dropped)
@@ -309,7 +311,7 @@ def test_real_chrome_shrinks_or_drops_to_respect_the_page_limit(chrome_renderer:
             type(e.bullets[0])(
                 id=f"b{i}",
                 text=(
-                    "Delivered a large and detailed backend improvement with Redis and Python " * 3
+                    "Delivered a large and detailed backend improvement with Redis and Python " * 6
                 ).strip()
                 + f" {i}",
             )
@@ -345,7 +347,7 @@ def test_hyphenated_words_are_kept_in_one_piece_and_still_escaped() -> None:
     assert '<span class="nb">real-time</span>' in html
     assert "&lt;b&gt;x&lt;/b&gt;" in html and "<b>x</b>" not in html and "&amp;" in html
     assert "white-space: nowrap" in html
-    assert "3x faster" in html  # words without hyphens are untouched
+    assert "<strong>3x</strong> faster" in html  # metrics are bold; other words are untouched
 
 
 def test_real_chrome_never_splits_hyphenated_words_at_a_line_end(chrome_renderer: Any) -> None:

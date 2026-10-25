@@ -67,7 +67,7 @@ class FakeRenderer:
         marker = "--fs: "
         if marker in html:
             pt = float(html.split(marker)[1].split("pt")[0])
-            scale = pt / 10.5
+            scale = pt / 10.0
         text = html_to_text(html)
         lines = [ln for ln in text.splitlines() if ln.strip()]
         if callable(self.transform):

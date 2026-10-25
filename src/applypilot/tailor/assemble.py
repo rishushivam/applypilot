@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date
 
 from applypilot.core.config import TailorConfig
@@ -15,14 +16,26 @@ from applypilot.tailor.models import (
     TailoredResume,
 )
 
+# A quantified outcome: 16x, 99.3%, 3K, 100K+, 6,100+, 3.4x. Used only to break relevance ties.
+_METRIC = re.compile(r"(?<![\w.])\d[\d,]*(?:\.\d+)?(?:[KkMm](?![A-Za-z])|x(?![A-Za-z])|%)?\+?")
+
+
+def impact(text: str) -> int:
+    """Distinct measurable results a bullet states. Pure code; never rewrites the bullet."""
+    return len({m.group(0) for m in _METRIC.finditer(text)})
+
 
 def _pick(
     bullets: list[Bullet], prefix: str, levels: dict[str, int], cap: int, floor: int, min_keep: int
 ) -> list[Bullet]:
-    """Bullets at or above the relevance floor, best first (ties keep profile order), at most `cap`;
-    at least `min_keep` are kept even if they score lower."""
+    """Bullets at or above the relevance floor, best first, at most `cap`; at least `min_keep` are
+    kept even if they score lower. Order: relevance, then the most measurable results, then profile
+    order."""
     order = {b.id: i for i, b in enumerate(bullets)}
-    ranked = sorted(bullets, key=lambda b: (-levels.get(f"{prefix}:{b.id}", 0), order[b.id]))
+    ranked = sorted(
+        bullets,
+        key=lambda b: (-levels.get(f"{prefix}:{b.id}", 0), -impact(b.text), order[b.id]),
+    )
     chosen = [b for b in ranked if levels.get(f"{prefix}:{b.id}", 0) >= floor][:cap]
     for b in ranked:
         if len(chosen) >= min(min_keep, len(bullets)):

@@ -175,12 +175,14 @@ def test_assemble_picks_the_most_relevant_bullets_best_first_and_respects_caps()
     }
     r = assemble(PROFILE, lv, CFG, TODAY)
     ixigo = r.experiences[0]
+    # relevance first (b1, b5 are level 2); among the level-1 bullets the one with the most measurable
+    # results goes first (b2 has three, b3 and b6 one each, b4 none), then profile order
     assert [b.source_ids[0] for b in ixigo.bullets] == [
         "exp:ixigo:b1",
         "exp:ixigo:b5",
         "exp:ixigo:b2",
         "exp:ixigo:b3",
-        "exp:ixigo:b4",
+        "exp:ixigo:b6",
     ]  # cap 5, ties keep profile order
     assert all(
         b.text

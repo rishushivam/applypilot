@@ -19,6 +19,7 @@ from applypilot.llm.client import LLMClient
 from applypilot.llm.privacy import find_protected  # noqa: F401  (re-exported for tests)
 from applypilot.profile.fixed_answers import load_fixed_answers
 from applypilot.profile.schema import Profile
+from applypilot.resume.extras import load_extras
 from applypilot.resume.render import PdfRenderer, Renderer, RenderError
 from applypilot.tailor.facts import llm_visible_facts
 from applypilot.tailor.rewrite import TailorFailed
@@ -86,7 +87,12 @@ def format_result(r: TailorResult, title: str) -> str:
         "",
         "SUMMARY",
         f"  {r.tailored.summary}",
-        f"    sources: {', '.join(r.tailored.summary_source_ids)}",
+        (
+            f"    your summary variant: {r.summary_variant} (checked against {len(r.tailored.summary_source_ids)} profile facts)"
+            if r.summary_variant
+            else f"    sources: {', '.join(r.tailored.summary_source_ids)}"
+        ),
+        *[f"    note: {n}" for n in r.summary_notes],
     ]
     out.append("\nEXPERIENCE")
     for te, de in zip(r.tailored.experiences, r.document.experiences, strict=False):
@@ -158,6 +164,7 @@ def tailor(
                     s, jid, profile, cfg.tailor, today, renderer,
                     out_dir or loaded.data_dir / "resumes", chosen, decisions, llm, protected,
                     offline=offline,
+                    extras=load_extras(loaded.data_dir / "resume_extras.yaml"),
                 )  # fmt: skip
             except (TailorFailed, TailorError, RenderError) as exc:
                 typer.echo(f"Tailoring failed (job moved to needs_attention): {exc}", err=True)

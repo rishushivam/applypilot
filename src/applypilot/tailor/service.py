@@ -20,6 +20,7 @@ from applypilot.llm.decision import DecisionClient
 from applypilot.profile.schema import Profile
 from applypilot.resume.ats_check import AtsCheck, ats_check
 from applypilot.resume.document import ResumeDocument, build_document
+from applypilot.resume.extras import ResumeExtras
 from applypilot.resume.fit import render_fit
 from applypilot.resume.render import Renderer, RenderError
 from applypilot.tailor.assemble import assemble
@@ -28,6 +29,7 @@ from applypilot.tailor.offline import keyword_relevance
 from applypilot.tailor.provenance import CheckResult, check_resume
 from applypilot.tailor.rewrite import TailorFailed, rewrite_resume
 from applypilot.tailor.select import score_relevance
+from applypilot.tailor.summary import choose_summary
 
 
 class TailorError(RuntimeError):
@@ -50,6 +52,8 @@ class TailorResult(BaseModel):
     tailored: TailoredResume
     document: ResumeDocument
     integrity_flags: list[str] = []
+    summary_variant: str | None = None  # name of the user-written summary used, if any
+    summary_notes: list[str] = []  # variants that were skipped, and why
 
 
 def safe_name(job_id: str) -> str:
@@ -74,6 +78,7 @@ def tailor_job(
     llm: LLMClient | None = None,
     protected: Mapping[str, str] | None = None,
     offline: bool = False,
+    extras: ResumeExtras | None = None,
 ) -> TailorResult:
     job = session.get(Job, job_id)
     if job is None:
@@ -99,6 +104,8 @@ def tailor_job(
     cost = 0.0
     models: list[str] = []
     flags: list[str] = []
+    summary_variant: str | None = None
+    summary_notes: list[str] = []
     rejected: list[str] = []
     regenerations = 0
     try:
@@ -116,6 +123,17 @@ def tailor_job(
                     "selected content failed the provenance check", check.violations, 1
                 )
             cost, models, flags = rel.cost_usd, [rel.model], rel.integrity_flags
+            if extras is not None and extras.summaries:
+                # the user's own role-specific summary, used only if it is grounded in the profile
+                chosen = choose_summary(
+                    extras.summaries, profile, tailored, job.title, posting.description, today
+                )
+                if chosen is not None:
+                    tailored = tailored.model_copy(
+                        update={"summary": chosen.text, "summary_source_ids": chosen.source_ids}
+                    )
+                    summary_variant = chosen.name
+                    summary_notes = [f"skipped {n}: {why}" for n, why in chosen.skipped.items()]
         elif mode == "rewrite" and llm is not None:
             out = rewrite_resume(llm, profile, posting, today, cfg, protected or {}, job_id)
             tailored, check = out.resume, out.check
@@ -123,7 +141,7 @@ def tailor_job(
             regenerations, rejected = out.regenerations, out.rejected
         else:  # unreachable: the clients were validated above
             raise TailorError("no client for the chosen mode")
-        fit = render_fit(build_document(profile, tailored), renderer, cfg.max_pages)
+        fit = render_fit(build_document(profile, tailored, extras), renderer, cfg.max_pages)
         ats = ats_check(fit.pdf, fit.doc, cfg.max_pages)
         if not ats.ok:
             raise TailorError("ATS text check failed: " + "; ".join(ats.failures[:5]))
@@ -164,4 +182,5 @@ def tailor_job(
         job_id=job_id, resume_id=row.id, pdf_path=str(pdf_path), mode=mode, pages=fit.pages,
         scale=fit.scale, dropped=fit.dropped, ats=ats, check=check, regenerations=regenerations,
         cost_usd=cost, models=models, tailored=tailored, document=fit.doc, integrity_flags=flags,
+        summary_variant=summary_variant, summary_notes=summary_notes,
     )  # fmt: skip

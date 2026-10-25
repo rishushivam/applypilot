@@ -74,6 +74,9 @@ class Project(_Strict):
     id: Id
     name: Text
     description: str | None = None
+    stack: str | None = None  # "LangGraph, FastAPI": as the resume writes it, shown verbatim
+    link_label: str | None = None  # "Live"
+    link_url: str | None = None
     bullets: list[Bullet] = []
 
     @model_validator(mode="after")
@@ -89,6 +92,7 @@ class Education(_Strict):
     institution: Text
     degree: Text
     field: str | None = None
+    place: str | None = None  # "Prayagraj, India"
     start: PartialDate | None = None
     end: PartialDate | None = None
 
@@ -139,6 +143,9 @@ class Profile(_Strict):
     projects: list[Project] = []
     education: list[Education] = []
     skills: list[Skill] = []
+    # the resume's own skill groups ("Languages": [...]); they only ARRANGE the skills above
+    skill_groups: dict[str, list[str]] = {}
+    achievements: list[str] = []  # verbatim lines from the resume, shown as written
     preferences: Preferences = Preferences()
 
     @model_validator(mode="after")
@@ -153,6 +160,11 @@ class Profile(_Strict):
         names = [slug(s.name) for s in self.skills]
         if len(names) != len(set(names)):
             raise ValueError("skill names must be unique")
+        known = {s.name.lower() for s in self.skills}
+        for label, names in self.skill_groups.items():
+            for n in names:
+                if n.lower() not in known:
+                    raise ValueError(f"skill group {label!r} names {n!r}, which is not a skill")
         exp_ids = {e.id for e in self.experiences}
         proj_ids = {p.id for p in self.projects}
         for s in self.skills:

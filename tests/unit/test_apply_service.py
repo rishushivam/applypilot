@@ -714,3 +714,39 @@ def test_a_failed_prepare_is_parked_even_when_the_session_is_broken(env: dict[st
         )  # fmt: skip
     assert res.state == "needs_attention" and "network down" in (res.reason or "")
     assert app_row(env).failure_reason and "network down" in app_row(env).failure_reason  # type: ignore[operator]
+
+
+def test_a_model_call_that_records_its_cost_through_another_connection_does_not_deadlock(
+    env: dict[str, Any],
+) -> None:
+    """The cost recorder writes llm_calls on its own session; prepare must not hold a write lock."""
+    from applypilot.apply.mapper import NONE_OPTION
+    from applypilot.core.config import DecisionConfig
+    from applypilot.core.models import LLMCall
+    from applypilot.llm.decision import Answer, DecisionClient
+    from applypilot.llm.fake_decision import FakeDecisionClient
+
+    def responder(task: Any, qs: Any) -> list[Answer]:
+        with session_scope(env["factory"]) as other:  # like DbCostRecorder: another connection
+            other.add(LLMCall(job_id=JID, purpose="decision:field_map", model="m", cost_usd=0.001))
+        return [
+            Answer(
+                id=q.id,
+                kind="choice",
+                value=NONE_OPTION,
+                probabilities={NONE_OPTION: 1.0},
+                confidence=0.9,
+            )
+            for q in qs
+        ]
+
+    dc = DecisionClient(
+        DecisionConfig(backend="fallback"), fallback=FakeDecisionClient(responder=responder)
+    )
+    extra = FormField(name="q_x", label="Anything else?", type="text", required=False)
+    with session_scope(env["factory"]) as s:
+        res = service.prepare_application(
+            s, JID, profile=PROFILE, fixed=FIXED, today=TODAY, adapter=Adapter(schema([extra])),
+            open_driver=driver_factory(FakeDriver()), shots_dir=env["shots"], decisions=dc,
+        )  # fmt: skip
+    assert res.state == "awaiting_review", res.reason

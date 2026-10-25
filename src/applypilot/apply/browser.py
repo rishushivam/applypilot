@@ -9,6 +9,7 @@ reason.
 
 from __future__ import annotations
 
+import contextlib
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -26,6 +27,7 @@ from applypilot.discovery.base import Resolver, _system_resolver, is_public_addr
 if TYPE_CHECKING:
     from playwright.sync_api import (
         BrowserContext,
+        Frame,
         Locator,
         Page,
         Playwright,
@@ -36,7 +38,7 @@ if TYPE_CHECKING:
 
 BlockKind = Literal["captcha", "login", "blocked", "closed", "unexpected"]
 NAV_TIMEOUT_MS = 30_000
-ACTION_TIMEOUT_MS = 8_000
+ACTION_TIMEOUT_MS = 20_000  # the real career pages are heavy (ads, trackers): 8 s was too tight
 CONFIRM_WAIT_S = 20.0
 _SAFE_NAME = re.compile(r"^[A-Za-z0-9_.\-\[\]]{1,120}$")
 
@@ -58,6 +60,8 @@ class FillReport(BaseModel):
     observed: dict[str, str] = {}  # field name -> what the page shows (planned-blank fields too)
     failed: dict[str, str] = {}  # field name -> why it could not be filled
     missing: list[str] = []  # fields the page does not have
+    # required controls the page shows that no planned field covers: [{"name", "label"}]
+    unplanned: list[dict[str, str]] = []
 
 
 class SubmitReport(BaseModel):
@@ -124,6 +128,20 @@ _SET_GROUP_JS = """(el, wanted) => {
     .filter(i => i.name === el.name);
   items.forEach((i, n) => { if (i.checked !== wanted.includes(n)) { i.click(); } });
   return items.map(i => i.checked); }"""
+# API field name -> the id the real page uses (verified on live Greenhouse forms, 2026-10-25)
+_ALIASES = {"location": "candidate-location"}
+# visible, named form controls in a scope, with their label and whether they are marked required
+_CONTROLS_JS = """() => Array.from(document.querySelectorAll('input, select, textarea'))
+  .filter(e => e.type !== 'hidden' && e.id !== 'g-recaptcha-response' && !/recaptcha/i.test(e.name)
+               && (e.id || e.name) && e.offsetParent !== null)
+  .map(e => {
+    const by = document.getElementById((e.getAttribute('aria-labelledby') || '').split(' ')[0]);
+    const l = (e.labels && e.labels[0]) ? e.labels[0].innerText : (by ? by.innerText : '');
+    const label = l.replace(/\\s+/g, ' ').trim();
+    return {id: e.id || '', name: e.name || '', label: label, type: e.type,
+            required: e.required || e.getAttribute('aria-required') === 'true'
+                      || /\\*\\s*$/.test(label)};
+  })"""
 _OAUTH_LABEL = re.compile(r"\bwith\b|linkedin|indeed|google|\bsign\b", re.I)
 
 
@@ -177,6 +195,7 @@ class FormBrowser:
         self._ctx: BrowserContext | None = None
         self._page: Page | None = None
         self._form: Locator | None = None  # the <form> that holds the fields we filled
+        self._scope: Page | Frame | None = None  # where the form lives: the page or an iframe
 
     def __enter__(self) -> FormBrowser:
         """Start Playwright only; Chrome itself starts at the first `open`, because the address of
@@ -264,6 +283,33 @@ class FormBrowser:
             raise BrowserError("browser is not started")
         return self._page
 
+    @property
+    def scope(self) -> Page | Frame:
+        """The page, or the iframe that holds the application form (company career pages embed
+        Greenhouse's form as `job-boards.greenhouse.io/embed/job_app`)."""
+        return self._scope or self.page
+
+    def _find_scope(self, fields: list[PlannedField]) -> None:
+        """Pick the page or iframe that holds the form's fields; wait a while for a late iframe."""
+        probe = [f for f in fields if not f.blank][:8] or fields[:8]
+        for attempt in range(8):
+            for frame in [self.page.main_frame, *self.page.frames]:
+                if any(self._locate_in(frame, f) is not None for f in probe):
+                    self._scope = frame
+                    return
+            if attempt < 7:
+                self.page.wait_for_timeout(1000)
+        self._scope = None
+
+    def _decline_cookies(self) -> None:
+        """A cookie banner gets the most private answer: reject everything that is not essential."""
+        for sel in ("#onetrust-reject-all-handler", 'button:has-text("Reject all")'):
+            btn = self.page.locator(sel)
+            if btn.count() >= 1 and btn.first.is_visible():
+                btn.first.click()
+                self.page.wait_for_timeout(300)
+                return
+
     # ---- navigation and stop conditions -------------------------------------------------------
 
     def open(self, url: str) -> None:
@@ -275,7 +321,7 @@ class FormBrowser:
         if self._ctx is None:
             self._launch(self.pin_for(url))
         try:
-            resp = self.page.goto(url, wait_until="load", timeout=NAV_TIMEOUT_MS)
+            resp = self.page.goto(url, wait_until="domcontentloaded", timeout=NAV_TIMEOUT_MS)
         except Error as exc:
             if self.guard.blocked:
                 raise Blocked(
@@ -284,10 +330,12 @@ class FormBrowser:
                 ) from exc
             raise Blocked("unexpected", f"the page did not load: {str(exc)[:160]}") from exc
         status = resp.status if resp is not None else 0
+        self._scope = None
         if status in (401, 403, 429, 451, 503):
             raise Blocked("blocked", f"the site refused the request (HTTP {status})")
         if status in (404, 410):
             raise Blocked("closed", f"posting not found (HTTP {status})")
+        self._decline_cookies()
         self.check_blockers()
 
     def final_url(self) -> str:
@@ -313,7 +361,9 @@ class FormBrowser:
     # ---- locating and filling -----------------------------------------------------------------
 
     def _locate(self, f: PlannedField) -> Locator | None:
-        page = self.page
+        return self._locate_in(self.scope, f)
+
+    def _locate_in(self, scope: Page | Frame, f: PlannedField) -> Locator | None:
         selectors: list[str] = []
         if _SAFE_NAME.match(f.name):
             selectors = [
@@ -321,12 +371,14 @@ class FormBrowser:
                 f'[name="{f.name}"]',
                 f'[name="job_application[{f.name}]"]',
             ]
+            if f.name in _ALIASES:  # the API's name and the page's id differ (seen live)
+                selectors.append(f'[id="{_ALIASES[f.name]}"]')
         for sel in selectors:
-            loc = page.locator(sel)
+            loc = scope.locator(sel)
             if loc.count() >= 1:
                 return loc.first
         if f.label.strip():
-            loc = page.get_by_label(f.label.strip(), exact=True)
+            loc = scope.get_by_label(f.label.strip(), exact=True)
             if loc.count() == 1:
                 return loc.first
         return None
@@ -359,7 +411,10 @@ class FormBrowser:
         from playwright.sync_api import Error
 
         self.check_blockers()
+        self._find_scope(fields)
         self._reveal_form(fields)
+        if self._scope is None:
+            self._find_scope(fields)  # the form may only exist after the reveal click
         report = FillReport()
         located = 0
         self._form = None
@@ -373,7 +428,7 @@ class FormBrowser:
                 self._form = loc.locator("xpath=ancestor::form[1]")
             try:
                 if not f.blank:
-                    self._fill_one(loc, f, resume_path)
+                    self._fill_with_retry(loc, f, resume_path)
                 # every located field is read back, planned-blank ones too: a page default,
                 # browser autofill or a pre-ticked box would be sent without anyone approving it
                 report.observed[f.name] = self._read(loc, f)
@@ -381,8 +436,39 @@ class FormBrowser:
                 report.failed[f.name] = str(exc).splitlines()[0][:160]
         if fields and located == 0:
             raise Blocked("unexpected", "the application form was not found on the page")
+        report.unplanned = self._unplanned(fields)
         self.check_blockers()  # a challenge can appear after the form is touched
         return report
+
+    def _unplanned(self, fields: list[PlannedField]) -> list[dict[str, str]]:
+        """Required controls on the page that no planned field covers (the real forms have some the
+        API does not list, for example the phone's `country`). They are reported, never guessed."""
+        known = {f.name for f in fields} | {_ALIASES[f.name] for f in fields if f.name in _ALIASES}
+        out: list[dict[str, str]] = []
+        seen: set[str] = set()
+        try:
+            controls: list[dict[str, Any]] = self.scope.evaluate(_CONTROLS_JS)
+        except Exception:  # noqa: BLE001 - a page that is navigating just reports nothing
+            return out
+        for c in controls:
+            key = str(c["id"] or c["name"])
+            covered = {c["id"], c["name"], re.sub(r"_\d+$", "", str(c["id"]))} & known
+            if covered or not c["required"] or c["type"] in ("file", "radio", "checkbox"):
+                continue
+            if key not in seen:
+                seen.add(key)
+                out.append({"name": key, "label": str(c["label"] or key).rstrip("* ").strip()})
+        return out
+
+    def _fill_with_retry(self, loc: Locator, f: PlannedField, resume_path: Path | None) -> None:
+        """One more try when the page was merely slow (a Playwright timeout), never on a refusal."""
+        from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
+        try:
+            self._fill_one(loc, f, resume_path)
+        except PlaywrightTimeout:
+            self.page.wait_for_timeout(1500)
+            self._fill_one(loc, f, resume_path)
 
     def _kind(self, loc: Locator) -> str:
         info: dict[str, Any] = loc.evaluate(
@@ -424,7 +510,7 @@ class FormBrowser:
                 if f.type == "multi_select"
                 else [value]
             ):
-                self._fill_combobox(loc, part)
+                self._fill_combobox(loc, part, location=f.name in _ALIASES)
         elif kind == "choice":
             self._fill_choice(loc, f, value)
         else:
@@ -448,16 +534,33 @@ class FormBrowser:
             picks.append(hits[0])
         loc.evaluate(_SET_GROUP_JS, picks)
 
-    def _fill_combobox(self, loc: Locator, value: str) -> None:
+    def _fill_combobox(self, loc: Locator, value: str, location: bool = False) -> None:
+        """react-select as the real Greenhouse forms use it: focus, ArrowDown opens the menu, typing
+        filters it (location boxes fetch suggestions, so wait for them), then click the ONE option
+        whose text equals the answer. A location box takes the first suggestion that starts with
+        the answer ("Gurugram" -> "Gurugram, Haryana, India"); nothing else is ever guessed."""
         loc.click()
-        loc.fill(value[:40])
-        # only the open menu's visible listbox items; native <option> elements are not matched
-        visible = self.page.locator('[role="option"]:visible')
-        exact = visible.filter(has_text=re.compile(rf"^\s*{re.escape(value)}\s*$"))
+        loc.focus()
+        self.page.keyboard.press("ArrowDown")
+        typed = value.split(",")[0].strip() if location else value
+        self.page.keyboard.type(typed[:40], delay=25)
+        options = self.scope.locator('[role="option"]:visible')
+        for _ in range(16):  # up to 4 s for async suggestions
+            self.page.wait_for_timeout(250)
+            if options.count() > 0:
+                break
+        exact = options.filter(has_text=re.compile(rf"^\s*{re.escape(value)}\s*$"))
         if exact.count() == 1:  # one exact match only; never a partial or ambiguous pick
             exact.first.click()
-        else:
-            raise ValueError(f"no single dropdown option named {value!r}")
+            return
+        if location:  # first suggestion that starts like the answer and contains all its words
+            want = norm(value).split()
+            for i in range(options.count()):
+                got = norm(options.nth(i).inner_text()).split()
+                if got[:1] == want[:1] and set(want) <= set(got):
+                    options.nth(i).click()
+                    return
+        raise ValueError(f"no single dropdown option named {value!r}")
 
     def _read(self, loc: Locator, f: PlannedField) -> str:
         kind = self._kind(loc)
@@ -476,7 +579,10 @@ class FormBrowser:
         if kind == "combobox":
             return str(
                 loc.evaluate(
-                    "el => { const c = el.closest('[class*=\"select\"]'); if (!c) return el.value; "
+                    "el => { const c = el.closest('[class*=\"select__control\"]') "
+                    "|| el.closest('[class*=\"select__container\"]') "
+                    "|| el.closest('[class*=\"select\"]'); "
+                    "if (!c) return el.value; "
                     "const m = Array.from(c.querySelectorAll('[class*=\"multi-value__label\"]'));"
                     "if (m.length) return m.map(x => x.textContent).join('; ');"
                     "const v = c.querySelector('[class*=\"single-value\"]'); "
@@ -488,6 +594,19 @@ class FormBrowser:
     def screenshot(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         self.page.screenshot(path=str(path), full_page=True)
+
+    def _body_text(self, timeout: int = ACTION_TIMEOUT_MS) -> str:
+        """Visible text of the page and, when the form is in an iframe, of that iframe too."""
+        text = self.page.inner_text("body", timeout=timeout)[:20000]
+        if self._scope is not None and self._scope is not self.page.main_frame:
+            with contextlib.suppress(Exception):  # the frame may be navigating away
+                text += "\n" + self._scope.locator("body").inner_text(timeout=timeout)[:20000]
+        return text
+
+    def _where(self) -> str:
+        """The page URL plus the form frame's URL: either one changing means navigation."""
+        frame = self._scope.url if self._scope is not None else ""
+        return f"{self.page.url}|{frame}"
 
     # ---- the final click ----------------------------------------------------------------------
 
@@ -519,34 +638,43 @@ class FormBrowser:
                 break
         if button is None:
             raise Blocked("unexpected", "the final submit control was not found")
-        before_url = page.url
-        before_body = page.inner_text("body", timeout=ACTION_TIMEOUT_MS)[:20000]
+        before_url = self._where()
+        before_body = self._body_text()
         had_text = bool(_CONFIRM_TEXT.search(before_body))
-        had_elem = page.locator(_CONFIRM_ELEM).count() > 0
+        had_elem = self.scope.locator(_CONFIRM_ELEM).count() > 0
         button.click()
         waited = 0
         while waited < int(CONFIRM_WAIT_S * 1000):
             page.wait_for_timeout(500)
             waited += 500
             try:
-                body = page.inner_text("body", timeout=2000)[:20000]
-                url = page.url
+                body = self._body_text(2000)
+                url = self._where()
                 form_present = form.count() > 0
-                elem_now = page.locator(_CONFIRM_ELEM).count() > 0
+                elem_now = self.scope.locator(_CONFIRM_ELEM).count() > 0
             except Exception:  # noqa: BLE001, S112 - the page may be mid-navigation
                 continue
             navigated = url != before_url
             if _CONFIRM_TEXT.search(body) and (not had_text or navigated or not form_present):
                 return SubmitReport(
-                    clicked=True, confirmed=True, detail="confirmation shown", final_url=url
+                    clicked=True,
+                    confirmed=True,
+                    detail="confirmation shown",
+                    final_url=url.split("|")[0],
                 )
             if elem_now and (not had_elem or navigated or not form_present):
                 return SubmitReport(
-                    clicked=True, confirmed=True, detail="confirmation shown", final_url=url
+                    clicked=True,
+                    confirmed=True,
+                    detail="confirmation shown",
+                    final_url=url.split("|")[0],
                 )
             if navigated and re.search(r"confirm|thank|success|submitted", url, re.I):
                 return SubmitReport(
-                    clicked=True, confirmed=True, detail="confirmation page", final_url=url
+                    clicked=True,
+                    confirmed=True,
+                    detail="confirmation page",
+                    final_url=url.split("|")[0],
                 )
         return SubmitReport(
             clicked=True, confirmed=False,

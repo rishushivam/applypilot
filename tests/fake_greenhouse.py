@@ -109,12 +109,19 @@ class FakeGreenhouse:
         extra_form_html: str = "",
         extra_before_form_html: str = "",
         group_names: tuple[str, ...] = (),
+        embed: bool = False,
+        cookie_banner: bool = False,
+        location_options: tuple[str, ...] = (),
     ) -> None:
         self.payload = dict(payload)
         self.payload.update({"id": int(job_id), "title": title, "company_name": board.title()})
         self.board, self.job_id, self.title = board, job_id, title
         self.combobox_names = set(combobox_names)
         self.group_names = set(group_names)  # rendered as radio / checkbox groups
+        self.embed = embed  # the application page is a company page with the form in an iframe
+        self.cookie_banner = cookie_banner
+        self.location_options = location_options  # the page id is `candidate-location`, as live
+        self.cookie_choices: list[str] = []
         self.captcha, self.login, self.block_status = captcha, login, block_status
         self.confirm, self.submit_delay_s = confirm, submit_delay_s
         self.description_html = description_html  # raw HTML above the form (the job text)
@@ -164,7 +171,12 @@ class FakeGreenhouse:
                         ):
                             data.pop(k, None)
                     self._send(200, json.dumps(data), "application/json")
-                elif parts.path == page:
+                elif parts.path == "/cookie":
+                    owner.cookie_choices.append(parse_qs(parts.query).get("choice", [""])[0])
+                    self._send(200, "ok", "text/plain")
+                elif parts.path == f"/careers/{owner.job_id}":
+                    self._send(200, owner.render_company_page())
+                elif parts.path == page + "/embed" or (parts.path == page and not owner.embed):
                     if owner.block_status:
                         self._send(owner.block_status, "<html><body>Access denied</body></html>")
                     else:
@@ -236,7 +248,24 @@ class FakeGreenhouse:
 
     @property
     def apply_url(self) -> str:
+        if self.embed:
+            return f"{self.base_url}/careers/{self.job_id}"
         return f"{self.base_url}/{self.board}/jobs/{self.job_id}"
+
+    def render_company_page(self) -> str:
+        banner = (
+            '<div id="onetrust-banner-sdk"><p>We use cookies</p>'
+            '<button id="onetrust-accept-btn-handler" onclick="fetch(\'/cookie?choice=accept\')">Accept All</button>'
+            '<button id="onetrust-reject-all-handler" onclick="fetch(\'/cookie?choice=reject\');this.parentNode.remove()">Reject All</button></div>'
+            if self.cookie_banner
+            else ""
+        )
+        return (
+            f"<!doctype html><html><head><title>{html.escape(self.title)} - Careers</title></head><body>"
+            f"{banner}<h1>{html.escape(self.title)}</h1><p>Company career page.</p>"
+            f'<iframe id="grnhse_iframe" style="width:100%;height:1800px;border:0" '
+            f'src="/{self.board}/jobs/{self.job_id}/embed"></iframe></body></html>'
+        )
 
     # ---- page --------------------------------------------------------------------------------
 
@@ -284,6 +313,18 @@ class FakeGreenhouse:
                         f["name"] in self.combobox_names,
                         f["name"] in self.group_names,
                     )
+                    if f["name"] == "location" and self.location_options:
+                        # the live page: an async autocomplete whose input id is candidate-location
+                        control = _field_html(
+                            {
+                                "name": "candidate-location",
+                                "type": "multi_value_single_select",
+                                "values": [{"label": o, "value": o} for o in self.location_options],
+                            },
+                            label,
+                            bool(q.get("required")),
+                            True,
+                        )
                     blocks.append(
                         f'<div class="field"><label for="{html.escape(f["name"], quote=True)}">{label}</label>{control}</div>'
                     )

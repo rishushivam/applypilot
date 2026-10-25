@@ -161,6 +161,10 @@ def prepare_application(
         if not [f for f in schema.fields if f.type != "hidden"]:
             raise Blocked("unexpected", "the form has no questions we can read")
         app.form_schema = schema.model_dump_json()
+        # Commit before any model call: the cost recorder writes through its own connection, and
+        # an open write transaction here (the autoflush of this row) would make it time out with
+        # "database is locked" (found in the first live run).
+        session.commit()
         mapper = Mapper(
             profile, fixed, today, posting, resume_path, session, decisions, drafter, job_id
         )
@@ -189,6 +193,13 @@ def prepare_application(
             driver.screenshot(shot)
         pkg.screenshots = [str(shot)]
         pkg.observed = report.observed
+        for u in report.unplanned:  # required on the page but not in the form API: you answer it
+            pkg.fields.append(
+                PlannedField(
+                    name=u["name"], label=u["label"], type="text", required=True,
+                    note="on the page but not in the form's API: set it with `review --set`",
+                )
+            )  # fmt: skip
         _apply_observation(pkg, report.observed, report.failed, report.missing)
         _store(app, pkg)
         transition(session, job_id, JobState.AWAITING_REVIEW, "system", note="package ready")
@@ -273,8 +284,16 @@ def _apply_observation(
             f.flag, f.note = "red", "the page shows a different value than planned"
 
 
+LOCATION_FIELDS = ("location", "candidate-location")
+
+
 def values_match(observed: str, f: PlannedField) -> bool:
     intended = f.value or ""
+    if (
+        f.name in LOCATION_FIELDS
+    ):  # an autocomplete expands "Gurugram" to "Gurugram, Haryana, India"
+        want, got = norm(intended).split(), norm(observed).split()
+        return bool(want) and got[:1] == want[:1] and set(want) <= set(got)
     if f.type == "file":
         return norm(Path(observed).name) == norm(Path(intended).name)
     if f.type == "multi_select":
@@ -501,6 +520,7 @@ def submit(
             shot = shots_dir / safe_dir(job_id) / "dry_run.png"
             driver.screenshot(shot)
         bad = _verify(pkg, report.observed, report.failed)
+        bad += [f"{u['name']} (new required field)" for u in report.unplanned]
         detail = (
             "DRY RUN: the form matches the approved package; the final control was NOT clicked"
             if not bad
@@ -526,6 +546,7 @@ def submit(
             driver.open(pkg.apply_url)
             report = driver.fill(pkg.fields, resume)
             bad = _verify(pkg, report.observed, report.failed)
+            bad += [f"{u['name']} (new required field)" for u in report.unplanned]
             if bad:
                 raise Blocked(
                     "unexpected", "the form differs from the approved package: " + ", ".join(bad)

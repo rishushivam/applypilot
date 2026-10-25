@@ -86,9 +86,11 @@ class FakeDriver:
         confirmed: bool = True,
         click_error: BaseException | None = None,
         missing: list[str] | None = None,
+        unplanned: list[dict[str, str]] | None = None,
     ) -> None:
         self.block, self.fail, self.shown = block, fail or {}, shown or {}
         self.confirmed, self.click_error, self.missing = confirmed, click_error, missing or []
+        self.unplanned = unplanned or []
         self.events: list[str] = []
         self.resume_paths: list[Path | None] = []
         self.url = ""
@@ -117,7 +119,9 @@ class FakeDriver:
             if f.blank and f.name in self.shown:
                 observed[f.name] = self.shown[f.name]
         self.resume_paths.append(resume_path)
-        return FillReport(observed=observed, failed=self.fail, missing=self.missing)
+        return FillReport(
+            observed=observed, failed=self.fail, missing=self.missing, unplanned=self.unplanned
+        )
 
     def screenshot(self, path: Path) -> None:
         self.events.append("screenshot")

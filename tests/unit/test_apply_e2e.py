@@ -687,3 +687,102 @@ def test_nothing_is_pinned_for_literals_local_test_hosts_or_a_mixed_private_answ
     assert FormBrowser(Path("unused-profile"), resolver=v6).pin_for("https://x.example/") is None
     bad = lambda h: (_ for _ in ()).throw(OSError("nx"))  # noqa: E731
     assert FormBrowser(Path("unused-profile"), resolver=bad).pin_for("https://x.example/") is None
+
+
+# ---- go live findings: the form in an iframe, and the cookie banner ---------------------------------
+
+
+def test_a_form_embedded_in_an_iframe_is_filled_verified_and_submitted_once(
+    env: dict[str, Any],
+) -> None:
+    with FakeGreenhouse(STRIPE, embed=True, cookie_banner=True, combobox_names=COMBOS) as site:
+        point_job_at(env, site)
+        res = prepare(env, site)
+        assert res.state == "awaiting_review", res.reason
+        with session_scope(env["factory"]) as s:
+            pkg = service.load_package(service.latest_application(s, JID))  # type: ignore[arg-type]
+        assert pkg.observed["first_name"] == "Jane" and pkg.observed["resume"] == "resume.pdf"
+        assert pkg.observed["question_68935511"] == "Yes"  # a combobox inside the iframe
+        answer_the_reds(env)
+        dry = run_submit(env, dry_run=True)
+        assert "NOT clicked" in dry.detail and site.posts_received == 0
+        done = run_submit(env)
+        assert done.state == "submitted" and len(site.submissions) == 1
+        assert site.cookie_choices and set(site.cookie_choices) == {"reject"}  # never "accept"
+
+
+def test_a_confirmation_phrase_already_on_the_company_page_is_not_a_confirmation_in_an_iframe(
+    env: dict[str, Any],
+) -> None:
+    with FakeGreenhouse(STRIPE, embed=True, confirm=False, description_html=PHRASE) as site:
+        approved_with(env, site)
+        assert run_submit(env).state == "submitted_unconfirmed"
+
+
+def test_a_location_autocomplete_takes_the_first_suggestion_that_starts_with_the_answer(
+    env: dict[str, Any],
+) -> None:
+    opts = ("Gurugram, Haryana, India", "Gurugram, Uttarakhand, India", "Guru Nagar, Punjab, India")
+    with FakeGreenhouse(STRIPE, location_options=opts) as site:
+        point_job_at(env, site)
+        prepare(env, site)
+        with session_scope(env["factory"]) as s:
+            pkg = service.load_package(service.latest_application(s, JID))  # type: ignore[arg-type]
+        loc = next(f for f in pkg.fields if f.name == "location")
+        assert (
+            loc.value == "Gurugram" and loc.flag == "green"
+        )  # the page id differs: candidate-location
+        assert pkg.observed["location"] == "Gurugram, Haryana, India"
+        assert service.values_match(pkg.observed["location"], loc)
+        assert not service.values_match("Delhi, India", loc)
+
+
+def test_a_required_field_the_api_does_not_list_is_reported_and_must_be_answered(
+    env: dict[str, Any],
+) -> None:
+    country = '<div class="field"><label for="country">Country*</label><input type="text" id="country" name="country" required></div>'
+    with FakeGreenhouse(STRIPE, extra_form_html=country) as site:
+        point_job_at(env, site)
+        prepare(env, site)
+        with session_scope(env["factory"]) as s:
+            pkg = service.load_package(service.latest_application(s, JID))  # type: ignore[arg-type]
+        extra = next(f for f in pkg.fields if f.name == "country")
+        assert (
+            extra.required
+            and extra.blank
+            and extra.flag == "red"
+            and "not in the form's API" in extra.note
+        )
+        assert extra in pkg.blocking_reds()
+        with session_scope(env["factory"]) as s:
+            service.set_answer(s, JID, "country", "India +91")
+        answer_the_reds(env)
+        assert run_submit(env, dry_run=True).detail.startswith("DRY RUN: the form matches")
+        done = run_submit(env)
+        assert done.state == "submitted" and site.submissions[0]["fields"]["country"] == [
+            "India +91"
+        ]
+
+
+def test_a_new_required_field_after_approval_stops_the_submit(env: dict[str, Any]) -> None:
+    with FakeGreenhouse(STRIPE) as site:
+        approved_with(env, site)
+        site.extra_form_html = '<div class="field"><label for="surprise">Surprise*</label><input type="text" id="surprise" name="surprise" required></div>'
+        done = run_submit(env)
+        assert done.state == "needs_attention" and "surprise" in done.detail
+        assert site.posts_received == 0
+
+
+def test_location_values_match_by_words_not_by_exact_text() -> None:
+    f = PlannedField(
+        name="location",
+        label="Location",
+        type="text",
+        value="Gurugram, India",
+        source="profile",
+        flag="green",
+    )
+    assert service.values_match("Gurugram, Haryana, India", f)
+    assert not service.values_match("Guru Nagar, Punjab, India", f)  # a different first word
+    assert not service.values_match("Gurugram, Haryana", f)  # India is missing
+    assert not service.values_match("", f)

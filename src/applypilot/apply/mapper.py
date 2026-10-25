@@ -84,6 +84,30 @@ def _looks_like_instruction(p: PlannedField) -> bool:
     return bool(scan("\n".join([p.label, *(o.label for o in p.options)])).flagged)
 
 
+# Which profile values a text question may take, by what its label says. The model only chooses
+# among the values whose pattern fits the label (first live run: it filled a LinkedIn question with
+# the current employer, with confidence 0.95, when every candidate was offered for every question).
+_CANDIDATE_LABELS: dict[str, re.Pattern[str]] = {
+    k: re.compile(p, re.I)
+    for k, p in {
+        "years_experience": r"years?|experience|how long|how many",
+        "current_company": r"company|employer|firm|organi[sz]ation|where do you work|current(ly)? (work|employ)",
+        "current_title": r"title|role|position|designation|what do you do",
+        "highest_degree": r"degree|education|qualification",
+        "school": r"school|university|college|institution|alma mater",
+        "graduation_year": r"graduat|passing year|year of (completion|passing)",
+    }.items()
+}
+
+
+def candidates_for(label: str, candidates: dict[str, str]) -> dict[str, str]:
+    return {
+        k: v
+        for k, v in candidates.items()
+        if k in _CANDIDATE_LABELS and _CANDIDATE_LABELS[k].search(label)
+    }
+
+
 def _is_yes_no(options: list[FormOption]) -> bool:
     return match_option("Yes", options) is not None and match_option("No", options) is not None
 
@@ -321,11 +345,14 @@ class Mapper:
                 options = [*labels, NONE_OPTION][:255]
                 qs.append(ChoiceQuestion(id=qid, prompt=p.label, options=options))
             elif p.type == "text":
-                options = [*cands, NONE_OPTION]
+                fits = candidates_for(p.label, cands)
+                if not fits:  # nothing in the profile could answer this question: do not ask
+                    p.note = "no profile value fits this question"
+                    continue
                 qs.append(
                     ChoiceQuestion(
-                        id=qid, prompt=p.label, options=options,
-                        descriptions={k: v for k, v in cands.items()},
+                        id=qid, prompt=p.label, options=[*fits, NONE_OPTION],
+                        descriptions=dict(fits),
                     )
                 )  # fmt: skip
             else:
@@ -376,8 +403,8 @@ class Mapper:
             if _YES_NO_QUESTION.match(p.label) and flag == "green":
                 flag = "yellow"  # an unverified claim about the candidate is never green
         else:
-            if pick not in cands:
-                p.note = "the answer is not a known profile value"
+            if pick not in candidates_for(p.label, cands):  # code re-checks what it offered
+                p.note = "the answer is not a profile value that fits this question"
                 return
             value, key = cands[pick], pick
         self._fill(p, value, "mapper", flag, key, f"confidence {ans.confidence:.2f}")

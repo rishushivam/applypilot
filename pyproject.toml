@@ -21,6 +21,7 @@ dependencies = [
   "platformdirs>=4",
   "typer>=0.12",
   "openai>=1.50",
+  "uvicorn>=0.54.0",
 ]
 
 [project.scripts]

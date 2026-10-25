@@ -165,6 +165,7 @@ def apply(
             job = store_job(s, result)
             s.commit()  # the job row survives even when this command then exits non-zero
             jid = job.id
+            typer.echo(f"JOB_ID={jid}")
             warnings += [
                 f"posting text: removed instruction-like line: {x}" for x in result.integrity_flags
             ]

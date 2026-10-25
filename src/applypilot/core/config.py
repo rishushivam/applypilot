@@ -178,6 +178,33 @@ class TailorConfig(_Strict):
     description_chars: int = Field(default=6000, ge=500)
 
 
+class WebConfig(_Strict):
+    """The web app. It binds only to loopback and the Tailscale interface, never to 0.0.0.0."""
+
+    port: int = Field(default=8787, ge=1, le=65535)
+    bind: list[str] = [
+        "127.0.0.1"
+    ]  # loopback addresses and/or "tailscale" (this Mac's 100.x address)
+    allowed_hosts: list[str] = []  # extra Host names to accept, e.g. mac.tailnet-name.ts.net
+    secure_cookies: bool = True  # on: use https (`tailscale serve`) from the phone
+    session_hours: int = Field(default=12, ge=1, le=168)
+    login_max_failures: int = Field(default=5, ge=1, le=50)
+    login_window_minutes: int = Field(default=15, ge=1, le=1440)
+
+
+class TelegramConfig(_Strict):
+    enabled: bool = True  # needs TELEGRAM_BOT_TOKEN and TELEGRAM_ALLOWED_CHAT_ID in .env
+
+
+class AlertConfig(_Strict):
+    worker_stale_seconds: int = Field(
+        default=180, ge=30
+    )  # alert when the worker heartbeat is older
+    discovery_max_age_hours: int = Field(
+        default=30, ge=1
+    )  # alert when no discovery succeeded since
+
+
 class Config(_Strict):
     score_threshold: int = Field(default=70, ge=0, le=100)
     daily_apply_cap: int = Field(default=3, ge=0)  # pilot default; raise it deliberately
@@ -191,6 +218,9 @@ class Config(_Strict):
     scoring: ScoringConfig = ScoringConfig()
     tailor: TailorConfig = TailorConfig()
     paths: PathsConfig = PathsConfig()
+    web: WebConfig = WebConfig()
+    telegram: TelegramConfig = TelegramConfig()
+    alerts: AlertConfig = AlertConfig()
 
 
 class Secrets:

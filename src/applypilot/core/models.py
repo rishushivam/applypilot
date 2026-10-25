@@ -124,6 +124,11 @@ class Task(Base):
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     run_after: Mapped[str] = mapped_column(String, default=utcnow_iso)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    payload: Mapped[str] = mapped_column(Text, default="", server_default="")  # link or options
+    output: Mapped[str] = mapped_column(Text, default="", server_default="")  # last output lines
+    created_at: Mapped[str] = mapped_column(String, default=utcnow_iso, server_default="")
+    started_at: Mapped[str | None] = mapped_column(String, nullable=True)
+    finished_at: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
 class Outcome(Base):

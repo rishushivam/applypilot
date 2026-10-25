@@ -1120,3 +1120,88 @@ def test_resampled_borderline_jobs_log_one_line_per_call() -> None:
 
 def _unused(_: Any) -> None:
     return None
+
+
+# ================= C9 diagnostics: why was a job not decided? =====================================
+
+
+def _result(**kw: Any) -> Any:
+    from applypilot.scoring.scorer import DealbreakerResult, DimensionResult, ScoreResult
+
+    dims = kw.pop(
+        "dims", [("role_fit", "green", 0), ("seniority", "green", 0), ("skills", "green", 0)]
+    )
+    dbs = kw.pop("dbs", [])
+    base: dict[str, Any] = dict(
+        score=60, bucket="uncertain", reasons=[], dealbreakers=[], confidence=0.8, backend="fallback",
+        model="m", cost_usd=0.0, latency_ms=1.0,
+    )  # fmt: skip
+    base.update(kw)
+    return ScoreResult(
+        dimensions=[
+            DimensionResult(
+                name=n, level=2, label="x", position=0.6, confidence=0.7, flag=f, spread=sp
+            )
+            for n, f, sp in dims
+        ],
+        dealbreaker_details=[
+            DealbreakerResult(
+                text="d", p_true=0.3, confidence=0.7, flag="red", triggered=False, unsure=u
+            )
+            for u in dbs
+        ],
+        **base,
+    )
+
+
+def test_uncertain_causes_name_every_rule_that_fired() -> None:
+    from applypilot.scoring.scorer import uncertain_causes
+
+    assert uncertain_causes(_result(bucket="reject"), 70, 7) == []
+    assert uncertain_causes(
+        _result(dims=[("role_fit", "red", 0), ("seniority", "green", 0), ("skills", "green", 0)]),
+        70,
+        7,
+    ) == ["low confidence (red dimension)"]
+    assert uncertain_causes(
+        _result(dims=[("role_fit", "red", 2), ("seniority", "green", 0), ("skills", "green", 0)]),
+        70,
+        7,
+    ) == ["resamples disagree by 2+ levels"]
+    assert uncertain_causes(_result(dbs=[True]), 70, 7) == ["unsure dealbreaker"]
+    assert uncertain_causes(_result(score=66), 70, 7) == [
+        "score within the margin below the threshold"
+    ]
+    assert uncertain_causes(_result(integrity_flags=["x"], score=90), 70, 7) == [
+        "integrity gate flagged the posting"
+    ]
+    both = uncertain_causes(
+        _result(
+            score=66,
+            dbs=[True],
+            dims=[("role_fit", "red", 0), ("seniority", "green", 0), ("skills", "green", 0)],
+        ),
+        70,
+        7,
+    )
+    assert len(both) == 3
+    assert uncertain_causes(_result(score=40), 70, 7) == ["other"]
+
+
+def test_runner_saves_full_results_and_counts_causes_and_the_report_prints_them() -> None:
+    class Low(CountingBackend):
+        def __init__(self) -> None:
+            super().__init__()
+            self._inner = FakeDecisionClient(
+                responder=good(conf=0.5)
+            )  # red under the strict thresholds
+
+    jobs = {p.id: p for p in (post(i) for i in range(1, 4))}
+    run = run_backend(
+        "fallback", scorer_for(Low()), jobs, labels_for(jobs, ["yes", "no", "no"]), 70, 5.0
+    )
+    assert set(run.results) == set(jobs) and run.results[next(iter(jobs))].dimensions[0].spread == 0
+    assert run.uncertain_causes == {"low confidence (red dimension)": 3}
+    text = format_run(run, 70)
+    assert "why jobs were not decided" in text and "3  low confidence (red dimension)" in text
+    assert "results" in json.loads(run.model_dump_json())  # saved with the run for later diagnosis

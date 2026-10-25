@@ -44,3 +44,19 @@ Needs a saved profile (or `--use-draft`). `--max-cost` (default $1) stops a back
 
 Results are also saved as JSON in `data/evals/`. A model or backend is approved for a task (decision.jev_tasks)
 only after its eval row looks better than the fallback on agreement, cost, latency and calibration.
+
+
+## Added in step 1.8
+- `eval run --resume`: scores are cached per job in `data/evals/cache` (key = posting content hash + backend + model +
+  rubric/prompt version + profile + scoring config). `--resume` reuses them, so a run cut off by a daily cap finishes
+  the next day without paying twice. The cache is always written.
+- Provider limits: a **daily** cap stops the run with "daily cap reached, N of M scored" (exit code 4); **per-minute**
+  limits are paced (`requests_per_minute` per tier) and waited out. Error text is kept in full in the saved JSON.
+- `--record` writes nothing for a run with 0 scored jobs, marks partial runs "partial: N/M" and records the model.
+- Metrics: R-precision (k = number of yes), base rate, lift, precision@10, recall@10/20, plus the strict top-20 and a
+  "why jobs were not decided" table. Acceptance is **amendment A2** (R-precision >= 70% and lift >= 2x on a pool with
+  at least 25 yes labels); see `docs/spec_amendments.md`.
+- `eval sample --from-scores [--out FILE]`: draws from every job already scored in the database (any bucket, so the
+  base rate is honest) into `data/labels/to_label_v2.csv` with a rule-based `suggested` column. **The eval ignores
+  `suggested`**; only your `label` column counts. A labeled sheet is never overwritten, not even with `--force`.
+- `--data-dir DIR` points any command at a data folder other than `data/` next to the config file.

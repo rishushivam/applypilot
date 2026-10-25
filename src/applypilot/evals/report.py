@@ -72,6 +72,15 @@ def format_run(run: BackendRun, threshold: int) -> str:
         f"cost: ${m.cost_total:.4f} total, ${_num(m.cost_per_job, '.5f')} per scored job; paid this run ${run.spent_usd:.4f}",
         f"latency per job: p50 {_num(m.latency_p50_ms, '.0f')} ms, p95 {_num(m.latency_p95_ms, '.0f')} ms",
         f"fell back to the LLM backend on {m.fell_back} job(s)",
+        *(
+            ["why jobs were not decided (a job can have several causes):"]
+            + [
+                f"   {n:3d}  {why}"
+                for why, n in sorted(run.uncertain_causes.items(), key=lambda kv: -kv[1])
+            ]
+            if run.uncertain_causes
+            else []
+        ),
         "calibration (decision confidence -> accuracy of the score>=threshold call):",
     ]
     for b in m.calibration:

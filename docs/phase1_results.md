@@ -49,3 +49,14 @@ Agreement with the user's judgment is NOT measured: it needs the user's labels o
 
 ## Open
 User labels for Run C (or a v2 sample), A2 approval, Groq billing decision, Gemini key tier, the step 1.8 fixes.
+
+
+## Step 1.8 close-out (2026-10-25): what changed after these results
+Offline only; no live LLM calls and no live eval were run (gate 3 deferred). Details: `docs/scoring.md` (C9 diagnosis and
+proposal), `docs/eval.md`, `docs/spec_amendments.md` (A2), `docs/assumptions.md` (P1-A6 to P1-A9).
+- Eval robustness: daily-cap stop, per-minute pacing and waits, `--resume` cache, honest `--record`, R-precision and lift.
+- Real targets are active; the v2 label sheet is drawn with `eval sample --from-scores`.
+- Safety: HTTP client pinned to ATS hosts and public addresses; hidden text (TAG characters, bidi isolates, hidden HTML)
+  is stripped and decoded by the gate.
+- Findings to act on after v2 labels exist: confidence thresholds sit above the model's range, scores clump at 60, and
+  the seniority dimension penalises the senior roles the user wants.

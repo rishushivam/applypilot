@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable
 
 from pydantic import BaseModel
@@ -13,7 +14,7 @@ from applypilot.evals.labels import LabeledJob
 from applypilot.evals.metrics import EvalRow, Metrics, compute_metrics
 from applypilot.llm.client import DailyCapReached
 from applypilot.llm.decision import DecisionError
-from applypilot.scoring.scorer import JobScorer
+from applypilot.scoring.scorer import JobScorer, ScoreResult, uncertain_causes
 
 
 class BackendRun(BaseModel):
@@ -28,6 +29,8 @@ class BackendRun(BaseModel):
     total_labeled: int = 0
     cached: int = 0  # rows reused from the cache (not paid for in this run)
     spent_usd: float = 0.0  # what THIS run paid
+    uncertain_causes: dict[str, int] = {}  # why jobs were not decided (a job can count in several)
+    results: dict[str, ScoreResult] = {}  # full per-job detail, for diagnosis
 
 
 def run_backend(
@@ -49,6 +52,8 @@ def run_backend(
     models: set[str] = set()
     spent = 0.0
     cached = 0
+    results: dict[str, ScoreResult] = {}
+    causes: Counter[str] = Counter()
     stopped = False
     daily = ""
     todo = [lb for lb in labels if lb.job_id in jobs]
@@ -78,6 +83,8 @@ def run_backend(
             if cache and key:
                 cache.put(key, r)
         models.add(r.model)
+        results[lb.job_id] = r
+        causes.update(uncertain_causes(r, threshold, scorer.margin))
         rows.append(
             EvalRow(
                 job_id=lb.job_id,
@@ -107,4 +114,6 @@ def run_backend(
         total_labeled=len(labels),
         cached=cached,
         spent_usd=spent,
+        uncertain_causes=dict(causes),
+        results=results,
     )

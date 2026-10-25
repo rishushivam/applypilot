@@ -89,6 +89,7 @@ class DimensionResult(BaseModel):
     position: float  # 0..1
     confidence: float
     flag: str
+    spread: int = 0  # levels between the highest and lowest of the resamples (0 = they agree)
 
 
 class DealbreakerResult(BaseModel):
@@ -123,6 +124,24 @@ def weighted_score(positions: dict[str, Fraction], weights: dict[str, float]) ->
     total = sum(w.values())
     value = sum(w[k] * positions[k] for k in w) / total
     return int(floor(value * 100 + Fraction(1, 2)))
+
+
+def uncertain_causes(r: ScoreResult, threshold: int, margin: int) -> list[str]:
+    """Every rule that pushed a job into `uncertain` (a job can have several). Diagnostic only."""
+    if r.bucket != "uncertain":
+        return []
+    causes: list[str] = []
+    if r.integrity_flags:
+        causes.append("integrity gate flagged the posting")
+    if any(d.flag == "red" and d.spread >= 2 for d in r.dimensions):
+        causes.append("resamples disagree by 2+ levels")
+    if any(d.flag == "red" and d.spread < 2 for d in r.dimensions):
+        causes.append("low confidence (red dimension)")
+    if any(d.unsure for d in r.dealbreaker_details):
+        causes.append("unsure dealbreaker")
+    if threshold - margin <= r.score < threshold:
+        causes.append("score within the margin below the threshold")
+    return causes or ["other"]
 
 
 def decide_bucket(
@@ -182,6 +201,7 @@ class JobScorer:
         self._decisions = decisions
         self._cfg = cfg
         self._threshold = threshold
+        self.margin = cfg.uncertain_margin
         self._summary = profile_summary(profile, today or date.today())
         self._dealbreakers = profile.preferences.dealbreakers[:MAX_DEALBREAKERS]
         qs: list[Question] = [

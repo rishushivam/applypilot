@@ -26,7 +26,7 @@ Preview models (Qwen 3.8-27B, Meta Muse Spark Open) may be discontinued; not use
 - The page lists only free-tier numbers for gpt-oss-120b: **30 RPM, 1K RPD, 8K TPM, 200K TPD**. Numbers for
   gpt-oss-20b and for paid tiers were not on the page; check your org's limits page.
 - Practical effect on the free tier: a scoring call is ~800-1,500 input tokens, so about 5-10 jobs per minute
-  and roughly 100+ jobs per day before the 200K token/day cap. `scoring.max_description_chars` (default 6,000)
+  and about 80 jobs per day before the 200K tokens/day cap (see "Verified limits" below). `scoring.max_description_chars` (default 6,000)
   keeps each call small. Cached tokens do not count toward limits.
 
 ## Data terms (docs/your-data)
@@ -39,7 +39,9 @@ Preview models (Qwen 3.8-27B, Meta Muse Spark Open) may be discontinued; not use
   training; that is not verified here.
 - **Recommendation:** enable ZDR in Data Controls before sending resume or profile text (the profile parser
   sends your whole resume). The decision tier sends only a minimal profile summary and the job text; FixedAnswers
-  and contact details are never sent (blocked in code by `DecisionClient(forbidden=...)`).
+  and contact details are never sent **by the decision tier** (scoring, field mapping): that is blocked in code by
+  `DecisionClient(forbidden=...)`. The **profile parse sends the whole resume**, including name, email and phone, to
+  the parse-tier provider.
 
 ## LIVE smoke test (same decision question set, 3 questions, ~800 input tokens)
 | Model | structured | reasoning_effort | latency | output tokens | picks |
@@ -64,7 +66,7 @@ falls back to pypdf with a logged warning.
 Scoring took 2 min 28 s for 12 jobs: about 17-19 s per job, versus 0.5-1.2 s in the small smoke test. The delay is
 the per-minute token limit (TPM): the OpenAI SDK sleeps on `retry-after` and retries. Cost was ~$0.00022 per job
 (about $0.04 for all 191 filtered jobs), so the limit, not money, is the bottleneck:
-- A full daily run of ~200 jobs takes roughly an hour on the free tier. Options: a paid/developer tier, a smaller
+- The free tier's daily cap allows about 80 scored jobs a day, so a 190-job run does not fit in one day. Options: a paid/developer tier, a smaller
   `scoring.max_description_chars`, or a tighter rule filter (locations and roles in `data/targets.yaml`).
 - Latency in `eval run` includes these waits, so it overstates real model latency. Judge speed from the
   single-call smoke test numbers above, or run the eval on a tier without the limit.
@@ -85,3 +87,16 @@ the per-minute token limit (TPM): the OpenAI SDK sleeps on `retry-after` and ret
   generation) and could not be reproduced. A provider format error now retries once in prompt-only JSON mode.
 - Data terms re-read on console.groq.com/docs/your-data: unchanged from above (no retention by default, 30-day
   troubleshooting logs with opt-out, ZDR self-serve, nothing explicit about training).
+
+
+## Verified limits (supersedes the older estimates above)
+Source: live response headers and 429 messages on our key, 2026-10-25, plus the official models and rate-limits pages.
+- **gpt-oss-20b and gpt-oss-120b, free tier, each model separately: 200,000 tokens per day, 1,000 requests per day,
+  8,000 tokens per minute, all per organization.** (Developer plan per the models page: 250K tokens/minute, 1K
+  requests/minute.)
+- At the measured ~2.4K tokens per scoring call the daily cap allows **about 80 jobs a day per model** (a borderline
+  job resampled 3x costs about 3x the tokens). The claim "~190 jobs in an hour" in earlier notes was wrong; the daily
+  cap, not the minute cap, is what stops a full run.
+- A daily-cap 429 ("tokens per day (TPD)") is detected and stops the run at once ("daily cap reached, N of M scored");
+  `eval run --resume` finishes the rest the next day without paying twice. Per-minute 429s are paced and waited out
+  (`requests_per_minute`, `rate_limit_waits`).

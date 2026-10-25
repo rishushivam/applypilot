@@ -37,3 +37,34 @@ def test_unknown_target_rejected() -> None:
 def test_run_is_not_available_until_phase_4() -> None:
     result = runner.invoke(app, ["run"])
     assert result.exit_code == 2
+
+
+def test_check_warns_when_poppler_is_missing_but_still_runs(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    import shutil
+
+    from applypilot import cli
+
+    ran: list[str] = []
+    monkeypatch.setattr(cli, "_run", lambda name: ran.append(name))
+    monkeypatch.setattr(shutil, "which", lambda _n: None)
+    r = runner.invoke(app, ["check"])
+    assert r.exit_code == 0 and ran == ["check"]  # a warning, never a failure
+    assert "pdftotext" in r.output and "Install it with" in r.output
+    monkeypatch.setattr(shutil, "which", lambda _n: "/usr/bin/pdftotext")
+    assert "WARNING" not in runner.invoke(app, ["check"]).output
+
+
+def test_poppler_hint_per_os(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    import platform
+    import shutil
+
+    from applypilot.cli import poppler_warning
+
+    monkeypatch.setattr(shutil, "which", lambda _n: None)
+    for system, expect in (
+        ("Darwin", "brew install poppler"),
+        ("Linux", "poppler-utils"),
+        ("Windows", "choco install poppler"),
+    ):
+        monkeypatch.setattr(platform, "system", lambda s=system: s)
+        assert expect in (poppler_warning() or "")

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import platform
+import shutil
 import subprocess  # noqa: S404
 import sys
 from pathlib import Path
@@ -70,9 +71,30 @@ def _run(name: str) -> None:
             raise typer.Exit(code)
 
 
+POPPLER_HINT = {
+    "Darwin": "brew install poppler",
+    "Linux": "sudo apt-get install poppler-utils   (Fedora: sudo dnf install poppler-utils)",
+    "Windows": "choco install poppler   (or: scoop install poppler)",
+}
+
+
+def poppler_warning() -> str | None:
+    """pdftotext keeps word spaces that pypdf drops; without it resume parsing silently degrades."""
+    if shutil.which("pdftotext") is not None:
+        return None
+    hint = POPPLER_HINT.get(platform.system(), "install Poppler and put pdftotext on PATH")
+    return (
+        "WARNING: pdftotext (Poppler) is not installed. Resume PDFs fall back to pypdf, which can "
+        f"merge words and degrade the profile draft. Install it with: {hint}"
+    )
+
+
 @app.command()
 def check() -> None:
-    """ruff + mypy + pytest (excluding live tests)."""
+    """ruff + mypy + pytest (excluding live tests). Also warns about missing system tools."""
+    warning = poppler_warning()
+    if warning:
+        typer.echo(warning, err=True)
     _run("check")
 
 

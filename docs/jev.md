@@ -34,3 +34,8 @@ number or true/false with a confidence, and code builds the probabilities.
 ## Still unverified (verify before approving any task for Jev)
 Approval status of our waitlist request, data-retention terms, rate limits, latency from India, gateway request
 formats, and accuracy/calibration on our own data (`applypilot eval run --backend both`).
+
+
+## Correction (step 1.8): which limit is which
+**255 is the limit for Choice options only.** A Score question takes **2 to 10 levels** (the scorer's rubrics have 4).
+`MAX_OPTIONS = 255` and `MAX_RUBRIC = 10` in `llm/decision.py` enforce both, with tests.

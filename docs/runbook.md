@@ -23,3 +23,13 @@
 ## Decision backend
 The system runs with no Jev key (fallback only). To try Jev later: put `JEV_API_KEY` in `.env`, add approved
 tasks to `decision.jev_tasks`, optionally set `decision.shadow_mode: true` to compare answers in the logs.
+
+
+## Poppler (`pdftotext`): needed for clean resume text
+Without it the PDF parser falls back to pypdf, which merges words ("bookings16x") and degrades the profile draft.
+`applypilot check` warns when it is missing.
+- macOS: `brew install poppler`
+- Debian/Ubuntu: `sudo apt-get install poppler-utils`
+- Fedora: `sudo dnf install poppler-utils`
+- Windows: `choco install poppler` or `scoop install poppler`, then make sure `pdftotext.exe` is on PATH.
+Check: `pdftotext -v`.

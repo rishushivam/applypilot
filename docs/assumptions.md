@@ -71,11 +71,43 @@ confirms them.
   adapter was found. `docs/jev.md`.
 - Decision state is capped at 24,000 tokens on the basis of a 32k Jev context. Gateway request
   formats are unverified and no Jev call has been made live. `docs/jev.md`.
-- Groq free-tier throughput and daily token limits for the 20b model are unverified. At the
-  measured ~2.4K tokens per job a 200K tokens/day cap would allow about 84 jobs a day.
-  `docs/groq.md`.
+- Groq free-tier limits are now verified from live headers: 200K tokens/day, 1,000 requests/day and
+  8K tokens/minute per model per organization, so about 80 jobs a day. `docs/groq.md`.
 - Spend cap $2 a day, score threshold 70, application cap 15 a day: your answers, kept as
   config values.
+
+## Step 1.8 (2026-10-25)
+
+### P1-A6: the only acceptance-relevant eval so far ran on gpt-oss-120b, partially
+- **Assumed / recorded:** Run A scored 28 of 50 jobs on `openai/gpt-oss-120b` (not the 20b score-tier model in the
+  preset) before Groq's 200K tokens/day cap stopped it. Its row in `docs/eval_results.md` is partial and is not an
+  acceptance result. Nothing was scored on `gpt-oss-20b` in an eval.
+- Status: open until a full run exists on the model actually configured.
+
+### P1-A7: Gemini preset models
+- **Assumed:** `config.gemini.example.yaml` points every tier at `gemini-3.5-flash-lite`, the only Gemini model
+  live-tested here. `gemini-2.5-flash-lite` returned 404 for a new account; 2.5 models in general are assumed
+  unavailable to new users. `gemini-3.8-flash` was too slow in a probe. No Gemini model has passed a tier eval, and
+  tailor/agent/parse on it are untested. `requests_per_minute: 10` in the preset is a guess for the free tier.
+- Privacy: free-tier Gemini may use content to improve Google products; a billing-linked key is assumed for real data.
+- Status: open. `docs/gemini.md`.
+
+### P1-A8: the active targets file was switched
+- **Done:** `data/targets.yaml` now holds the 12 India-hiring boards from `targets.proposed.yaml` (the old template
+  file is saved as `targets.backup-20261025.yaml`). Seniority junior/mid/senior; excluded keywords clearance, unpaid.
+- **Deviation from the brief, on purpose:** "intern", "new grad" and "early career" are in the new
+  `excluded_title_keywords` (title only), not in `excluded_keywords` (title and description). Measured on 90 jobs that
+  passed role and seniority: description-wide matching dropped 4 extra jobs, including Stripe "Backend/API Engineer,
+  Money as a Service" (its text says "if you are an intern or new grad, do not apply here") and the "Early Career"
+  roles, while title-only still removes every "New Grad" title. "Early career" was added because those titles
+  otherwise count as junior and pass.
+- **Consequence:** the 50-job label set (`to_label.csv`) came from the template boards, not these targets. The next
+  label set should come from `eval sample --from-scores` after `discover` and `score` on the real targets.
+- Status: open until the user confirms the title-only choice.
+
+### P1-A9: amendment A2 is applied in code but still pending approval
+- `docs/spec_amendments.md` A2 (R-precision >= 70% and lift >= 2x on >= 25 yes labels) drives the verdict line and
+  exit code 3 of `eval run`. It replaces the unreachable top-20 criterion for the current labels. Status: open.
 
 ## Resolved
 - Spec open question "Ashby's submit endpoint usable by third parties": no. See

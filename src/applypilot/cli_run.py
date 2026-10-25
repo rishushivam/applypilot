@@ -1,0 +1,97 @@
+"""`applypilot run`, `web-password` and `gen-secret`."""
+
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+
+import typer
+
+from applypilot.cli_common import ConfigOpt, DataDirOpt, load, session_factory
+from applypilot.core.config import ConfigError
+from applypilot.runner_main import (
+    AlreadyRunning,
+    Services,
+    acquire_lock,
+    serve,
+    startup_reconcile,
+)
+from applypilot.telegram_bot import TelegramRuntime
+from applypilot.web.security import SecurityError, hash_password, new_secret
+
+
+def run(
+    no_telegram: bool = typer.Option(False, "--no-telegram", help="Do not start the Telegram bot"),
+    config: Path = ConfigOpt,
+    data_dir: Path | None = DataDirOpt,
+) -> None:
+    """Start the web app, worker, daily scheduler, Telegram bot and alerts (one instance)."""
+    loaded = load(config, data_dir)
+    try:
+        lock = acquire_lock(loaded.data_dir)
+    except AlreadyRunning as exc:
+        typer.echo(f"Refused: {exc}", err=True)
+        raise typer.Exit(2) from exc
+    factory = session_factory(loaded)
+    try:
+        services = Services(loaded, factory, config.resolve())
+        services.web_deps()  # fail loudly now: missing secrets, a bind address that is not allowed
+    except (ConfigError, SecurityError) as exc:
+        lock.close()
+        typer.echo(f"Cannot start: {exc}", err=True)
+        typer.echo(
+            "Set WEB_PASSWORD_HASH (`applypilot web-password`) and SESSION_SECRET (`applypilot gen-secret`) in .env.",
+            err=True,
+        )
+        raise typer.Exit(2) from exc
+    jobs, task_ids = startup_reconcile(factory)
+    for jid in jobs:
+        typer.echo(
+            f"NOTE: {jid} was in flight when the last run stopped; it is now needs_attention.",
+            err=True,
+        )
+    telegram = None
+    token = loaded.secrets.get("TELEGRAM_BOT_TOKEN")
+    chat = loaded.secrets.get("TELEGRAM_ALLOWED_CHAT_ID")
+    if loaded.config.telegram.enabled and not no_telegram:
+        if token and chat:
+            telegram = TelegramRuntime(
+                token.get_secret_value(), chat.get_secret_value(), factory, loaded.data_dir
+            )
+        else:
+            typer.echo(
+                "Telegram is off: set TELEGRAM_BOT_TOKEN and TELEGRAM_ALLOWED_CHAT_ID in .env.",
+                err=True,
+            )
+    typer.echo(
+        f"ApplyPilot is running: http://{services.binds[0]}:{loaded.config.web.port}  "
+        f"(binds: {', '.join(services.binds)}; dry_run={loaded.config.dry_run}; "
+        f"telegram={'on' if telegram else 'off'}). Ctrl-C to stop."
+    )
+    try:
+        asyncio.run(serve(services, telegram))
+    finally:
+        lock.close()
+    _ = task_ids
+
+
+def web_password() -> None:
+    """Make the hash for WEB_PASSWORD_HASH. The password is typed here, never stored; paste the line into .env."""
+    pw = typer.prompt("New web password (12+ characters)", hide_input=True)
+    if pw != typer.prompt("Again", hide_input=True):
+        typer.echo("They differ. Nothing made.", err=True)
+        raise typer.Exit(2)
+    try:
+        typer.echo(
+            "Add this line to .env (keep the quotes):\n\nWEB_PASSWORD_HASH='"
+            + hash_password(pw)
+            + "'"
+        )
+    except SecurityError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(2) from exc
+
+
+def gen_secret() -> None:
+    """Make a random SESSION_SECRET. Paste the line into .env."""
+    typer.echo("Add this line to .env:\n\nSESSION_SECRET=" + new_secret())

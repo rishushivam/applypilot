@@ -174,6 +174,16 @@ lift and the gain in points, so a number is never read without its ceiling. The 
 The thresholds above were fixed from the arithmetic of the pool, before the v2 re-measure was run. No scoring
 threshold, rubric or weight was changed to meet them.
 
+## A6 (2026-10-25): Phase 4 decisions
+- Sessions, password hashing and CSRF use the standard library (scrypt, HMAC), not extra packages.
+- The worker runs the CLI in a child process per task instead of calling the pipeline in-process: one code path for
+  all safety checks, and a crashing browser cannot take the app down. A submit task is never retried.
+- `tasks` gained `payload`, `output`, `created_at`, `started_at`, `finished_at` (migration 0004).
+- The web app can queue a dry run or a live send but cannot change `dry_run`, the caps or the live confirmation.
+- Telegram approves but does not send; sending is a separate, explicit web action.
+- Phone access is `tailscale serve` to a loopback-only app (https); a direct Tailscale-address bind is allowed but
+  needs plain-http cookies and is documented as weaker.
+
 ## A5 (2026-10-25): approved jobs can leave, and the pilot's switches
 Adds two user-only edges to section 3.3: `approved -> awaiting_review` (un-approve) and `approved -> skipped`.
 Adds `data/PAUSED` (emergency stop honoured by `apply`/`submit`), `data/.live_confirmed` (one-time typed

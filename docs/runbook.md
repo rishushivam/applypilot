@@ -18,7 +18,7 @@
 - [ ] No sleep on power: `sudo pmset -c sleep 0` (or leave `uv run applypilot keep-awake` running)
 - [ ] Dedicated Chrome profile at `data/chrome-profile/` (log into job sites there once; never your everyday profile)
 - [ ] Service file generated: `uv run applypilot install-service` (written to `data/service/`, never auto-loaded;
-      do not load it before Phase 4, `run` does not exist yet)
+      `run` now exists: it needs WEB_PASSWORD_HASH and SESSION_SECRET in .env, see docs/web.md)
 
 ## Decision backend
 The system runs with no Jev key (fallback only). To try Jev later: put `JEV_API_KEY` in `.env`, add approved

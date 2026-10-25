@@ -16,6 +16,7 @@ from applypilot.cli_common import DataDirOpt
 from applypilot.cli_common import load as load_shared
 from applypilot.cli_common import session_factory as session_factory_shared
 from applypilot.cli_pipeline import daily, discover, eval_app, refilter, score, shortlist
+from applypilot.cli_run import gen_secret, run, web_password
 from applypilot.cli_safety import confirm_live, pause, resume
 from applypilot.cli_tailor import tailor, tailor_eval
 from applypilot.core.config import LoadedConfig, load_config
@@ -57,6 +58,10 @@ GATED_MODULES = (
     "applypilot.apply.models",
     "applypilot.apply.mapper",
     "applypilot.intake.link",
+    "applypilot.web.security",
+    "applypilot.web.app",
+    "applypilot.worker.tasks",
+    "applypilot.worker.alerts",
 )
 _COV = [*(f"--cov={m}" for m in GATED_MODULES), "--cov-report=term-missing", "--cov-fail-under=95"]
 
@@ -168,13 +173,6 @@ def fmt() -> None:
     _run("fmt")
 
 
-@app.command()
-def run() -> None:
-    """Start api + worker (arrives in Phase 4)."""
-    typer.echo("`run` is not available yet: api and worker land in Phase 4.", err=True)
-    raise typer.Exit(2)
-
-
 profile_app = typer.Typer(no_args_is_help=True, help="Parse, review and save your profile.")
 app.add_typer(profile_app, name="profile")
 for _fn in (
@@ -195,6 +193,9 @@ for _fn in (
 app.command("tailor-eval")(tailor_eval)
 app.command("confirm-live")(confirm_live)
 app.command("mark-wrong")(mark_wrong)
+app.command("run")(run)
+app.command("web-password")(web_password)
+app.command("gen-secret")(gen_secret)
 app.add_typer(eval_app, name="eval")
 
 ConfigOpt = ConfigOptShared

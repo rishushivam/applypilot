@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block body %}
+<section class="grid">
+  <div class="card"><h2>Needs your review</h2>
+    {% for j in waiting %}<p><a href="/review/{{ j.id }}">{{ j.company }}: {{ j.title }}</a></p>{% else %}<p class="muted">Nothing waiting.</p>{% endfor %}
+    {% if approved %}<h3>Approved, not sent</h3>{% for j in approved %}<p><a href="/review/{{ j.id }}">{{ j.company }}: {{ j.title }}</a></p>{% endfor %}{% endif %}
+  </div>
+  <div class="card"><h2>Needs attention</h2>
+    {% for j in attention %}<p><a href="/manual">{{ j.company }}: {{ j.title }}</a> <span class="tag">{{ j.state }}</span></p>{% else %}<p class="muted">Nothing.</p>{% endfor %}
+  </div>
+  <div class="card"><h2>Status</h2>
+    <p>Worker: {% if worker_age is none %}<b class="err">not running</b>{% elif worker_age < 180 %}alive ({{ worker_age|int }}s ago){% else %}<b class="err">stale ({{ worker_age|int }}s)</b>{% endif %}</p>
+    <p>Queue: {{ pending }} task(s)</p>
+    <p>Last discovery: {{ last_discovery or 'never' }}</p>
+    <p>Spend today: ${{ '%.3f'|format(spent) }} of ${{ '%.2f'|format(cap) }}</p>
+    <p>Sending: {% if dry_run %}dry run only{% else %}<b>live</b>{% endif %}; cap {{ apply_cap }} a day</p>
+  </div>
+  <div class="card"><h2>Jobs by state</h2>
+    {% for state, n in counts|dictsort %}<p><a href="/jobs?state={{ state }}">{{ state }}</a> <b>{{ n }}</b></p>{% endfor %}
+  </div>
+</section>
+{% endblock %}

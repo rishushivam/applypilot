@@ -169,3 +169,15 @@ A question naming a country outside the list (and a job location likewise) canno
 Time spent thinking before the first `review` is not counted, and a package looked at, left, and approved a day later counts the whole gap. Status: open.
 ### P3-A9: the pilot cap counts attempts, default 3
 Changed from 15 by the step-3.5 instruction; your own config.yaml keeps its value until you edit it. Status: open.
+
+## Phase 4 (web, worker, Telegram)
+### P4-A1: Telegram approves, the web app sends
+An Approve button moves the job to `approved`; the Send button on the web page (with its own confirmations) queues the submit. Say if you want Send in Telegram too. Status: open.
+### P4-A2: the session lasts 12 hours and the login limit is 5 failures per 15 minutes
+Configurable under `web:`. Status: open.
+### P4-A3: phone access through `tailscale serve` (https), the app stays on loopback
+Needs your Tailscale name in `web.allowed_hosts`. Status: open, needs your setup.
+### P4-A4: icons are generated placeholders
+A blue circle with a check mark, made by code. Replace `web/static/icon-*.png` if you want your own. Status: open.
+### P4-A5: the alert thresholds
+Worker silent 180 s, no discovery for 30 h. Status: open.

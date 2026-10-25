@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Costs{% endblock %}
+{% block body %}
+<div class="card"><h1>Costs</h1>
+<p>Today: <b>${{ '%.4f'|format(today) }}</b> of ${{ '%.2f'|format(cap) }}</p>
+<h2>By day</h2>{% for day, n, c in days %}<p>{{ day }}: {{ n }} calls, ${{ '%.4f'|format(c or 0) }}</p>{% else %}<p class="muted">No model calls yet.</p>{% endfor %}
+<h2>By purpose</h2>{% for p, n, c in purposes %}<p>{{ p }}: {{ n }} calls, ${{ '%.4f'|format(c or 0) }}</p>{% endfor %}
+</div>
+{% endblock %}

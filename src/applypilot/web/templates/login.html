@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block body %}
+<form method="post" action="/login" class="card narrow">
+  <h1>ApplyPilot</h1>
+  {% if error %}<p class="err">{{ error }}</p>{% endif %}
+  <input type="hidden" name="next" value="{{ nxt }}">
+  <label>Password<input type="password" name="password" autocomplete="current-password" autofocus required></label>
+  <button class="primary" type="submit">Sign in</button>
+</form>
+{% endblock %}

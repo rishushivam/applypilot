@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Add a link{% endblock %}
+{% block body %}
+<form method="post" action="/links" class="card">
+  <h1>Add a job link</h1>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Link<input type="url" name="url" placeholder="https://boards.greenhouse.io/..." inputmode="url" required></label>
+  <button class="primary" type="submit">Prepare application</button>
+  <p class="muted">It is fetched safely, scored (advisory), tailored and filled. Nothing is sent: you review it first.</p>
+</form>
+<div class="card"><h2>Recent</h2>
+{% for t in recent %}<p><span class="tag">{{ t.state }}</span> {{ t.payload or t.job_id }}{% if t.error %}<br><small class="muted">{{ t.error }}</small>{% endif %}</p>{% else %}<p class="muted">None yet.</p>{% endfor %}
+</div>
+{% endblock %}

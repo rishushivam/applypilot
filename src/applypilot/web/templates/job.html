@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ job.title }}{% endblock %}
+{% block body %}
+<div class="card"><h1>{{ job.company }}: {{ job.title }}</h1>
+<p><span class="tag">{{ job.state }}</span> {{ job.ats }} &middot; {{ job.location }}</p>
+{% if failure %}<p class="err">{{ failure }}</p>{% endif %}
+<p><a href="{{ job.apply_url or job.url }}" rel="noopener noreferrer" target="_blank">Open the posting</a>
+{% if job.state in ('awaiting_review', 'approved') %} &middot; <a href="/review/{{ job.id }}">Review</a>{% endif %}</p>
+<h3>History</h3>
+{% for e in events %}<p><small>{{ e.at }}</small> {{ e.from_state or 'start' }} &rarr; {{ e.to_state }}{% if e.note %}<br><small class="muted">{{ e.note }}</small>{% endif %}</p>{% endfor %}
+</div>
+{% endblock %}

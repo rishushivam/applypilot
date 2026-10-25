@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block body %}
+<div class="card"><h1>Settings</h1>
+<p>Sending: {% if cfg.dry_run %}<b>dry run only</b>{% else %}<b>live</b> ({{ 'confirmed' if live_ok else 'NOT confirmed' }}){% endif %}</p>
+<p>Daily application cap: {{ cfg.daily_apply_cap }} &middot; spend cap ${{ '%.2f'|format(cfg.daily_spend_cap_usd) }} &middot; score threshold {{ cfg.score_threshold }}</p>
+<p class="muted">These live in config.yaml and cannot be changed from the web app. Turning live sending on needs <code>dry_run: false</code> and <code>applypilot confirm-live</code> on the Mac.</p>
+<h2>Emergency stop</h2>
+{% if pause %}<p class="warn">{{ pause }}</p>
+<form method="post" action="/settings/pause"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="resume"><button class="primary" type="submit">Resume</button></form>
+{% else %}<form method="post" action="/settings/pause"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="reason" value="paused from the web app"><button type="submit">Pause everything</button></form>{% endif %}
+<h2>Session</h2>
+<form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Sign out</button></form>
+</div>
+{% endblock %}

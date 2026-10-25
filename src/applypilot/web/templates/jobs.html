@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Jobs{% endblock %}
+{% block body %}
+<div class="card"><h1>Jobs{% if state %}: {{ state }}{% endif %}</h1>
+<p class="chips"><a href="/jobs">all</a>{% for s in states %}<a href="/jobs?state={{ s }}">{{ s }}</a>{% endfor %}</p>
+{% for j in jobs %}<p><a href="/jobs/{{ j.id }}">{{ j.company }}: {{ j.title }}</a> <span class="tag">{{ j.state }}</span></p>{% else %}<p class="muted">No jobs.</p>{% endfor %}
+</div>
+{% endblock %}

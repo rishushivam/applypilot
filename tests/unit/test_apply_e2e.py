@@ -537,3 +537,118 @@ def test_chrome_is_launched_with_service_workers_blocked_and_no_downloads(
     with FormBrowser(env["tmp"] / "p", allow_local=True):
         pass
     assert seen["service_workers"] == "block" and seen["accept_downloads"] is False
+
+
+# ---- step 3.5: radio and checkbox groups ----------------------------------------------------------
+
+GROUPS = (
+    "question_68935511",
+    "question_68935512",
+    "question_68935513",
+    "question_68935515",
+    "question_68935510[]",
+)
+
+
+def test_radio_and_checkbox_groups_are_filled_and_read_back(env: dict[str, Any]) -> None:
+    with (
+        FakeGreenhouse(STRIPE, group_names=GROUPS) as site,
+        FormBrowser(env["tmp"] / "p", allow_local=True) as b,
+    ):
+        b.open(site.apply_url)
+        fields = {f.name: f for f in adapter(site).get_form_schema(_ref()).fields}
+
+        def planned(name: str, value: str, typ: str) -> PlannedField:
+            f = fields[name]
+            return PlannedField(
+                name=name,
+                label=f.label,
+                type=typ,
+                options=f.options,
+                value=value,
+                source="user",
+                flag="green",
+            )
+
+        report = b.fill(
+            [
+                planned("question_68935511", "Yes", "single_select"),
+                planned("question_68935512", "No", "single_select"),
+                planned("question_68935510[]", "India; Germany", "multi_select"),
+            ],
+            None,
+        )
+        assert report.failed == {}
+        assert (
+            report.observed["question_68935511"] == "Yes"
+            and report.observed["question_68935512"] == "No"
+        )
+        assert report.observed["question_68935510[]"] == "Germany; India"  # page order
+        # change the answer: the other radio is unticked and a checkbox is dropped
+        again = b.fill(
+            [
+                planned("question_68935511", "No", "single_select"),
+                planned("question_68935510[]", "Germany", "multi_select"),
+            ],
+            None,
+        )
+        assert (
+            again.observed["question_68935511"] == "No"
+            and again.observed["question_68935510[]"] == "Germany"
+        )
+        bad = b.fill([planned("question_68935511", "Maybe", "single_select")], None)
+        assert "question_68935511" in bad.failed
+
+
+def test_a_whole_application_through_radio_groups_sends_the_structured_answers_and_never_consent(
+    env: dict[str, Any],
+) -> None:
+    fixed = FIXED.model_copy(
+        update={"authorized_countries": ["India", "Canada"], "work_authorization": "Citizen"}
+    )
+    with FakeGreenhouse(STRIPE, group_names=GROUPS) as site:
+        point_job_at(env, site)
+        dc, _ = decisions({})
+        with session_scope(env["factory"]) as s:
+            res = service.prepare_application(
+                s, JID, profile=PROFILE, fixed=fixed, today=TODAY, adapter=adapter(site),
+                open_driver=opener(env["tmp"]), shots_dir=env["tmp"] / "shots", decisions=dc,
+            )  # fmt: skip
+        assert res.state == "awaiting_review"
+        with session_scope(env["factory"]) as s:
+            pkg = service.load_package(service.latest_application(s, JID))  # type: ignore[arg-type]
+        by = {f.name: f for f in pkg.fields}
+        # "authorized to work in the location(s) you selected" names no country and the job has none: blank
+        assert by["question_68935511"].blank or by["question_68935511"].value in ("Yes", "No")
+        assert by["question_68935512"].value == "No"  # sponsorship: the boolean
+        consent = by["question_68935515"]
+        assert consent.blank and "never given" in consent.note
+        assert pkg.observed["question_68935515"] == ""  # the box is not ticked
+        answer_the_reds(env)
+        assert run_submit(env).state == "submitted"
+        sent = site.submissions[0]["fields"]
+        with session_scope(env["factory"]) as s:  # the helper above stands in for the user's --set
+            final = service.load_package(service.latest_application(s, JID))  # type: ignore[arg-type]
+        assert next(f for f in final.fields if f.name == "question_68935515").source == "user"
+        sponsor = next(
+            f for f in adapter(site).get_form_schema(_ref()).fields if f.name == "question_68935512"
+        )
+        assert sent["question_68935512"] == [{o.label: o.value for o in sponsor.options}["No"]]
+
+
+def test_a_pre_ticked_checkbox_group_is_caught_as_prefilled(env: dict[str, Any]) -> None:
+    with FakeGreenhouse(STRIPE, group_names=("question_68935515",), extra_form_html="") as site:
+        site.payload = json.loads(json.dumps(site.payload))
+        point_job_at(env, site)
+        # tick the consent radio in the served page by pre-selecting through a tiny script
+        site.extra_form_html = '<script>document.addEventListener("DOMContentLoaded",()=>{document.querySelector("input[name=question_68935515]").checked=true})</script>'
+        dc, _ = decisions({})
+        with session_scope(env["factory"]) as s:
+            service.prepare_application(
+                s, JID, profile=PROFILE, fixed=FIXED, today=TODAY, adapter=adapter(site),
+                open_driver=opener(env["tmp"]), shots_dir=env["tmp"] / "shots", decisions=dc,
+            )  # fmt: skip
+        with session_scope(env["factory"]) as s:
+            pkg = service.load_package(service.latest_application(s, JID))  # type: ignore[arg-type]
+        consent = next(f for f in pkg.fields if f.name == "question_68935515")
+        assert consent.prefilled and consent in pkg.blocking_reds()

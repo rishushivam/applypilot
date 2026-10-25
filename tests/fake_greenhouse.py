@@ -24,7 +24,9 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 
-def _field_html(f: dict[str, Any], label: str, required: bool, combobox: bool) -> str:
+def _field_html(
+    f: dict[str, Any], label: str, required: bool, combobox: bool, group: bool = False
+) -> str:
     name = html.escape(f["name"], quote=True)
     req = " required" if required else ""
     typ = f["type"]
@@ -37,6 +39,14 @@ def _field_html(f: dict[str, Any], label: str, required: bool, combobox: bool) -
     if typ == "input_file":
         return f'<input type="file" name="{name}" id="{name}"{req}>'
     values = f.get("values") or []
+    if group and typ in ("multi_value_single_select", "multi_value_multi_select"):
+        kind = "radio" if typ == "multi_value_single_select" else "checkbox"
+        items = "".join(
+            f'<label><input type="{kind}" name="{name}" value="{html.escape(str(v["value"]), quote=True)}"'
+            f"{req if i == 0 else ''}> {html.escape(v['label'])}</label>"
+            for i, v in enumerate(values)
+        )
+        return f'<fieldset class="group">{items}</fieldset>'
     if typ == "multi_value_multi_select":
         opts = "".join(
             f'<option value="{html.escape(str(v["value"]), quote=True)}">{html.escape(v["label"])}</option>'
@@ -98,11 +108,13 @@ class FakeGreenhouse:
         description_html: str = "",
         extra_form_html: str = "",
         extra_before_form_html: str = "",
+        group_names: tuple[str, ...] = (),
     ) -> None:
         self.payload = dict(payload)
         self.payload.update({"id": int(job_id), "title": title, "company_name": board.title()})
         self.board, self.job_id, self.title = board, job_id, title
         self.combobox_names = set(combobox_names)
+        self.group_names = set(group_names)  # rendered as radio / checkbox groups
         self.captcha, self.login, self.block_status = captcha, login, block_status
         self.confirm, self.submit_delay_s = confirm, submit_delay_s
         self.description_html = description_html  # raw HTML above the form (the job text)
@@ -266,7 +278,11 @@ class FakeGreenhouse:
                         blocks.append(_field_html(f, label, False, False))
                         continue
                     control = _field_html(
-                        f, label, bool(q.get("required")), f["name"] in self.combobox_names
+                        f,
+                        label,
+                        bool(q.get("required")),
+                        f["name"] in self.combobox_names,
+                        f["name"] in self.group_names,
                     )
                     blocks.append(
                         f'<div class="field"><label for="{html.escape(f["name"], quote=True)}">{label}</label>{control}</div>'

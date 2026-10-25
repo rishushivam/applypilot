@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel
 
+from applypilot.apply.mapper import norm
 from applypilot.apply.models import PlannedField
 from applypilot.core.paths import detect_chrome
 from applypilot.discovery.base import Resolver, _system_resolver, is_public_address
@@ -107,6 +108,22 @@ _CAPTCHA_JS = """() => {
 _LOGIN_JS = """() => {
   const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   return Array.from(document.querySelectorAll('input[type=password]')).some(vis); }"""
+# the radio buttons or checkboxes that share one name with the located input, with their labels
+_GROUP_JS = """el => {
+  const scope = el.form || document;
+  const items = Array.from(scope.querySelectorAll('input[type=radio], input[type=checkbox]'))
+    .filter(i => i.name === el.name);
+  return items.map(i => {
+    const l = (i.labels && i.labels[0]) ? i.labels[0].textContent
+      : (i.closest('label') ? i.closest('label').textContent
+      : (i.getAttribute('aria-label') || i.value || ''));
+    return {label: l.replace(/\\s+/g, ' ').trim(), checked: i.checked}; }); }"""
+_SET_GROUP_JS = """(el, wanted) => {
+  const scope = el.form || document;
+  const items = Array.from(scope.querySelectorAll('input[type=radio], input[type=checkbox]'))
+    .filter(i => i.name === el.name);
+  items.forEach((i, n) => { if (i.checked !== wanted.includes(n)) { i.click(); } });
+  return items.map(i => i.checked); }"""
 _OAUTH_LABEL = re.compile(r"\bwith\b|linkedin|indeed|google|\bsign\b", re.I)
 
 
@@ -376,9 +393,27 @@ class FormBrowser:
             ):
                 self._fill_combobox(loc, part)
         elif kind == "choice":
-            raise ValueError("radio and checkbox groups are not supported yet")
+            self._fill_choice(loc, f, value)
         else:
             loc.fill(value)
+
+    def _fill_choice(self, loc: Locator, f: PlannedField, value: str) -> None:
+        """Radio or checkbox group: tick exactly the options whose own label equals the answer(s),
+        and untick the rest. An answer that is not one of the group's labels is refused."""
+        groups: list[dict[str, Any]] = loc.evaluate(_GROUP_JS)
+        names = [norm(g["label"]) for g in groups]
+        wanted = (
+            [v.strip() for v in value.split(";") if v.strip()]
+            if f.type == "multi_select"
+            else [value]
+        )
+        picks: list[int] = []
+        for w in wanted:
+            hits = [i for i, n in enumerate(names) if n == norm(w)]
+            if len(hits) != 1:
+                raise ValueError(f"no single option labelled {w!r} in the group")
+            picks.append(hits[0])
+        loc.evaluate(_SET_GROUP_JS, picks)
 
     def _fill_combobox(self, loc: Locator, value: str) -> None:
         loc.click()
@@ -396,7 +431,8 @@ class FormBrowser:
         if f.type == "file" or kind == "file":
             return str(loc.evaluate("el => (el.files && el.files[0]) ? el.files[0].name : ''"))
         if kind == "choice":
-            return str(loc.evaluate("el => el.checked ? 'checked' : ''"))
+            groups: list[dict[str, Any]] = loc.evaluate(_GROUP_JS)
+            return "; ".join(g["label"] for g in groups if g["checked"])
         if kind == "select":
             return str(
                 loc.evaluate(

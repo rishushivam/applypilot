@@ -160,6 +160,24 @@ class ScoringConfig(_Strict):
         return self
 
 
+class TailorConfig(_Strict):
+    # select: bullets are chosen from the profile verbatim (no model-written text). rewrite: a text
+    # model may reword them, and the provenance checker must accept every word.
+    mode: Literal["select", "rewrite"] = "select"
+    max_regenerations: int = Field(
+        default=2, ge=0, le=2
+    )  # spec 7.5: at most 2, then needs_attention
+    max_pages: int = Field(default=2, ge=1, le=2)
+    min_relevance: int = Field(default=1, ge=0, le=2)  # 0 not relevant, 1 somewhat, 2 highly
+    bullets_recent: int = Field(default=5, ge=1, le=10)  # most recent role
+    bullets_other: int = Field(default=3, ge=1, le=10)  # every other role
+    min_bullets: int = Field(default=2, ge=1, le=5)  # each role keeps at least this many
+    projects_max: int = Field(default=2, ge=0, le=5)
+    project_bullets: int = Field(default=2, ge=1, le=5)
+    skills_max: int = Field(default=14, ge=1, le=40)
+    description_chars: int = Field(default=6000, ge=500)
+
+
 class Config(_Strict):
     score_threshold: int = Field(default=70, ge=0, le=100)
     daily_apply_cap: int = Field(default=15, ge=0)
@@ -171,6 +189,7 @@ class Config(_Strict):
     tiers: Tiers
     decision: DecisionConfig = DecisionConfig()
     scoring: ScoringConfig = ScoringConfig()
+    tailor: TailorConfig = TailorConfig()
     paths: PathsConfig = PathsConfig()
 
 

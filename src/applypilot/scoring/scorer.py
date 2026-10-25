@@ -162,6 +162,21 @@ def decide_bucket(
     return "uncertain" if unsure else "reject"
 
 
+def sanitize_posting(posting: JobPosting) -> tuple[JobPosting, list[str]]:
+    """Strip instruction-shaped lines from the title and description. Returns the safe posting and
+    the removed lines; callers never act on a flagged posting without a human."""
+    gate = scan(posting.description)
+    title_gate = scan(clean_text(posting.title))
+    safe = posting.model_copy(
+        update={"description": gate.text, "title": title_gate.text or "[title removed]"}
+    )
+    return safe, [*title_gate.flagged, *gate.flagged]
+
+
+def job_state(p: JobPosting, max_chars: int) -> dict[str, Any]:
+    return _job_state(p, max_chars)
+
+
 def _job_state(p: JobPosting, max_chars: int) -> dict[str, Any]:
     desc = p.description
     if len(desc) > max_chars:
@@ -230,12 +245,7 @@ class JobScorer:
         return near or red or any(d.unsure for d in r.dealbreaker_details)
 
     def score(self, posting: JobPosting, job_id: str | None = None) -> ScoreResult:
-        gate = scan(posting.description)
-        title_gate = scan(clean_text(posting.title))
-        flagged = [*title_gate.flagged, *gate.flagged]
-        safe = posting.model_copy(
-            update={"description": gate.text, "title": title_gate.text or "[title removed]"}
-        )
+        safe, flagged = sanitize_posting(posting)
         state = {
             "candidate": self._summary,  # stable first: cacheable across jobs
             "job": _job_state(safe, self._cfg.max_description_chars),

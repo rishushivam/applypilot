@@ -174,7 +174,7 @@ class FallbackDecisionClient:
                     system,
                     convo,
                     LLMPicks,
-                    self._max_tokens,
+                    max(self._max_tokens, 80 * len(questions) + 500),  # long question sets
                     purpose=f"decision:{task.value}",
                 )
             except DailyCapReached:

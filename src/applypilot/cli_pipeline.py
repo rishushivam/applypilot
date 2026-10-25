@@ -11,6 +11,8 @@ from typing import Literal
 
 import typer
 
+from applypilot.apply.report import in_progress_lines
+from applypilot.apply.service import reconcile_stale
 from applypilot.cli_common import ConfigOpt, DataDirOpt, load, session_factory, where
 from applypilot.core.config import Config, ConfigError, LoadedConfig
 from applypilot.core.costs import CostGuard, DbCostRecorder
@@ -205,8 +207,12 @@ def score(
 
 def _shortlist(loaded: LoadedConfig, day: date, limit: int | None, save: bool) -> None:
     with session_scope(session_factory(loaded)) as s:
+        reconcile_stale(s)  # a process that died mid-fill or mid-submit is parked, not hidden
         report = build_report(s, day)
+        waiting = in_progress_lines(s)
     text = format_report(report, limit)
+    if waiting:
+        text += "\n\n" + "\n".join(waiting)
     typer.echo(text)
     if save:
         out = loaded.data_dir / "reports" / f"shortlist_{day.isoformat()}.md"

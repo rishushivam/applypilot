@@ -1,0 +1,357 @@
+{
+ "id": 6918763002,
+ "title": "Account Executive ",
+ "company_name": "Databricks",
+ "board": "databricks",
+ "questions": [
+  {
+   "description": null,
+   "label": "First Name",
+   "required": true,
+   "fields": [
+    {
+     "name": "first_name",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Last Name",
+   "required": true,
+   "fields": [
+    {
+     "name": "last_name",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Preferred First Name",
+   "required": true,
+   "fields": [
+    {
+     "name": "preferred_name",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Email",
+   "required": true,
+   "fields": [
+    {
+     "name": "email",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Phone",
+   "required": true,
+   "fields": [
+    {
+     "name": "phone",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Resume/CV",
+   "required": true,
+   "fields": [
+    {
+     "name": "resume",
+     "type": "input_file",
+     "values": []
+    },
+    {
+     "name": "resume_text",
+     "type": "textarea",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Cover Letter",
+   "required": false,
+   "fields": [
+    {
+     "name": "cover_letter",
+     "type": "input_file",
+     "values": []
+    },
+    {
+     "name": "cover_letter_text",
+     "type": "textarea",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "LinkedIn Profile",
+   "required": false,
+   "fields": [
+    {
+     "name": "question_24795797002",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Website",
+   "required": false,
+   "fields": [
+    {
+     "name": "question_24795798002",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "How did you hear about this job?",
+   "required": false,
+   "fields": [
+    {
+     "name": "question_24795799002",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Do you have end to end sales experience? (from prospecting to closing deals)",
+   "required": false,
+   "fields": [
+    {
+     "name": "question_24795800002",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes",
+       "value": 1
+      },
+      {
+       "label": "No",
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Do you have experience selling Cloud Tech and/or Data& AI products?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_24795801002",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes",
+       "value": 1
+      },
+      {
+       "label": "No",
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "This is an Individual Contributor role, are you comfortable with that?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_24795802002",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes",
+       "value": 1
+      },
+      {
+       "label": "No",
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Are you legally authorized to work in the country in which you are applying?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_30149553002",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes",
+       "value": 1
+      },
+      {
+       "label": "No",
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Do you now or will you in the future need sponsorship for employment visa status in the country in which you are applying?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_30149554002",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes",
+       "value": 1
+      },
+      {
+       "label": "No",
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Do you currently or have you previously worked for Databricks in the past?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_30149555002",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "No",
+       "value": 198094494002
+      },
+      {
+       "label": "Yes - I currently work at Databricks",
+       "value": 198094495002
+      },
+      {
+       "label": "Yes - Previous Full-Time Employee",
+       "value": 198094496002
+      },
+      {
+       "label": "Yes - Previous Contractor",
+       "value": 198094497002
+      },
+      {
+       "label": "Yes - Previous Intern",
+       "value": 198094498002
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Please confirm whether any of the below applies to you.  Select all that apply.\n\nNote: This information will only be used to ensure compliance with U.S. sanctions and export controls.",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_35110549002[]",
+     "type": "multi_value_multi_select",
+     "values": [
+      {
+       "label": "Citizen or permanent resident of Cuba, Iran, North Korea, or Syria",
+       "value": 221056656002
+      },
+      {
+       "label": "Ordinarily a resident of Cuba, Iran, North Korea, Syria or the Crimea, Donetsk, Luhansk, Zaporizhzhia, or Kherson regions of Ukraine",
+       "value": 221056660002
+      },
+      {
+       "label": "Ordinarily a resident of Russia or Belarus and not willing to relocate for a Databricks role",
+       "value": 221056663002
+      },
+      {
+       "label": "None of the above",
+       "value": 221056665002
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "If you selected a response to the prior question other than “none of the above,” please confirm whether any of the following also applies to you.  Select all that apply.\n\n",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_35114235002[]",
+     "type": "multi_value_multi_select",
+     "values": [
+      {
+       "label": "U.S. citizen",
+       "value": 221073924002
+      },
+      {
+       "label": "U.S. non-citizen national",
+       "value": 221073928002
+      },
+      {
+       "label": "U.S. permanent resident (Green Card holder)",
+       "value": 221073931002
+      },
+      {
+       "label": "Individual granted asylum in the U.S.",
+       "value": 221073936002
+      },
+      {
+       "label": "Individual granted refugee status in the U.S.",
+       "value": 221073944002
+      },
+      {
+       "label": "Individual granted citizenship in a country other than Cuba, Iran, North Korea, or Syria",
+       "value": 221073959002
+      },
+      {
+       "label": "Individual granted permanent residency in a country other than Cuba, Iran, North Korea, or Syria",
+       "value": 221073965002
+      },
+      {
+       "label": "None of these apply to me",
+       "value": 221073966002
+      },
+      {
+       "label": "Not applicable (i.e., I selected “none of the above” for the prior question)",
+       "value": 221073971002
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "compliance": null,
+ "location_questions": [],
+ "demographic_questions": null
+}

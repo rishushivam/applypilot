@@ -1,0 +1,584 @@
+{
+ "id": 8267099,
+ "title": "2027 - Summer Software Engineer Intern, Dublin",
+ "company_name": "MongoDB",
+ "board": "mongodb",
+ "questions": [
+  {
+   "description": null,
+   "label": "First Name",
+   "required": true,
+   "fields": [
+    {
+     "name": "first_name",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Last Name",
+   "required": true,
+   "fields": [
+    {
+     "name": "last_name",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Email",
+   "required": true,
+   "fields": [
+    {
+     "name": "email",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Phone",
+   "required": true,
+   "fields": [
+    {
+     "name": "phone",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Resume/CV",
+   "required": true,
+   "fields": [
+    {
+     "name": "resume",
+     "type": "input_file",
+     "values": []
+    },
+    {
+     "name": "resume_text",
+     "type": "textarea",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Cover Letter",
+   "required": false,
+   "fields": [
+    {
+     "name": "cover_letter",
+     "type": "input_file",
+     "values": []
+    },
+    {
+     "name": "cover_letter_text",
+     "type": "textarea",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Preferred Name",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_70028619",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "What are your pronouns?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_70028620",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "What college/university do you attend?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_70028621",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "What is your expected graduation date?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_70028622",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Fall 2025",
+       "value": 757217218
+      },
+      {
+       "label": "Summer 2026",
+       "value": 757217219
+      },
+      {
+       "label": "Spring 2026",
+       "value": 757217220
+      },
+      {
+       "label": "Fall 2026",
+       "value": 757217221
+      },
+      {
+       "label": "Spring 2027",
+       "value": 757217222
+      },
+      {
+       "label": "Summer 2027",
+       "value": 757217223
+      },
+      {
+       "label": "Fall 2027",
+       "value": 757217224
+      },
+      {
+       "label": "Spring 2028",
+       "value": 757217225
+      },
+      {
+       "label": "Summer 2028",
+       "value": 757217226
+      },
+      {
+       "label": "Fall 2028",
+       "value": 757217227
+      },
+      {
+       "label": "Spring 2029",
+       "value": 757217228
+      },
+      {
+       "label": "Summer 2029",
+       "value": 757217229
+      },
+      {
+       "label": "Fall 2029",
+       "value": 757217230
+      },
+      {
+       "label": "Spring 2030",
+       "value": 757217231
+      },
+      {
+       "label": "Summer 2030",
+       "value": 757217232
+      },
+      {
+       "label": "Fall 2030",
+       "value": 757217233
+      },
+      {
+       "label": "Other",
+       "value": 757217234
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "If you answered \"Other\" above, please note your graduation date.",
+   "required": false,
+   "fields": [
+    {
+     "name": "question_70028623",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Will you now or in the future require employment sponsorship?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_70028624",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes, I will require sponsorship",
+       "value": 757217235
+      },
+      {
+       "label": "No, I will not require sponsorship",
+       "value": 757217236
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Are you available to work full-time for 10 weeks starting June 2027? ",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_70028625",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes",
+       "value": 1
+      },
+      {
+       "label": "No",
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Have you ever worked at MongoDB before? ",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_70028626",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes",
+       "value": 1
+      },
+      {
+       "label": "No",
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Why do you want to work at MongoDB?",
+   "required": false,
+   "fields": [
+    {
+     "name": "question_70028627",
+     "type": "textarea",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "How did you learn about this job?",
+   "required": false,
+   "fields": [
+    {
+     "name": "question_70028628",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "AfroTech / Blavity",
+       "value": 757217237
+      },
+      {
+       "label": "Black is Tech",
+       "value": 757217238
+      },
+      {
+       "label": "Built in Austin",
+       "value": 757217239
+      },
+      {
+       "label": "College Careers Page / Event",
+       "value": 757217240
+      },
+      {
+       "label": "ColorStack",
+       "value": 757217241
+      },
+      {
+       "label": "The Diana Initiative",
+       "value": 757217242
+      },
+      {
+       "label": "Glassdoor",
+       "value": 757217243
+      },
+      {
+       "label": "Jumpstart",
+       "value": 757217244
+      },
+      {
+       "label": "Lesbians Who Tech (LWT)",
+       "value": 757217245
+      },
+      {
+       "label": "Life at MongoDB Blog",
+       "value": 757217246
+      },
+      {
+       "label": "LinkedIn",
+       "value": 757217247
+      },
+      {
+       "label": "Latinas in Tech (LiT)",
+       "value": 757217248
+      },
+      {
+       "label": "Mogul",
+       "value": 757217249
+      },
+      {
+       "label": "MongoDB Careers Page",
+       "value": 757217250
+      },
+      {
+       "label": "MongoDB Employee (Current or Former)",
+       "value": 757217251
+      },
+      {
+       "label": "MongoDB Event",
+       "value": 757217252
+      },
+      {
+       "label": "MongoDB Podcast",
+       "value": 757217253
+      },
+      {
+       "label": "MongoDB Social Media Channels",
+       "value": 757217254
+      },
+      {
+       "label": "MongoDB Videos",
+       "value": 757217255
+      },
+      {
+       "label": "MongoDB Talent Communities",
+       "value": 757217256
+      },
+      {
+       "label": "MyGWork",
+       "value": 757217257
+      },
+      {
+       "label": "National Sales Network (NSN)",
+       "value": 757217258
+      },
+      {
+       "label": "Out 4 Undergrad (O4U)",
+       "value": 757217259
+      },
+      {
+       "label": "PowertoFly",
+       "value": 757217260
+      },
+      {
+       "label": "Rewriting the Code",
+       "value": 757217261
+      },
+      {
+       "label": "Vault Profile",
+       "value": 757217262
+      },
+      {
+       "label": "Women in Technology International (WITI)",
+       "value": 757217263
+      },
+      {
+       "label": "Women in IT Summit",
+       "value": 757217264
+      },
+      {
+       "label": "Other",
+       "value": 757217265
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "If you answered MongoDB Employee, MongoDB Event, or Other, please specify here:",
+   "required": false,
+   "fields": [
+    {
+     "name": "question_70028629",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Would you like to stay up to date with MongoDB Culture and Careers content?",
+   "required": false,
+   "fields": [
+    {
+     "name": "question_70028630",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes",
+       "value": 1
+      },
+      {
+       "label": "No",
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Receive alerts for similar jobs? ",
+   "required": false,
+   "fields": [
+    {
+     "name": "question_70028631",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes",
+       "value": 1
+      },
+      {
+       "label": "No",
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "LinkedIn Profile",
+   "required": false,
+   "fields": [
+    {
+     "name": "question_70028632",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Github",
+   "required": false,
+   "fields": [
+    {
+     "name": "question_70028633",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  }
+ ],
+ "compliance": null,
+ "location_questions": [
+  {
+   "description": null,
+   "label": "Longitude",
+   "required": true,
+   "fields": [
+    {
+     "name": "longitude",
+     "type": "input_hidden",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Latitude",
+   "required": true,
+   "fields": [
+    {
+     "name": "latitude",
+     "type": "input_hidden",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Location",
+   "required": true,
+   "fields": [
+    {
+     "name": "location",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  }
+ ],
+ "demographic_questions": {
+  "header": "LATAM/CANADA/EMEA/APAC/MEXICO Voluntary Demographic Questions",
+  "description": "<p>At MongoDB, we believe in fostering an environment where diverse perspectives can grow and thrive. We are committed to creating a culture of inclusion and a sense of belonging by seeking and valuing employees from different backgrounds. One of our core values as a company is to <strong>Embrace the Power of Differences.</strong></p>\n<p>In the spirit of inclusion, we invite candidates to self-identify as to their gender.&nbsp; The information collected through this voluntary demographic survey is used in aggregate only.&nbsp; Candidate responses to this question will help us to identify areas for improvement in our recruiting processes. If you choose to self-identify, your response will not be used in any hiring or subsequent employment decisions. You are not required to provide this information and you may select \"I don't wish to answer\". Declining to provide this information will not subject you to adverse treatment or retaliation.</p>\n<p>All of your personal information, including your gender, should you choose to provide it, will be collected, stored and processed in accordance with MongoDB&rsquo;s Privacy Notice. Please see our Privacy Notice&nbsp;<a href=\"https://www.mongodb.com/legal/eu-ca-recruitment-privacy-notice\">here</a>.</p>",
+  "questions": [
+   {
+    "id": 32288,
+    "label": "Gender Identity (Select one)",
+    "required": true,
+    "type": "multi_value_single_select",
+    "answer_options": [
+     {
+      "id": 197150,
+      "label": "Female",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 197151,
+      "label": "Male",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 197152,
+      "label": "Non Binary",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 197153,
+      "label": "I want to self describe",
+      "free_form": true,
+      "decline_to_answer": false
+     },
+     {
+      "id": 197154,
+      "label": "I don't wish to answer",
+      "free_form": false,
+      "decline_to_answer": true
+     }
+    ]
+   }
+  ]
+ }
+}

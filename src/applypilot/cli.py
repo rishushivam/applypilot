@@ -10,6 +10,7 @@ from pathlib import Path
 
 import typer
 
+from applypilot.cli_apply import apply, review, submit
 from applypilot.cli_common import ConfigOpt as ConfigOptShared
 from applypilot.cli_common import DataDirOpt
 from applypilot.cli_common import load as load_shared
@@ -29,6 +30,7 @@ from applypilot.profile.parser import (
     format_draft,
     load_draft,
     parse_resume,
+    pdf_links,
     save_draft_file,
     save_profile,
 )
@@ -49,6 +51,11 @@ GATED_MODULES = (
     "applypilot.core.states",
     "applypilot.intake.integrity_gate",
     "applypilot.tailor.provenance",
+    "applypilot.apply.service",
+    "applypilot.apply.sensitivity",
+    "applypilot.apply.models",
+    "applypilot.apply.mapper",
+    "applypilot.intake.link",
 )
 _COV = [*(f"--cov={m}" for m in GATED_MODULES), "--cov-report=term-missing", "--cov-fail-under=95"]
 
@@ -167,6 +174,9 @@ for _fn in (
     shortlist,
     daily,
     tailor,
+    apply,
+    review,
+    submit,
 ):  # top-level: `applypilot discover` etc.
     app.command(_fn.__name__)(_fn)
 app.command("tailor-eval")(tailor_eval)
@@ -199,7 +209,8 @@ def profile_parse(
     recorder = DbCostRecorder(
         _factory(loaded), CostGuard(cfg.daily_spend_cap_usd, cfg.per_job_token_budget)
     )
-    draft = parse_resume(_build_llm(loaded, recorder), extract_text(resume))
+    urls = pdf_links(resume) if resume.suffix.lower() == ".pdf" else []
+    draft = parse_resume(_build_llm(loaded, recorder), extract_text(resume), urls)
     save_draft_file(_draft_path(loaded), draft)
     typer.echo(format_draft(draft))
     typer.echo(f"\nDraft written to {_draft_path(loaded)}. Profile NOT saved.")

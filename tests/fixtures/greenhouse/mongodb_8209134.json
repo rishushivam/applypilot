@@ -1,0 +1,753 @@
+{
+ "id": 8209134,
+ "title": "2027 - Software Engineering Intern, AMER",
+ "company_name": "MongoDB",
+ "board": "mongodb",
+ "questions": [
+  {
+   "description": null,
+   "label": "First Name",
+   "required": true,
+   "fields": [
+    {
+     "name": "first_name",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Last Name",
+   "required": true,
+   "fields": [
+    {
+     "name": "last_name",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Email",
+   "required": true,
+   "fields": [
+    {
+     "name": "email",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Phone",
+   "required": true,
+   "fields": [
+    {
+     "name": "phone",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Resume/CV",
+   "required": true,
+   "fields": [
+    {
+     "name": "resume",
+     "type": "input_file",
+     "values": []
+    },
+    {
+     "name": "resume_text",
+     "type": "textarea",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Cover Letter",
+   "required": false,
+   "fields": [
+    {
+     "name": "cover_letter",
+     "type": "input_file",
+     "values": []
+    },
+    {
+     "name": "cover_letter_text",
+     "type": "textarea",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Chosen Name",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_69242415",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "What are your pronouns?",
+   "required": false,
+   "fields": [
+    {
+     "name": "question_69242416",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "What college/university do you attend?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_69242417",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "What is your expected graduation date?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_69242418",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "December 2026/January 2027",
+       "value": 751874508
+      },
+      {
+       "label": "May/June 2027",
+       "value": 751874509
+      },
+      {
+       "label": "December 2027/January 2028",
+       "value": 751874510
+      },
+      {
+       "label": "May/June 2028",
+       "value": 751874511
+      },
+      {
+       "label": "December 2028/January 2029",
+       "value": 757728226
+      },
+      {
+       "label": "May/June 2029",
+       "value": 751874513
+      },
+      {
+       "label": "December 2029/January 2030",
+       "value": 757728227
+      },
+      {
+       "label": "May/June 2030",
+       "value": 757728228
+      },
+      {
+       "label": "December 2030/January 2031",
+       "value": 757728229
+      },
+      {
+       "label": "Other",
+       "value": 751874515
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "If you answered \"Other\" above, please note your graduation date.",
+   "required": false,
+   "fields": [
+    {
+     "name": "question_69242419",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Will you now or in the future require employment sponsorship? (e.g. H1B, OPT, J1, TN)?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_69242420",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes, I will require sponsorship",
+       "value": 751874516
+      },
+      {
+       "label": "No, I will not require sponsorship",
+       "value": 751874517
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": "<p><span style=\"font-weight: 400;\">Unfortunately, MongoDB does not offer internships outside of the summer in North America.&nbsp;</span></p>",
+   "label": "Are you available to work full-time for 12 weeks in Summer 2027?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_69242421",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes",
+       "value": 1
+      },
+      {
+       "label": "No",
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Which of the following locations are you open to living and working in Summer 2027?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_69242422[]",
+     "type": "multi_value_multi_select",
+     "values": [
+      {
+       "label": "New York, NY",
+       "value": 751874520
+      },
+      {
+       "label": "Austin, TX",
+       "value": 751874521
+      },
+      {
+       "label": "San Francisco, CA",
+       "value": 751874522
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Have you ever worked at MongoDB before? ",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_69242423",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes",
+       "value": 1
+      },
+      {
+       "label": "No",
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Why are you interested in this role at MongoDB?",
+   "required": false,
+   "fields": [
+    {
+     "name": "question_69242424",
+     "type": "textarea",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "How did you learn about this job?",
+   "required": false,
+   "fields": [
+    {
+     "name": "question_69242425",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "AfroTech / Blavity",
+       "value": 751874523
+      },
+      {
+       "label": "Black is Tech",
+       "value": 751874524
+      },
+      {
+       "label": "Built in Austin",
+       "value": 751874525
+      },
+      {
+       "label": "College Careers Page / Event",
+       "value": 751874526
+      },
+      {
+       "label": "ColorStack",
+       "value": 751874527
+      },
+      {
+       "label": "The Diana Initiative",
+       "value": 751874528
+      },
+      {
+       "label": "Glassdoor",
+       "value": 751874529
+      },
+      {
+       "label": "Jumpstart",
+       "value": 751874530
+      },
+      {
+       "label": "Lesbians Who Tech (LWT)",
+       "value": 751874531
+      },
+      {
+       "label": "Life at MongoDB Blog",
+       "value": 751874532
+      },
+      {
+       "label": "LinkedIn",
+       "value": 751874533
+      },
+      {
+       "label": "Latinas in Tech (LiT)",
+       "value": 751874534
+      },
+      {
+       "label": "Mogul",
+       "value": 751874535
+      },
+      {
+       "label": "MongoDB Careers Page",
+       "value": 751874536
+      },
+      {
+       "label": "MongoDB Employee (Current or Former)",
+       "value": 751874537
+      },
+      {
+       "label": "MongoDB Event",
+       "value": 751874538
+      },
+      {
+       "label": "MongoDB Podcast",
+       "value": 751874539
+      },
+      {
+       "label": "MongoDB Social Media Channels",
+       "value": 751874540
+      },
+      {
+       "label": "MongoDB Videos",
+       "value": 751874541
+      },
+      {
+       "label": "MongoDB Talent Communities",
+       "value": 751874542
+      },
+      {
+       "label": "MyGWork",
+       "value": 751874543
+      },
+      {
+       "label": "National Sales Network (NSN)",
+       "value": 751874544
+      },
+      {
+       "label": "Out 4 Undergrad (O4U)",
+       "value": 751874545
+      },
+      {
+       "label": "PowertoFly",
+       "value": 751874546
+      },
+      {
+       "label": "Rewriting the Code",
+       "value": 751874547
+      },
+      {
+       "label": "Vault Profile",
+       "value": 755688845
+      },
+      {
+       "label": "Women in Technology International (WITI)",
+       "value": 751874548
+      },
+      {
+       "label": "Women in IT Summit",
+       "value": 751874549
+      },
+      {
+       "label": "Other",
+       "value": 751874550
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "If you answered MongoDB Employee, MongoDB Event, or Other, please specify here:",
+   "required": false,
+   "fields": [
+    {
+     "name": "question_69242426",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Would you like to stay up to date with MongoDB Culture and Careers content?",
+   "required": false,
+   "fields": [
+    {
+     "name": "question_69242427",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes",
+       "value": 1
+      },
+      {
+       "label": "No",
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Receive alerts for similar jobs? ",
+   "required": false,
+   "fields": [
+    {
+     "name": "question_69242428",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes",
+       "value": 1
+      },
+      {
+       "label": "No",
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "LinkedIn Profile",
+   "required": false,
+   "fields": [
+    {
+     "name": "question_69242429",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Website",
+   "required": false,
+   "fields": [
+    {
+     "name": "question_69242430",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Github",
+   "required": false,
+   "fields": [
+    {
+     "name": "question_69242431",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  }
+ ],
+ "compliance": null,
+ "location_questions": [
+  {
+   "description": null,
+   "label": "Longitude",
+   "required": true,
+   "fields": [
+    {
+     "name": "longitude",
+     "type": "input_hidden",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Latitude",
+   "required": true,
+   "fields": [
+    {
+     "name": "latitude",
+     "type": "input_hidden",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Location",
+   "required": true,
+   "fields": [
+    {
+     "name": "location",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  }
+ ],
+ "demographic_questions": {
+  "header": "U.S. Voluntary Demographic Survey",
+  "description": "<p>At MongoDB, we believe in fostering an environment where diverse perspectives can grow and thrive. We are committed to creating a culture of inclusion and a sense of belonging by seeking and valuing employees from different backgrounds. One of our core values as a company is to <strong>Embrace the Power of Differences.</strong></p>\n<p>In the spirit of inclusion, below is a set of voluntary demographic questions. The information collected is for compliance reporting purposes and internal data analysis only. Your responses help us remain compliant and identify areas for improvement in our recruiting processes. If you choose to self-identify, your responses will not be used in any hiring or subsequent employment decision. While answering the questions is required, you will have the option to select \"I don't wish to answer\" for each question.</p>\n<p>This information, should you choose to provide it, will be collected, stored and processed in accordance with MongoDB&rsquo;s Privacy Notice as applicable. Please see our Privacy Notice <a href=\"https://www.mongodb.com/legal/eu-ca-recruitment-privacy-notice\">here</a>.<br><br>Reporting requirements in the United States currently only allow MongoDB to report applicant and employee gender as either &ldquo;male&rdquo; or &ldquo;female&rdquo;. Candidates will have the opportunity to provide further detail about their gender identity in the second survey question should they so choose.</p>\n<p>For more information to determine Protected Veteran status, please review the information found&nbsp;<a href=\"https://www.dol.gov/sites/dolgov/files/ofccp/posters/Infographics/files/ProtectedVet-2016-11x17_ENGESQA508c.pdf\" target=\"_blank\" rel=\"noopener\">here</a>.</p>",
+  "questions": [
+   {
+    "id": 1653,
+    "label": "Gender",
+    "required": true,
+    "type": "multi_value_single_select",
+    "answer_options": [
+     {
+      "id": 11746,
+      "label": "Male",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 11747,
+      "label": "Female",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 11748,
+      "label": "I don't wish to answer",
+      "free_form": false,
+      "decline_to_answer": true
+     }
+    ]
+   },
+   {
+    "id": 1654,
+    "label": "Gender Identity",
+    "required": true,
+    "type": "multi_value_single_select",
+    "answer_options": [
+     {
+      "id": 11749,
+      "label": "Woman",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 11750,
+      "label": "Man",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 11751,
+      "label": "Non Binary",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 11752,
+      "label": "I want to self describe",
+      "free_form": true,
+      "decline_to_answer": false
+     },
+     {
+      "id": 278311,
+      "label": "I don't wish to answer",
+      "free_form": false,
+      "decline_to_answer": true
+     }
+    ]
+   },
+   {
+    "id": 1655,
+    "label": "Race",
+    "required": true,
+    "type": "multi_value_single_select",
+    "answer_options": [
+     {
+      "id": 11754,
+      "label": "Asian",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 11755,
+      "label": "Black or African American",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 11756,
+      "label": "Latinx or Hispanic",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 11757,
+      "label": "Native American or Alaska Native",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 11758,
+      "label": "Native Hawaiian or Pacific Islander",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 11759,
+      "label": "Two or more races",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 11760,
+      "label": "White",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 11761,
+      "label": "I don't wish to answer",
+      "free_form": false,
+      "decline_to_answer": true
+     }
+    ]
+   },
+   {
+    "id": 1656,
+    "label": "Are you Hispanic/Latino?",
+    "required": true,
+    "type": "multi_value_single_select",
+    "answer_options": [
+     {
+      "id": 11762,
+      "label": "Yes",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 11763,
+      "label": "No",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 11764,
+      "label": "I don't wish to answer",
+      "free_form": false,
+      "decline_to_answer": true
+     }
+    ]
+   },
+   {
+    "id": 1657,
+    "label": "Veteran Status",
+    "required": true,
+    "type": "multi_value_single_select",
+    "answer_options": [
+     {
+      "id": 11765,
+      "label": "I am not a protected veteran",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 11766,
+      "label": "I identify as one or more of the classifications of a protected veteran",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 11767,
+      "label": "I don't wish to answer",
+      "free_form": false,
+      "decline_to_answer": true
+     }
+    ]
+   },
+   {
+    "id": 1658,
+    "label": "Disability Status",
+    "required": true,
+    "type": "multi_value_single_select",
+    "answer_options": [
+     {
+      "id": 11768,
+      "label": "Yes, I have a disability, or have had one in the past",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 11769,
+      "label": "No, I do not have a disability and have not had one in the past",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 278312,
+      "label": "I don't wish to answer",
+      "free_form": false,
+      "decline_to_answer": true
+     }
+    ]
+   }
+  ]
+ }
+}

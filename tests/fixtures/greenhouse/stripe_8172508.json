@@ -1,0 +1,487 @@
+{
+ "id": 8172508,
+ "title": "Abuse Investigator",
+ "company_name": "Stripe",
+ "board": "stripe",
+ "questions": [
+  {
+   "description": null,
+   "label": "First Name",
+   "required": true,
+   "fields": [
+    {
+     "name": "first_name",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Last Name",
+   "required": true,
+   "fields": [
+    {
+     "name": "last_name",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Email",
+   "required": true,
+   "fields": [
+    {
+     "name": "email",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Phone",
+   "required": true,
+   "fields": [
+    {
+     "name": "phone",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Resume/CV",
+   "required": true,
+   "fields": [
+    {
+     "name": "resume",
+     "type": "input_file",
+     "values": []
+    },
+    {
+     "name": "resume_text",
+     "type": "textarea",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Cover Letter",
+   "required": false,
+   "fields": [
+    {
+     "name": "cover_letter",
+     "type": "input_file",
+     "values": []
+    },
+    {
+     "name": "cover_letter_text",
+     "type": "textarea",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Who is your current or previous employer?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_68935488",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "What is your current or previous job title?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_68935489",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": "<p><em>If you don't see your country in the list, please select 'Other'.</em></p>",
+   "label": "Please select the country where you currently reside.\n",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_68935490",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Australia",
+       "value": 749881716
+      },
+      {
+       "label": "Belgium",
+       "value": 749881717
+      },
+      {
+       "label": "Brazil",
+       "value": 749881718
+      },
+      {
+       "label": "Canada",
+       "value": 749881719
+      },
+      {
+       "label": "Egypt",
+       "value": 749881720
+      },
+      {
+       "label": "France",
+       "value": 749881721
+      },
+      {
+       "label": "Germany",
+       "value": 749881722
+      },
+      {
+       "label": "India",
+       "value": 749881723
+      },
+      {
+       "label": "Indonesia",
+       "value": 749881724
+      },
+      {
+       "label": "Ireland",
+       "value": 749881725
+      },
+      {
+       "label": "Israel",
+       "value": 749881726
+      },
+      {
+       "label": "Italy",
+       "value": 749881727
+      },
+      {
+       "label": "Japan",
+       "value": 749881728
+      },
+      {
+       "label": "Malaysia",
+       "value": 749881729
+      },
+      {
+       "label": "Mexico",
+       "value": 749881730
+      },
+      {
+       "label": "New Zealand",
+       "value": 749881731
+      },
+      {
+       "label": "Poland",
+       "value": 749881732
+      },
+      {
+       "label": "Portugal",
+       "value": 749881733
+      },
+      {
+       "label": "Romania",
+       "value": 749881734
+      },
+      {
+       "label": "Singapore",
+       "value": 749881735
+      },
+      {
+       "label": "South Korea",
+       "value": 749881736
+      },
+      {
+       "label": "Spain",
+       "value": 749881737
+      },
+      {
+       "label": "Sweden",
+       "value": 749881738
+      },
+      {
+       "label": "Switzerland",
+       "value": 749881739
+      },
+      {
+       "label": "Taiwan",
+       "value": 749881740
+      },
+      {
+       "label": "Thailand",
+       "value": 749881741
+      },
+      {
+       "label": "The Netherlands",
+       "value": 749881742
+      },
+      {
+       "label": "UAE",
+       "value": 749881743
+      },
+      {
+       "label": "UK",
+       "value": 749881744
+      },
+      {
+       "label": "US",
+       "value": 749881745
+      },
+      {
+       "label": "Other",
+       "value": 749881746
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Please select the country or countries you anticipate working in for the role in which you are applying.",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_68935491[]",
+     "type": "multi_value_multi_select",
+     "values": [
+      {
+       "label": "Australia",
+       "value": 749881747
+      },
+      {
+       "label": "Belgium",
+       "value": 749881748
+      },
+      {
+       "label": "Brazil",
+       "value": 749881749
+      },
+      {
+       "label": "Canada",
+       "value": 749881750
+      },
+      {
+       "label": "France",
+       "value": 749881751
+      },
+      {
+       "label": "Germany",
+       "value": 749881752
+      },
+      {
+       "label": "India",
+       "value": 749881753
+      },
+      {
+       "label": "Indonesia",
+       "value": 749881754
+      },
+      {
+       "label": "Ireland",
+       "value": 749881755
+      },
+      {
+       "label": "Israel",
+       "value": 749881756
+      },
+      {
+       "label": "Italy",
+       "value": 749881757
+      },
+      {
+       "label": "Japan",
+       "value": 749881758
+      },
+      {
+       "label": "Luxembourg",
+       "value": 749881759
+      },
+      {
+       "label": "Malaysia",
+       "value": 749881760
+      },
+      {
+       "label": "Mexico",
+       "value": 749881761
+      },
+      {
+       "label": "New Zealand",
+       "value": 749881762
+      },
+      {
+       "label": "Poland",
+       "value": 749881763
+      },
+      {
+       "label": "Portugal",
+       "value": 749881764
+      },
+      {
+       "label": "Romania",
+       "value": 749881765
+      },
+      {
+       "label": "Singapore",
+       "value": 749881766
+      },
+      {
+       "label": "South Korea",
+       "value": 749881767
+      },
+      {
+       "label": "Spain",
+       "value": 749881768
+      },
+      {
+       "label": "Sweden",
+       "value": 749881769
+      },
+      {
+       "label": "Switzerland",
+       "value": 749881770
+      },
+      {
+       "label": "Taiwan",
+       "value": 749881771
+      },
+      {
+       "label": "Thailand",
+       "value": 749881772
+      },
+      {
+       "label": "The Netherlands",
+       "value": 749881773
+      },
+      {
+       "label": "UAE",
+       "value": 749881774
+      },
+      {
+       "label": "UK",
+       "value": 749881775
+      },
+      {
+       "label": "US",
+       "value": 749881776
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Are you authorized to work in the location(s) you selected in your previous response?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_68935492",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes",
+       "value": 749881777
+      },
+      {
+       "label": "No",
+       "value": 749881778
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Will you require Stripe to sponsor you for a work permit now or in the future for the location(s) you selected in in your previous response?\n",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_68935493",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes",
+       "value": 749881779
+      },
+      {
+       "label": "No",
+       "value": 749881780
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": "<p>Use of BrightHire is not a factor that will be considered when assessing your suitability for a role. Any interview notes and analysis by BrightHire are subject to human review by the hiring team.</p>\n<p><strong data-stringify-type=\"bold\">[For EU/UK/Swiss based roles only:&nbsp;</strong>We collect, use, disclose, and retain personal information in accordance with our European Applicant Personal Information Notice&nbsp;<a class=\"c-link\" href=\"https://stripe.com/ie/legal/eu-applicant-notice\" target=\"_blank\" rel=\"noopener noreferrer\" data-stringify-link=\"https://stripe.com/ie/legal/eu-applicant-notice\" data-sk=\"tooltip_parent\">here</a>.]</p>",
+   "label": "To ensure we can focus fully on our conversation, we use BrightHire to record and transcribe interviews. This helps us get to know you better without the distraction of note-taking. We also use BrightHire to help us analyze interview notes and for internal Stripe interview quality training and assurance purposes. After the recruitment process ends, recordings may be shared internally for recruiter and interviewer training to help us improve our interview processes. Please confirm if you consent to BrightHire being enabled for this interview and for your personal data to be collected and processed for the purposes mentioned above, by responding below",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_69457838",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes",
+       "value": 1
+      },
+      {
+       "label": "No",
+       "value": 0
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "compliance": null,
+ "location_questions": [
+  {
+   "description": null,
+   "label": "Longitude",
+   "required": true,
+   "fields": [
+    {
+     "name": "longitude",
+     "type": "input_hidden",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Latitude",
+   "required": true,
+   "fields": [
+    {
+     "name": "latitude",
+     "type": "input_hidden",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Location",
+   "required": true,
+   "fields": [
+    {
+     "name": "location",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  }
+ ],
+ "demographic_questions": null
+}

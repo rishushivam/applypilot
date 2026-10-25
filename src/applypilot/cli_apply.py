@@ -1,0 +1,372 @@
+"""`applypilot apply <url|job id>`, `review <job id>` and `submit <job id>`.
+
+apply   paste a link (or name a job): intake, advisory score, tailor, fill the form, build the
+        review package. It stops at `awaiting_review`; it never submits.
+review  print the package; --set to answer a field yourself; --approve <hash> to approve exactly
+        what you saw; --skip to drop the job.
+submit  fill the approved package again, verify it, and click the final control once. DRY_RUN
+        (config `dry_run`, default true) stops before the click.
+"""
+
+from __future__ import annotations
+
+from contextlib import AbstractContextManager
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+import typer
+from sqlalchemy.orm import Session
+
+from applypilot.apply import service
+from applypilot.apply.advisory import record_advisory
+from applypilot.apply.browser import FormBrowser, FormDriver
+from applypilot.apply.essays import EssayDrafter, LlmEssayDrafter
+from applypilot.apply.models import ReviewPackage, package_hash
+from applypilot.cli_common import ConfigOpt, DataDirOpt, load, session_factory
+from applypilot.cli_pipeline import (
+    _build_decisions,
+    _make_scorer,
+    _profile,
+    _targets,
+)
+from applypilot.cli_tailor import _build_llm_client, _renderer, _resolve_job, protected_values
+from applypilot.core.config import LoadedConfig
+from applypilot.core.costs import CostGuard, DbCostRecorder
+from applypilot.core.db import session_scope
+from applypilot.core.models import Job
+from applypilot.core.paths import detect_chrome
+from applypilot.core.states import IllegalTransition, JobState, transition
+from applypilot.discovery.base import AdapterError, AtsAdapter, Http
+from applypilot.discovery.dedupe import posting_from_job
+from applypilot.discovery.greenhouse import GreenhouseAdapter
+from applypilot.intake.link import IntakeError, intake_link, store_job
+from applypilot.profile.fixed_answers import load_fixed_answers
+from applypilot.profile.schema import Profile
+from applypilot.resume.extras import load_extras
+from applypilot.tailor.service import tailor_job
+
+MANUAL_EXIT = 3
+
+
+def _http() -> Http:
+    """The link-intake client: any public host, http or https. Tests replace this function."""
+    return Http(allowed_hosts=None, allow_http=True, trust_env=False)
+
+
+def _adapter() -> AtsAdapter:
+    return GreenhouseAdapter()
+
+
+def _driver_factory(loaded: LoadedConfig, headed: bool) -> service.DriverFactory:
+    """A fresh Chrome in the dedicated profile per use. Tests replace this function."""
+    chrome = loaded.config.paths.chrome_path
+    profile_dir = loaded.data_dir / "chrome-profile"
+
+    def open_driver() -> AbstractContextManager[FormDriver]:
+        return FormBrowser(profile_dir, Path(chrome) if chrome else detect_chrome(), not headed)
+
+    return open_driver
+
+
+def _reconcile(factory: Any) -> None:
+    """Jobs a stopped process left in filling/submitting (untouched for 30 minutes) are parked."""
+    with session_scope(factory) as s:
+        moved = service.reconcile_stale(s)
+    for jid in moved:
+        typer.echo(
+            f"NOTE: {jid} was left running by a process that stopped; it is now needs_attention. "
+            "If it was submitting, check your email or the company site before anything else.",
+            err=True,
+        )
+
+
+def _is_url(target: str) -> bool:
+    """Anything that looks like an address is treated as a link (and refused if it is a bad one),
+    not looked up as a job id."""
+    low = target.lower()
+    return "://" in low or low.startswith(("www.", "javascript:", "data:", "file:", "//"))
+
+
+def _print_package(job: Job, pkg: ReviewPackage, state: str, current_hash: str) -> None:
+    typer.echo(f"Application package: {job.company} - {job.title}   [{job.id}]  state: {state}")
+    typer.echo(f"  apply page : {pkg.apply_url}")
+    score = f"{pkg.score} ({pkg.score_bucket}, advisory)" if pkg.score is not None else "none"
+    typer.echo(f"  score      : {score}")
+    typer.echo(f"  resume     : {pkg.resume_path}  (sha256 {pkg.resume_sha256[:12]})")
+    counts = pkg.counts()
+    typer.echo(
+        f"  fields     : {counts['green']} green, {counts['yellow']} yellow, {counts['red']} red"
+    )
+    typer.echo("\nFIELDS (source, flag)")
+    for f in pkg.fields:
+        value = "-" if f.blank else (f.value or "")
+        if f.type == "textarea" and len(value) > 70:
+            value = value[:67] + "..."
+        flag = f.flag.upper().ljust(6)
+        need = " *" if f.required else ""
+        extra = f"  <- {f.source}" + (f" ({f.note})" if f.note else "")
+        typer.echo(f"  [{flag}] {f.label.strip()[:46]}{need} [{f.name}] = {value}{extra}")
+    todo = pkg.blocking_reds()
+    if todo or pkg.warnings:
+        typer.echo("\nWARNINGS")
+        if todo:
+            typer.echo(
+                f"  ! {len(todo)} required field(s) need your input before you can approve: "
+                + ", ".join(f.name for f in todo)
+            )
+        for w in pkg.warnings:
+            typer.echo(f"  ! {w}")
+    if pkg.screenshots:
+        typer.echo("\nSCREENSHOTS")
+        for s in pkg.screenshots:
+            typer.echo(f"  {s}")
+    typer.echo(f"\nPACKAGE HASH: {current_hash}")
+
+
+def apply(
+    target: str = typer.Argument(..., help="A job link, or the id of a job you already have"),
+    offline: bool = typer.Option(False, "--offline", help="No model for tailoring or mapping"),
+    no_score: bool = typer.Option(False, "--no-score", help="Skip the advisory score"),
+    no_essays: bool = typer.Option(False, "--no-essays", help="Do not draft essay answers"),
+    headed: bool = typer.Option(False, "--headed", help="Show Chrome while it fills the form"),
+    retry: bool = typer.Option(False, "--retry", help="Re-fill a job that ended as manual"),
+    config: Path = ConfigOpt,
+    data_dir: Path | None = DataDirOpt,
+) -> None:
+    """Prepare an application for review. Never submits."""
+    loaded = load(config, data_dir)
+    cfg = loaded.config
+    factory = session_factory(loaded)
+    _reconcile(factory)
+    warnings: list[str] = []
+    with session_scope(factory) as s:
+        if _is_url(target):
+            try:
+                result = intake_link(target, _http())
+            except IntakeError as exc:
+                typer.echo(f"Refused: {exc}", err=True)
+                raise typer.Exit(2) from exc
+            job = store_job(s, result)
+            s.commit()  # the job row survives even when this command then exits non-zero
+            jid = job.id
+            warnings += [
+                f"posting text: removed instruction-like line: {x}" for x in result.integrity_flags
+            ]
+            warnings += result.hidden_flags
+            typer.echo(
+                f"Link: {result.final_url}\n  ATS: {result.ats}   job: {job.company} - {job.title}"
+            )
+            if not result.supported:
+                if job.state == JobState.NEW.value:
+                    transition(s, jid, JobState.MANUAL, "system", note=(result.reason or "")[:500])
+                s.commit()
+                typer.echo(f"MANUAL: {result.reason}. Nothing was filled; apply by hand.", err=True)
+                raise typer.Exit(MANUAL_EXIT)
+        else:
+            jid = _resolve_job(s, target)
+    profile = _profile(loaded, factory, use_draft=False)
+    today = date.today()
+    protected = protected_values(loaded, profile, today)
+    recorder = DbCostRecorder(factory, CostGuard(cfg.daily_spend_cap_usd, cfg.per_job_token_budget))
+
+    with session_scope(factory) as s:
+        row = s.get(Job, jid)
+        assert row is not None  # noqa: S101 - resolved just above
+        state = JobState(row.state)
+        try:
+            service.check_not_attempted(s, jid)
+        except service.AlreadyAttempted as exc:
+            typer.echo(f"Refused: {exc}", err=True)
+            raise typer.Exit(2) from exc
+        if state in (JobState.AWAITING_REVIEW, JobState.APPROVED):
+            typer.echo(f"Already prepared (state {state.value}). Run: applypilot review {jid}")
+            return
+        if state is JobState.MANUAL:
+            if not retry:
+                typer.echo(
+                    "This job ended as manual earlier. Run again with --retry to fill it.", err=True
+                )
+                raise typer.Exit(MANUAL_EXIT)
+            transition(s, jid, JobState.SHORTLISTED, "user", note="retry after manual")
+            state = JobState.SHORTLISTED
+        if row.ats != "greenhouse":
+            if state is JobState.NEW:
+                transition(s, jid, JobState.MANUAL, "system", note=f"no filler for {row.ats}")
+            s.commit()
+            typer.echo(f"MANUAL: no filler for {row.ats}; apply by hand.", err=True)
+            raise typer.Exit(MANUAL_EXIT)
+        if state is JobState.NEW:
+            _advisory(loaded, factory, s, row, profile, no_score or offline)
+            state = JobState.SHORTLISTED
+
+    if state is not JobState.TAILORED:
+        _tailor(loaded, factory, profile, jid, today, protected, recorder, offline)
+
+    decisions = None if offline else _build_decisions(loaded, recorder, protected, None)
+    drafter: EssayDrafter | None = (
+        None
+        if offline or no_essays
+        else LlmEssayDrafter(_build_llm_client(loaded, recorder), protected)
+    )
+    fixed = load_fixed_answers(loaded.data_dir / "fixed_answers.yaml")
+    with session_scope(factory) as s:
+        try:
+            res = service.prepare_application(
+                s, jid, profile=profile, fixed=fixed, today=today, adapter=_adapter(),
+                open_driver=_driver_factory(loaded, headed),
+                shots_dir=loaded.data_dir / "applications", decisions=decisions, drafter=drafter,
+                warnings=warnings,
+            )  # fmt: skip
+        except service.ApplyError as exc:
+            typer.echo(f"Cannot fill: {exc}", err=True)
+            raise typer.Exit(1) from exc
+        done = s.get(Job, jid)
+        assert done is not None  # noqa: S101
+        if res.state == JobState.AWAITING_REVIEW.value:
+            app = service.latest_application(s, jid)
+            assert app is not None  # noqa: S101
+            pkg = service.load_package(app)
+            _print_package(done, pkg, res.state, res.package_hash)
+            typer.echo(
+                f"\nNext: applypilot review {jid}   (then --approve {res.package_hash[:12]})"
+            )
+            return
+    typer.echo(f"Stopped as {res.state}: {res.reason}", err=True)
+    typer.echo("Drafts were kept. See `applypilot review` or fill the form by hand.", err=True)
+    raise typer.Exit(MANUAL_EXIT if res.state == JobState.MANUAL.value else 1)
+
+
+def _advisory(
+    loaded: LoadedConfig, factory: object, s: Session, job: Job, profile: Profile, skip: bool
+) -> None:
+    """The score of a pasted link is shown and recorded, never used to skip it."""
+    if skip:
+        record_advisory(s, job.id, None, "skipped")
+        return
+    try:
+        scorer = _make_scorer(
+            loaded, factory, profile, _targets(loaded, required=False).search, None, True
+        )
+        result = scorer.score(posting_from_job(job), job.id)
+    except Exception as exc:  # noqa: BLE001 - the score is advisory; any failure only skips it
+        typer.echo(f"  (no score: {type(exc).__name__}: {str(exc)[:120]})", err=True)
+        record_advisory(s, job.id, None, type(exc).__name__)
+        return
+    record_advisory(s, job.id, result)
+    typer.echo(
+        f"  advisory score {result.score} ({result.bucket}): " + "; ".join(result.reasons[:2])
+    )
+
+
+def _tailor(
+    loaded: LoadedConfig, factory: Any, profile: Profile, jid: str, today: date,
+    protected: dict[str, str], recorder: DbCostRecorder, offline: bool,
+) -> None:  # fmt: skip
+    cfg = loaded.config
+    decisions = None if offline else _build_decisions(loaded, recorder, protected, None)
+    renderer = _renderer(loaded)
+    failure: Exception | None = None
+    result = None
+    try:
+        try:
+            with session_scope(factory) as s:
+                result = tailor_job(
+                    s, jid, profile, cfg.tailor, today, renderer,
+                    loaded.data_dir / "resumes", "select", decisions, None, protected,
+                    offline=offline, extras=load_extras(loaded.data_dir / "resume_extras.yaml"),
+                )  # fmt: skip
+        except Exception as exc:  # noqa: BLE001 - tailor_job records its own failures first
+            failure = exc
+    finally:
+        close = getattr(renderer, "__exit__", None)
+        if close is not None:
+            close(None, None, None)
+    if failure is not None or result is None:  # outside the session scope: Exit must not roll back
+        with session_scope(factory) as s:
+            row = s.get(Job, jid)
+            state = row.state if row is not None else "unknown"
+        typer.echo(f"Tailoring failed (job is now {state}): {failure}", err=True)
+        raise typer.Exit(1) from failure
+    typer.echo(f"  resume: {result.pdf_path} ({result.pages} page(s))")
+
+
+def review(
+    job_id: str = typer.Argument(..., help="Job id (or a unique part of it)"),
+    approve: str = typer.Option(None, "--approve", help="Approve the package with this hash"),
+    set_: list[str] = typer.Option([], "--set", help="name=value: answer a field yourself"),
+    skip: bool = typer.Option(False, "--skip", help="Drop this job"),
+    config: Path = ConfigOpt,
+    data_dir: Path | None = DataDirOpt,
+) -> None:
+    """Show the review package; answer fields, approve or skip."""
+    loaded = load(config, data_dir)
+    factory = session_factory(loaded)
+    _reconcile(factory)
+    with session_scope(factory) as s:
+        jid = _resolve_job(s, job_id)
+        job = s.get(Job, jid)
+        assert job is not None  # noqa: S101
+        try:
+            for item in set_:
+                name, sep, value = item.partition("=")
+                if not sep or not name.strip():
+                    raise typer.BadParameter(f"--set needs name=value (got {item!r})")
+                service.set_answer(s, jid, name.strip(), value.strip())
+            if skip:
+                transition(s, jid, JobState.SKIPPED, "user", note="skipped at review")
+                typer.echo(f"Skipped {jid}.")
+                return
+            if approve:
+                h = service.approve(s, jid, approve)
+                typer.echo(f"Approved {jid} (hash {h[:12]}). To send it: applypilot submit {jid}")
+                return
+        except (service.ApplyError, IllegalTransition) as exc:
+            note = " Nothing was changed." if set_ else ""
+            typer.echo(f"Refused: {exc}.{note}".replace("..", "."), err=True)
+            raise typer.Exit(2) from exc
+        app = service.latest_application(s, jid)
+        if app is None:
+            typer.echo("No application package yet. Run `applypilot apply` first.", err=True)
+            raise typer.Exit(1)
+        pkg = service.load_package(app)
+        h = package_hash(pkg)
+        _print_package(job, pkg, job.state, h)
+        if app.failure_reason:
+            typer.echo(f"\nEnded because: {app.failure_reason}")
+        if job.state == JobState.AWAITING_REVIEW.value:
+            typer.echo(f"\nTo approve exactly this: applypilot review {jid} --approve {h[:12]}")
+
+
+def submit(
+    job_id: str = typer.Argument(..., help="Job id (or a unique part of it)"),
+    yes: bool = typer.Option(False, "--yes", help="Really send it (needed when dry_run is off)"),
+    headed: bool = typer.Option(False, "--headed"),
+    config: Path = ConfigOpt,
+    data_dir: Path | None = DataDirOpt,
+) -> None:
+    """Send an approved application (or rehearse it while dry_run is on)."""
+    loaded = load(config, data_dir)
+    cfg = loaded.config
+    factory = session_factory(loaded)
+    if not cfg.dry_run and not yes:
+        typer.echo("dry_run is off: add --yes to really send this application.", err=True)
+        raise typer.Exit(2)
+    _reconcile(factory)
+    with session_scope(factory) as s:
+        jid = _resolve_job(s, job_id)
+        try:
+            res = service.submit(
+                s, jid, open_driver=_driver_factory(loaded, headed),
+                shots_dir=loaded.data_dir / "applications", dry_run=cfg.dry_run,
+                daily_cap=cfg.daily_apply_cap, today=date.today(),
+            )  # fmt: skip
+        except service.SubmitRefused as exc:
+            typer.echo(f"Refused: {exc}", err=True)
+            raise typer.Exit(2) from exc
+        except (AdapterError, service.ApplyError) as exc:
+            typer.echo(f"Failed: {exc}", err=True)
+            raise typer.Exit(1) from exc
+    typer.echo(f"{res.detail}\n  state: {res.state}\n  evidence: {res.screenshot}")
+    if res.state in (JobState.NEEDS_ATTENTION.value, JobState.SUBMITTED_UNCONFIRMED.value):
+        raise typer.Exit(1)

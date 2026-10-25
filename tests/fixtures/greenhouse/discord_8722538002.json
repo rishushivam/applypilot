@@ -1,0 +1,524 @@
+{
+ "id": 8722538002,
+ "title": "Engineering Manager, Machine Learning (Safety)",
+ "company_name": "Discord",
+ "board": "discord",
+ "questions": [
+  {
+   "description": null,
+   "label": "First Name",
+   "required": true,
+   "fields": [
+    {
+     "name": "first_name",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Last Name",
+   "required": true,
+   "fields": [
+    {
+     "name": "last_name",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Email",
+   "required": true,
+   "fields": [
+    {
+     "name": "email",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Phone",
+   "required": true,
+   "fields": [
+    {
+     "name": "phone",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Resume/CV",
+   "required": false,
+   "fields": [
+    {
+     "name": "resume",
+     "type": "input_file",
+     "values": []
+    },
+    {
+     "name": "resume_text",
+     "type": "textarea",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Cover Letter",
+   "required": false,
+   "fields": [
+    {
+     "name": "cover_letter",
+     "type": "input_file",
+     "values": []
+    },
+    {
+     "name": "cover_letter_text",
+     "type": "textarea",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Why do you want to work at Discord?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_37842684002",
+     "type": "textarea",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Please tell us about your experience leveraging Machine Learning for abuse/fraud detection, content classification, or other Trust & Safety related purposes!",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_37903206002",
+     "type": "textarea",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "LinkedIn Profile",
+   "required": false,
+   "fields": [
+    {
+     "name": "question_37842685002",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Website",
+   "required": false,
+   "fields": [
+    {
+     "name": "question_37842686002",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "How did you hear about this job?",
+   "required": false,
+   "fields": [
+    {
+     "name": "question_37842687002",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Are you legally authorized to work in the United States for our Company?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_37842688002",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes",
+       "value": 1
+      },
+      {
+       "label": "No",
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Are you currently located in the US?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_37842689002",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes",
+       "value": 1
+      },
+      {
+       "label": "No",
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Are you currently based in or willing to relocate to the Bay Area for this position? ",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_37842690002",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes",
+       "value": 1
+      },
+      {
+       "label": "No",
+       "value": 0
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "compliance": null,
+ "location_questions": [
+  {
+   "description": null,
+   "label": "Longitude",
+   "required": true,
+   "fields": [
+    {
+     "name": "longitude",
+     "type": "input_hidden",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Latitude",
+   "required": true,
+   "fields": [
+    {
+     "name": "latitude",
+     "type": "input_hidden",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Location",
+   "required": true,
+   "fields": [
+    {
+     "name": "location",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  }
+ ],
+ "demographic_questions": {
+  "header": "Voluntary Self Identification",
+  "description": "<p>For government reporting purposes (EEO-1), we ask candidates to respond to the below self-identification survey. Discord is required to file annual demographic reports with the Equal Employment Opportunity Commission. Your responses help us meet this obligation. Each question below includes an &ldquo;I don&rsquo;t wish to answer&rdquo; option.&nbsp; Whatever your decision, it will not be considered in the hiring process or thereafter. Any information that you do provide will be recorded and maintained in a confidential file.</p>\n<p>Additionally, we also have [optional] questions. These help us understand the composition of our broader applicant pool and have no impact on your application or hiring decisions. Your answers are kept secure, pseudonymized, and separate from your application and personal data. By answering, you consent to our use of your responses for the reasons above. If you change your mind later about sharing this information, you can withdraw consent anytime by reaching out to us at privacy@discordapp.com.</p>\n<p>Discord is an Equal Employment Opportunity employer. We do not discriminate on the basis of race, color, religion, sex (including pregnancy, childbirth, and related medical conditions), gender identity, gender expression, sexual orientation, national origin, ancestry, age, marital status, disability, medical condition, genetic information, military or veteran status, citizenship status, or any other characteristic protected by applicable federal, state, or local law.&nbsp; This policy applies to all aspects of employment, including hiring, promotion, compensation, discipline, termination, and access to benefits and training.</p>",
+  "questions": [
+   {
+    "id": 4033064002,
+    "label": "Gender",
+    "required": true,
+    "type": "multi_value_single_select",
+    "answer_options": [
+     {
+      "id": 4196776002,
+      "label": "Male",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 4196777002,
+      "label": "Female",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 4196778002,
+      "label": "I don't wish to answer",
+      "free_form": false,
+      "decline_to_answer": true
+     }
+    ]
+   },
+   {
+    "id": 4033065002,
+    "label": "Race and Ethnicity",
+    "required": true,
+    "type": "multi_value_single_select",
+    "answer_options": [
+     {
+      "id": 4196779002,
+      "label": "American Indian or Alaska Native",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 4196780002,
+      "label": "I don't wish to answer",
+      "free_form": false,
+      "decline_to_answer": true
+     },
+     {
+      "id": 4196781002,
+      "label": "Asian",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 4196782002,
+      "label": "Black or African American",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 4196783002,
+      "label": "Hispanic or Latino",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 4196784002,
+      "label": "Native Hawaiian or Other Pacific Islander",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 4196785002,
+      "label": "Two or More Races",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 4196786002,
+      "label": "White",
+      "free_form": false,
+      "decline_to_answer": false
+     }
+    ]
+   },
+   {
+    "id": 4033066002,
+    "label": "Veteran Status",
+    "required": true,
+    "type": "multi_value_single_select",
+    "answer_options": [
+     {
+      "id": 4196787002,
+      "label": "I am not a protected veteran",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 4196788002,
+      "label": "I identify as one or more of the classifications of a protected veteran",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 4196789002,
+      "label": "I don't wish to answer",
+      "free_form": false,
+      "decline_to_answer": true
+     }
+    ]
+   },
+   {
+    "id": 4033067002,
+    "label": "Disability Status",
+    "required": true,
+    "type": "multi_value_single_select",
+    "answer_options": [
+     {
+      "id": 4196790002,
+      "label": "Yes, I have a disability, or have had one in the past",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 4196791002,
+      "label": "No, I do not have a disability and have not had one in the past",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 4196792002,
+      "label": "I don't wish to answer",
+      "free_form": false,
+      "decline_to_answer": true
+     }
+    ]
+   },
+   {
+    "id": 4033068002,
+    "label": "Gender Identity (optional)",
+    "required": false,
+    "type": "multi_value_single_select",
+    "answer_options": [
+     {
+      "id": 4196793002,
+      "label": "Man",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 4196794002,
+      "label": "Woman",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 4196795002,
+      "label": "Non-binary or third gender",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 4196796002,
+      "label": "Genderqueer",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 4196797002,
+      "label": "I don't wish to answer",
+      "free_form": false,
+      "decline_to_answer": false
+     }
+    ]
+   },
+   {
+    "id": 4033069002,
+    "label": "Race or Ethnicity (optional)",
+    "required": false,
+    "type": "multi_value_multi_select",
+    "answer_options": [
+     {
+      "id": 4196798002,
+      "label": "Black or of African descent",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 4196799002,
+      "label": "East Asian",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 4196800002,
+      "label": "Hispanic, Latine or of Spanish Origin",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 4196801002,
+      "label": "Indigenous, American Indian or Alaska Native",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 4196802002,
+      "label": "Middle Eastern or North African Native",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 4196803002,
+      "label": "Hawaiian or Pacific Islander",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 4196804002,
+      "label": "South Asian",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 4196805002,
+      "label": "Southeast Asian",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 4196806002,
+      "label": "White or European",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 4196807002,
+      "label": "I don't wish to answer",
+      "free_form": false,
+      "decline_to_answer": false
+     }
+    ]
+   },
+   {
+    "id": 4033070002,
+    "label": "I consider myself a member of the LGBTQ+ community. (optional)",
+    "required": false,
+    "type": "multi_value_single_select",
+    "answer_options": [
+     {
+      "id": 4196808002,
+      "label": "Yes",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 4196809002,
+      "label": "No",
+      "free_form": false,
+      "decline_to_answer": false
+     },
+     {
+      "id": 4196810002,
+      "label": "I don't wish to answer",
+      "free_form": false,
+      "decline_to_answer": false
+     }
+    ]
+   }
+  ]
+ }
+}

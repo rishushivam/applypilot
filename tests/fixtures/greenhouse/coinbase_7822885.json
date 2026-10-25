@@ -1,0 +1,449 @@
+{
+ "id": 7822885,
+ "title": "Accounting Manager, GL Operations & Intercompany",
+ "company_name": "Coinbase",
+ "board": "coinbase",
+ "questions": [
+  {
+   "description": null,
+   "label": "First Name",
+   "required": true,
+   "fields": [
+    {
+     "name": "first_name",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Last Name",
+   "required": true,
+   "fields": [
+    {
+     "name": "last_name",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Email",
+   "required": true,
+   "fields": [
+    {
+     "name": "email",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Phone",
+   "required": true,
+   "fields": [
+    {
+     "name": "phone",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Resume/CV",
+   "required": true,
+   "fields": [
+    {
+     "name": "resume",
+     "type": "input_file",
+     "values": []
+    },
+    {
+     "name": "resume_text",
+     "type": "textarea",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Cover Letter",
+   "required": false,
+   "fields": [
+    {
+     "name": "cover_letter",
+     "type": "input_file",
+     "values": []
+    },
+    {
+     "name": "cover_letter_text",
+     "type": "textarea",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Linkedin Profile URL",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_65684129",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Are you at least 18 years of age?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_65684130",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes",
+       "value": 1
+      },
+      {
+       "label": "No",
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Have you previously been employed by Coinbase in any capacity?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_65684131",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes",
+       "value": 1
+      },
+      {
+       "label": "No",
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Please upload proof of certification or licensure:",
+   "required": false,
+   "fields": [
+    {
+     "name": "question_65684132",
+     "type": "input_file",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "How did you hear about this job?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_65684133",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Career Page",
+       "value": 687558220
+      },
+      {
+       "label": "LinkedIn",
+       "value": 687558221
+      },
+      {
+       "label": "Indeed",
+       "value": 687558222
+      },
+      {
+       "label": "BuiltIn",
+       "value": 687558223
+      },
+      {
+       "label": "Job Board",
+       "value": 687558224
+      },
+      {
+       "label": "PompCryptoJobs",
+       "value": 687558225
+      },
+      {
+       "label": "Glassdoor",
+       "value": 687558226
+      },
+      {
+       "label": "Coinbase Event",
+       "value": 687558227
+      },
+      {
+       "label": "On Campus Recruiting",
+       "value": 687558228
+      },
+      {
+       "label": "Conference",
+       "value": 687558229
+      },
+      {
+       "label": "Referral",
+       "value": 687558230
+      },
+      {
+       "label": "Family/Friend",
+       "value": 687558231
+      },
+      {
+       "label": "Coinbase Blog",
+       "value": 687558232
+      },
+      {
+       "label": "Twitter Ad",
+       "value": 687558233
+      },
+      {
+       "label": "Farcaster",
+       "value": 687558234
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "I understand that Coinbase may use AI tools to assist in the application and interview process.  \n",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_65684135",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes",
+       "value": 687558236
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Which of the following best describes how you use AI tools today?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_65684136",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "I am opposed to using AI tools in my workflow and prefer traditional/manual workflows.",
+       "value": 687558237
+      },
+      {
+       "label": "I do not use AI tools for my work but I am not against it.",
+       "value": 687558238
+      },
+      {
+       "label": "I have experimented with AI tools (professionally and/or personally).",
+       "value": 687558239
+      },
+      {
+       "label": "I regularly use AI tools to speed up existing tasks (e.g., drafting, summarizing, debugging, basic analysis).",
+       "value": 687558240
+      },
+      {
+       "label": "I design or automate workflows with AI tools (e.g., building agents, integrating AI into team processes).",
+       "value": 687558241
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Are you legally authorized to work in the country where this position is located?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_65684137",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes",
+       "value": 1
+      },
+      {
+       "label": "No",
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Will you require sponsorship for employment visa status now or in the future?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_65684138",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes",
+       "value": 1
+      },
+      {
+       "label": "No",
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Are you a current government official or were you a government official in the last five years (e.g., employee of a government agency or a government owned/controlled company, holder of public office or a civil service position)?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_65684139",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "No, I am not a current or former Government Official",
+       "value": 687558242
+      },
+      {
+       "label": "Yes, I am a current Government Official",
+       "value": 687558243
+      },
+      {
+       "label": "Yes, I am a former Government Official",
+       "value": 687558244
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Are you a close relative of a government official (i.e., child/step-child, spouse/partner, parent/guardian, aunt/uncle, first cousin, in-law)?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_65684140",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes, I am a relative of a government official.",
+       "value": 687558245
+      },
+      {
+       "label": "No, I am not a relative of a government official.",
+       "value": 687558246
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "To your knowledge, do you or a close relative currently hold a role, have a significant financial interest in, or maintain a close personal relationship with a senior leader at a company connected to Coinbase that could create an actual or perceived conflict of interest?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_65684141",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes",
+       "value": 1
+      },
+      {
+       "label": "No",
+       "value": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": "<p>(<em>Note: Personal use of the Coinbase or Base app as a regular retail customer does not qualify as a client relationship for this question)&nbsp;</em></p>\n<div id=\"fortidlp-input-element-parent\"></div>",
+   "label": "To your knowledge, were you referred to this position by a senior leader or decision‑maker at a current or prospective institutional client, business partner, or vendor of Coinbase?",
+   "required": true,
+   "fields": [
+    {
+     "name": "question_65684142",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes",
+       "value": 1
+      },
+      {
+       "label": "No",
+       "value": 0
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "compliance": null,
+ "location_questions": [
+  {
+   "description": null,
+   "label": "Longitude",
+   "required": true,
+   "fields": [
+    {
+     "name": "longitude",
+     "type": "input_hidden",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Latitude",
+   "required": true,
+   "fields": [
+    {
+     "name": "latitude",
+     "type": "input_hidden",
+     "values": []
+    }
+   ]
+  },
+  {
+   "description": null,
+   "label": "Location",
+   "required": true,
+   "fields": [
+    {
+     "name": "location",
+     "type": "input_text",
+     "values": []
+    }
+   ]
+  }
+ ],
+ "demographic_questions": null
+}

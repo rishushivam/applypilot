@@ -422,3 +422,48 @@ def test_ask_ai_shows_a_draft_that_is_saved_only_when_you_use_it(env: dict[str, 
     assert calls == [(JID, "first_name", "short please")]
     page = c.get(f"/review/{JID}").text
     assert "Drafted by the model." not in page  # nothing was saved by asking
+
+
+def test_the_ui_can_start_discovery_fill_a_job_and_open_the_company_page(
+    env: dict[str, Any],
+) -> None:
+    from applypilot.core.models import Score
+
+    prepared(env)
+    with session_scope(env["factory"]) as s:
+        s.add(
+            Job(
+                id="greenhouse:acme:7", source="x", company="Zeta", title="Platform Engineer",
+                location="Pune", state="shortlisted",
+            )
+        )  # fmt: skip
+        s.add(Score(job_id="greenhouse:acme:7", score=91, bucket="shortlist"))
+    live = make_client(env, live_ok=True)
+    csrf = login(live)
+    page = live.get("/").text
+    assert "Find and score jobs now" in page and "Running now" in page
+    assert post(live, "/discover", csrf).status_code == 303
+    with session_scope(env["factory"]) as s:
+        assert [t.kind for t in s.query(Task).all()] == ["discover"]
+    listing = live.get("/jobs").text
+    assert "Platform Engineer" in listing and "<b>91</b>" in listing and "Fill this" in listing
+    assert "Zeta" not in live.get("/jobs?q=nomatch").text
+    assert "Zeta" in live.get("/jobs?min=90").text and "Zeta" not in live.get("/jobs?min=95").text
+    assert post(live, "/jobs/greenhouse:acme:7/apply", csrf).status_code == 303
+    with session_scope(env["factory"]) as s:
+        kinds = sorted((t.kind, t.job_id) for t in s.query(Task).all())
+    assert ("apply", "greenhouse:acme:7") in kinds
+    assert "Open on company page" not in live.get(f"/review/{JID}").text  # not approved yet
+    # a job that is not approved cannot be opened on the company page
+    r = post(live, f"/review/{JID}/handoff", csrf)
+    assert r.status_code == 303 and "err=" in r.headers["location"]
+    with session_scope(env["factory"]) as s:
+        s.get(Job, JID).state = "approved"  # type: ignore[union-attr]
+    assert "Open on company page" in live.get(f"/review/{JID}").text
+    ok = post(live, f"/review/{JID}/handoff", csrf)
+    assert "ok=" in ok.headers["location"]
+    with session_scope(env["factory"]) as s:
+        assert any(t.kind == "handoff" and t.job_id == JID for t in s.query(Task).all())
+    # a job that is already filled cannot be queued again from the jobs list
+    bad = post(live, f"/jobs/{JID}/apply", csrf)
+    assert "err=" in bad.headers["location"]

@@ -433,6 +433,9 @@ def submit(
 
 def handoff(
     job_id: str = typer.Argument(..., help="Job id (or a unique part of it)"),
+    no_terminal: bool = typer.Option(
+        False, "--no-terminal", help="Take the answer from the panel only (the web app starts it)"
+    ),
     config: Path = ConfigOpt,
     data_dir: Path | None = DataDirOpt,
 ) -> None:
@@ -499,7 +502,8 @@ def handoff(
             input()
             done.set()
 
-        threading.Thread(target=wait_for_enter, daemon=True).start()
+        if not no_terminal:
+            threading.Thread(target=wait_for_enter, daemon=True).start()
         ticks = 0
         start_url = page.url if page is not None else ""
         while panel.result is None and not done.is_set():
@@ -516,6 +520,8 @@ def handoff(
                 break
         if panel.result is not None:
             return panel.result
+        if no_terminal:  # the window was closed without an answer: nothing is recorded
+            return "no"
         reply = typer.prompt(
             "Did the site show a confirmation that it was sent? [yes / no / unsure]",
             default="unsure",

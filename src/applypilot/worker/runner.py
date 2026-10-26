@@ -27,7 +27,7 @@ from applypilot.core.states import JobState
 from applypilot.web import heartbeat
 from applypilot.worker import tasks
 
-TIMEOUT_S = {"apply": 900.0, "submit": 600.0, "discover": 3600.0}
+TIMEOUT_S = {"apply": 900.0, "submit": 600.0, "discover": 3600.0, "handoff": 3600.0}
 POLL_S = 2.0
 BEAT_S = 10.0
 _JOB_ID = re.compile(r"^JOB_ID=(\S+)\s*$", re.MULTILINE)
@@ -106,6 +106,10 @@ class Worker:
             ]
         if task.kind == "discover":
             return ["daily"]
+        if (
+            task.kind == "handoff" and task.job_id
+        ):  # a visible Chrome; the panel ends it, not a terminal
+            return ["handoff", task.job_id, "--no-terminal"]
         return None
 
     async def execute(self, task_id: int) -> None:
@@ -117,7 +121,7 @@ class Worker:
         if args is None:
             self._finish(task_id, False, "", "unknown task")
             return
-        if kind in ("apply", "submit") and (why := safety.pause_reason(self._data_dir)):
+        if kind in ("apply", "submit", "handoff") and (why := safety.pause_reason(self._data_dir)):
             self._finish(task_id, False, "", f"not run: {why}")
             return
         res = await self._run(args, TIMEOUT_S[kind])
@@ -131,7 +135,7 @@ class Worker:
                     t.job_id = found
                     s.commit()
         if res.timed_out:
-            self._finish(task_id, False, out, "timed out", retry=kind != "submit")
+            self._finish(task_id, False, out, "timed out", retry=kind not in ("submit", "handoff"))
             await self._say(f"{kind} timed out for {found or 'a link'}")
         elif res.returncode == 0:
             self._finish(task_id, True, out)
@@ -168,8 +172,8 @@ class Worker:
             state = job.state if job else ""
         if kind == "apply" and state == JobState.AWAITING_REVIEW.value and self._review:
             await self._review(job_id)
-        elif kind == "submit":
-            await self._say(f"Submit finished for {job_id}: now {state}")
+        elif kind in ("submit", "handoff"):
+            await self._say(f"{kind.capitalize()} finished for {job_id}: now {state}")
 
     async def _say(self, text: str) -> None:
         if self._event:

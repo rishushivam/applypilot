@@ -6,6 +6,8 @@
 {% if failure %}<p class="err">{{ failure }}</p>{% endif %}
 <p><a href="{{ job.apply_url or job.url }}" rel="noopener noreferrer" target="_blank">Open the posting</a>
 {% if job.state in ('awaiting_review', 'approved') %} &middot; <a href="/review/{{ job.id }}">Review</a>{% endif %}</p>
+{% if job.state == 'submitted_unconfirmed' %}<p class="warn">An earlier send may or may not have gone through. Check your email first.</p>
+<form method="post" action="/review/{{ job.id }}/handoff"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Open on company page (you submit)</button></form>{% endif %}
 {% if job.state == 'skipped' %}<form method="post" action="/jobs/{{ job.id }}/unskip"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Unskip</button></form>{% endif %}
 <h3>History</h3>
 {% for e in events %}<p><small>{{ e.at }}</small> {{ e.from_state or 'start' }} &rarr; {{ e.to_state }}{% if e.note %}<br><small class="muted">{{ e.note }}</small>{% endif %}</p>{% endfor %}

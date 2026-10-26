@@ -63,6 +63,8 @@
     {% if not live_ok %}<p class="err">Live sending is not confirmed yet: run <code>applypilot confirm-live</code> once.</p>{% endif %}
   {% else %}<p class="muted">Dry run: the form is filled and checked, never sent.</p>{% endif %}
   <button class="primary" type="submit">{% if live %}Send{% else %}Dry run{% endif %}</button></form>
+<form method="post" action="/review/{{ job.id }}/handoff" class="row" data-confirm="Open Chrome on the company page? You press the site's own Submit.">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><button class="primary" type="submit">Open on company page (you submit)</button></form>
 <form method="post" action="/review/{{ job.id }}/unapprove" class="row">
   <input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Un-approve</button></form>
 <form method="post" action="/review/{{ job.id }}/skip" class="row" data-confirm="Skip this job?">

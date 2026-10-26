@@ -1,6 +1,12 @@
 {% extends "base.html" %}
 {% block body %}
 <section class="grid">
+  <div class="card"><h2>Find jobs</h2>
+    <form method="post" action="/discover"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="primary" type="submit">Find and score jobs now</button></form>
+    <p class="muted">Then open <a href="/jobs">Jobs</a>, pick one and press "Fill this".</p>
+    <h3>Running now</h3>
+    {% for t in running %}<p>{{ t.kind }} <span class="tag">{{ t.state }}</span> <small class="muted">{{ t.job }}</small></p>{% else %}<p class="muted">Nothing.</p>{% endfor %}
+  </div>
   <div class="card"><h2>Needs your review</h2>
     {% for j in waiting %}<p><a href="/review/{{ j.id }}">{{ j.company }}: {{ j.title }}</a></p>{% else %}<p class="muted">Nothing waiting.</p>{% endfor %}
     {% if approved %}<h3>Approved, not sent</h3>{% for j in approved %}<p><a href="/review/{{ j.id }}">{{ j.company }}: {{ j.title }}</a></p>{% endfor %}{% endif %}

@@ -271,3 +271,20 @@ def test_the_real_runner_runs_the_cli_in_a_child_process_and_enforces_the_timeou
     assert (tmp_path / "data" / "PAUSED").exists()  # the child really ran, with the data dir given
     late = run(r(["resume"], 0.001))
     assert late.timed_out and late.returncode == -1
+
+
+def test_a_handoff_task_opens_the_panel_without_a_terminal_and_is_never_retried(
+    ctx: dict[str, Any],
+) -> None:
+    add_job(ctx, state="approved")
+    r = FakeRunner(RunResult(0, ""))
+    tid = queue(ctx, "handoff", job_id="greenhouse:acme:1")
+    run(worker(ctx, r).execute(tid))
+    assert r.calls[0][0] == ["handoff", "greenhouse:acme:1", "--no-terminal"]
+    assert row(ctx, tid).state == "done"
+    slow = FakeRunner(RunResult(-9, "", timed_out=True))
+    with session_scope(ctx["factory"]) as s:
+        s.query(Task).delete()
+    tid2 = queue(ctx, "handoff", job_id="greenhouse:acme:1")
+    run(worker(ctx, slow).execute(tid2))
+    assert row(ctx, tid2).state == "failed"  # a half-finished handoff is checked by a person

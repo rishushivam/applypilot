@@ -28,7 +28,7 @@ from applypilot.apply import safety, service
 from applypilot.apply.decisions import append_decision, decisions_path
 from applypilot.apply.essays import EssayResult
 from applypilot.core.config import Config
-from applypilot.core.models import Event, Job, LLMCall, Task
+from applypilot.core.models import Event, Job, LLMCall, Score, Task
 from applypilot.core.states import IllegalTransition, JobState, transition
 from applypilot.discovery.base import AdapterError, Http, Resolver, _system_resolver
 from applypilot.intake.link import IntakeError, check_link
@@ -250,6 +250,12 @@ def create_app(deps: WebDeps) -> FastAPI:
             spent = spend_today(s, deps.clock())
             pending = tasks.pending_count(s)
             last_discovery = last_task_end(s, "discover")
+            running = [
+                {"kind": t.kind, "state": t.state, "job": t.job_id or t.payload[:60]}
+                for t in s.scalars(
+                    select(Task).where(Task.state.in_(("pending", "running"))).order_by(Task.id)
+                )
+            ]
         beat = hb.read(deps.data_dir)
         return render(
             request,
@@ -261,12 +267,21 @@ def create_app(deps: WebDeps) -> FastAPI:
             spent=spent,
             cap=cfg.daily_spend_cap_usd,
             pending=pending,
+            running=running,
             worker_age=hb.age_seconds(beat, deps.clock()),
             last_discovery=last_discovery,
             dry_run=cfg.dry_run,
             apply_cap=cfg.daily_apply_cap,
             **notice(request),
         )
+
+    @app.post("/discover")
+    async def discover_now(request: Request) -> Response:
+        await form(request)
+        with db() as s:
+            tasks.enqueue(s, "discover")
+            s.commit()
+        return flash_redirect("/", "Queued: finding and scoring jobs. Watch 'Running now'.")
 
     # ---- links -------------------------------------------------------------------------------
     @app.get("/links")
@@ -301,13 +316,55 @@ def create_app(deps: WebDeps) -> FastAPI:
     @app.get("/jobs")
     async def jobs(request: Request) -> Response:
         state = request.query_params.get("state", "")
+        text = request.query_params.get("q", "").strip()[:80]
+        try:
+            min_score = int(request.query_params.get("min", "") or 0)
+        except ValueError:
+            min_score = 0
         with db() as s:
-            q = select(Job).order_by(Job.updated_at.desc()).limit(200)
+            newest = (
+                select(Score.job_id.label("job_id"), func.max(Score.rowid).label("rid"))
+                .group_by(Score.job_id)
+                .subquery()
+            )
+            q = (
+                select(Job, Score.score, Score.bucket)
+                .outerjoin(newest, newest.c.job_id == Job.id)
+                .outerjoin(Score, Score.rowid == newest.c.rid)
+            )
             if state:
                 q = q.where(Job.state == state)
-            rows = list(s.scalars(q))
+            if text:
+                like = f"%{text}%"
+                q = q.where(Job.company.ilike(like) | Job.title.ilike(like))
+            if min_score:
+                q = q.where(Score.score >= min_score)
+            q = q.order_by(Score.score.desc().nulls_last(), Job.updated_at.desc()).limit(300)
+            rows = [{"job": j, "score": sc, "bucket": bk or ""} for j, sc, bk in s.execute(q).all()]
             states = [r[0] for r in s.execute(select(Job.state).distinct()).all()]
-        return render(request, "jobs.html", jobs=rows, state=state, states=sorted(states))
+        return render(
+            request, "jobs.html", rows=rows, state=state, states=sorted(states), q=text,
+            min_score=min_score or "", **notice(request),
+        )  # fmt: skip
+
+    @app.post("/jobs/{job_id:path}/apply")
+    async def fill_job(request: Request, job_id: str) -> Response:
+        await form(request)
+        with db() as s:
+            job = s.get(Job, job_id)
+            if job is None:
+                return flash_redirect("/jobs", "No such job.", ok=False)
+            if job.state not in (
+                JobState.SCORED.value, JobState.SHORTLISTED.value, JobState.TAILORED.value,
+            ):  # fmt: skip
+                return flash_redirect("/jobs", f"A {job.state} job cannot be filled.", ok=False)
+            if why := safety.pause_reason(deps.data_dir):
+                return flash_redirect("/jobs", why, ok=False)
+            tasks.enqueue(s, "apply", job_id=job_id)
+            s.commit()
+        return flash_redirect(
+            "/jobs", "Queued: tailoring your resume and filling the form. It appears under Review."
+        )
 
     @app.get("/jobs/{job_id:path}")
     async def job_detail(request: Request, job_id: str) -> Response:
@@ -483,6 +540,29 @@ def create_app(deps: WebDeps) -> FastAPI:
                 )
             tasks.enqueue(s, "submit", job_id=job_id, payload="live" if live else "dry")
             return "Queued: a dry run." if not live else "Queued: the worker will send it."
+
+        return review_action(job_id, go)
+
+    @app.post("/review/{job_id:path}/handoff")
+    async def handoff_job(request: Request, job_id: str) -> Response:
+        await form(request)
+
+        def go(s: Session) -> str:
+            job = s.get(Job, job_id)
+            ok_states = (JobState.APPROVED.value, JobState.SUBMITTED_UNCONFIRMED.value)
+            if job is None or job.state not in ok_states:
+                raise service.ApplyError("only an approved job can be opened on the company page")
+            if why := safety.pause_reason(deps.data_dir):
+                raise service.ApplyError(why)
+            if not deps.live_confirmed():
+                raise service.ApplyError(
+                    "run `applypilot confirm-live` once first (you type a sentence)"
+                )
+            tasks.enqueue(s, "handoff", job_id=job_id)
+            return (
+                "Opening Chrome on your Mac: the form is filled and a panel appears at the bottom "
+                "right of the company page. You press the site's own Submit."
+            )
 
         return review_action(job_id, go)
 

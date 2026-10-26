@@ -3,6 +3,8 @@
 Kinds: `apply` (a link or a job id: intake, tailor, fill, build the package), `submit` (an approved
 job: dry run or live, decided by the config), `discover` (the daily fetch and score). A submit is
 never retried, whatever happens: a crash in the middle of one must be checked by a person.
+A `handoff` opens the visible Chrome with the floating panel for an approved job (you press the site's
+Submit); it is never retried either.
 """
 
 from __future__ import annotations
@@ -15,9 +17,9 @@ from sqlalchemy.orm import Session
 
 from applypilot.core.models import Task, utcnow_iso
 
-Kind = Literal["apply", "submit", "discover"]
-KINDS: tuple[Kind, ...] = ("apply", "submit", "discover")
-MAX_ATTEMPTS: dict[str, int] = {"apply": 2, "submit": 1, "discover": 3}
+Kind = Literal["apply", "submit", "discover", "handoff"]
+KINDS: tuple[Kind, ...] = ("apply", "submit", "discover", "handoff")
+MAX_ATTEMPTS: dict[str, int] = {"apply": 2, "submit": 1, "discover": 3, "handoff": 1}
 BACKOFF_MINUTES = (1, 5, 15)
 OUTPUT_KEEP = 4000
 
@@ -81,7 +83,12 @@ def finish(
         raise LookupError(f"unknown task {task_id}")
     task.output = output[-OUTPUT_KEEP:]
     task.error = None if ok else (error or "failed")[:500]
-    if ok or not retry or task.attempts >= MAX_ATTEMPTS.get(task.kind, 1) or task.kind == "submit":
+    if (
+        ok
+        or not retry
+        or task.attempts >= MAX_ATTEMPTS.get(task.kind, 1)
+        or task.kind in ("submit", "handoff")
+    ):
         task.state = "done" if ok else "failed"
         task.finished_at = utcnow_iso()
     else:

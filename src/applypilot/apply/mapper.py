@@ -342,6 +342,15 @@ class Mapper:
             return self._fill(p, opt.label, "fixed_answers", "green", key)
         if f.type in ("text", "textarea"):
             return self._fill(p, value, "fixed_answers", "green", key)
+        if (
+            f.type == "multi_select"
+        ):  # "Asian" ticks the one option named Asian; every part must match
+            picked = [match_option(part, f.options) for part in split_multi(str(value))]
+            if picked and all(picked):
+                labels = "; ".join(o.label for o in picked if o)
+                return self._fill(p, labels, "fixed_answers", "green", key)
+            p.note = f"your fixed answer {key!r} matches none of the options; choose by hand"
+            return p
         p.note = "this field type cannot be filled from a fixed answer"
         return p
 

@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from applypilot.apply import safety, service
 from applypilot.apply.decisions import append_decision, decisions_path
+from applypilot.apply.essays import EssayResult
 from applypilot.core.config import Config
 from applypilot.core.models import Event, Job, LLMCall, Task
 from applypilot.core.states import IllegalTransition, JobState, transition
@@ -66,6 +67,8 @@ class WebDeps:
     live_confirmed: Callable[[], bool] = field(default=lambda: False)
     clock: Callable[[], float] = time.time
     resolver: Resolver = _system_resolver  # how link hosts are resolved (tests inject one)
+    # (session, job id, field name, your instruction) -> a model draft for one open text question
+    ai_draft: Callable[[Session, str, str, str], EssayResult] | None = None
 
 
 def _csp() -> str:
@@ -335,6 +338,9 @@ def create_app(deps: WebDeps) -> FastAPI:
     # ---- review ------------------------------------------------------------------------------
     @app.get("/review/{job_id:path}")
     async def review(request: Request, job_id: str) -> Response:
+        return review_page(request, job_id, None)
+
+    def review_page(request: Request, job_id: str, draft: dict[str, str] | None) -> Response:
         with db() as s:
             job = s.get(Job, job_id)
             app_row = service.latest_application(s, job_id) if job else None
@@ -364,6 +370,8 @@ def create_app(deps: WebDeps) -> FastAPI:
             can_submit=can_submit,
             live=not cfg.dry_run,
             live_ok=deps.live_confirmed(),
+            ai_ok=deps.ai_draft is not None,
+            draft=draft,
             failure=app_row.failure_reason,
             **notice(request),
         )
@@ -397,6 +405,30 @@ def create_app(deps: WebDeps) -> FastAPI:
             return "Saved."
 
         return review_action(job_id, go)
+
+    @app.post("/review/{job_id:path}/ai")
+    async def ai(request: Request, job_id: str) -> Response:
+        data = await form(request)
+        to = f"/review/{quote(job_id, safe=':')}"
+        if deps.ai_draft is None:
+            return flash_redirect(to, "AI drafts are not available here", ok=False)
+        name = data.get("field", "")
+        try:
+            with db() as s:
+                res = deps.ai_draft(s, job_id, name, data.get("instruction", "")[:600])
+                s.commit()
+                app_row = service.latest_application(s, job_id)
+                fields = service.load_package(app_row).fields if app_row else []
+                label = next((f.label for f in fields if f.name == name), name)
+        except service.ApplyError as exc:
+            return flash_redirect(to, str(exc), ok=False)
+        except Exception as exc:  # noqa: BLE001 - a model or network failure is shown, not raised
+            return flash_redirect(to, f"The model could not draft this: {str(exc)[:150]}", ok=False)
+        if res.text is None:
+            return flash_redirect(to, f"No draft passed the checks: {res.reason}", ok=False)
+        return review_page(
+            request, job_id, {"field": name, "label": label.strip(), "text": res.text}
+        )
 
     @app.post("/review/{job_id:path}/approve")
     async def approve(request: Request, job_id: str) -> Response:

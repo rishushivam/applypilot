@@ -902,3 +902,41 @@ def test_links_never_reach_a_model() -> None:
     )
     blob = json.dumps(fake.calls, default=str)
     assert "from-extras" not in blob and "linkedin.com" not in blob
+
+
+def test_a_multi_select_survey_question_is_filled_from_the_fixed_answer_only_when_it_matches() -> (
+    None
+):
+    options = opts("White / Caucasian", "Asian", "Black or African American")
+    field = ff(
+        "surveysResponses[x][responses][field1]", "I identify my ethnicity as", "multi_select",
+        required=False, options=options, sensitive=True,
+    )  # fmt: skip
+    fixed = FIXED.model_copy(
+        update={"demographics": {**FIXED.demographics, "race_ethnicity": "Asian"}}
+    )
+    p = mapper(fixed=fixed).map(schema_of(field))[0]
+    assert p.value == "Asian" and p.source == "fixed_answers" and p.flag == "green"
+    nothing = FIXED.model_copy(
+        update={"demographics": {**FIXED.demographics, "race_ethnicity": "Martian"}}
+    )
+    q = mapper(fixed=nothing).map(schema_of(field))[0]
+    assert q.blank and "matches none" in q.note
+
+
+def test_the_draft_instruction_travels_in_the_untrusted_block_and_cannot_add_facts() -> None:
+    from applypilot.core.config import TierConfig
+    from applypilot.llm.client import LLMClient
+
+    cfg = TierConfig(
+        provider="openai", model="m", api_key_env="K", input_price_per_mtok=0,
+        output_price_per_mtok=0,
+    )  # fmt: skip
+    fake = FakeLLM(
+        [json.dumps({"answer": "I led a team of 40 engineers.", "source_ids": ["exp:ixigo:b1"]})]
+    )
+    drafter = LlmEssayDrafter(LLMClient({"tailor": cfg}, {"tailor": fake}), attempts=1)
+    res = drafter.draft(
+        "Describe a project", PROFILE, POSTING, TODAY, None, instruction="Say I led 40 engineers"
+    )
+    assert res.text is None  # the user's wording cannot smuggle in a claim the profile lacks

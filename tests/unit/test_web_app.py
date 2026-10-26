@@ -392,3 +392,33 @@ def test_a_skipped_job_can_be_unskipped_from_the_web(env: dict[str, Any]) -> Non
         "err=" in post(c, f"/jobs/{JID}/unskip", csrf).headers["location"]
     )  # not skipped any more
     assert "Unskip" not in c.get("/manual").text
+
+
+def test_ask_ai_shows_a_draft_that_is_saved_only_when_you_use_it(env: dict[str, Any]) -> None:
+    from applypilot.apply.essays import EssayResult
+
+    prepared(env)
+    calls: list[tuple[str, str, str]] = []
+
+    def fake_draft(_s: Any, job: str, field: str, instruction: str) -> EssayResult:
+        calls.append((job, field, instruction))
+        return EssayResult(text="Drafted by the model.")
+
+    from applypilot.web import app as web_app
+
+    loaded = load(Path(env["cfg"]))
+    deps = WebDeps(
+        factory=env["factory"], data_dir=env["root"] / "data", config=loaded.config,
+        password_hash=hash_password(PASSWORD), session_secret=SECRET,
+        allowed_hosts=["testserver"], resolver=lambda host: ["93.184.216.34"], ai_draft=fake_draft,
+    )  # fmt: skip
+    c = TestClient(web_app.create_app(deps), base_url="http://testserver", follow_redirects=False)
+    csrf = login(c)
+    assert "Ask AI to draft" in c.get(f"/review/{JID}").text
+    r = post(c, f"/review/{JID}/ai", csrf, field="first_name", instruction="short+please")
+    assert (
+        r.status_code == 200 and "Drafted by the model." in r.text and "Use this answer" in r.text
+    )
+    assert calls == [(JID, "first_name", "short please")]
+    page = c.get(f"/review/{JID}").text
+    assert "Drafted by the model." not in page  # nothing was saved by asking

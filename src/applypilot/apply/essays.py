@@ -62,8 +62,17 @@ class LlmEssayDrafter:
         self._attempts = attempts
 
     def draft(
-        self, question: str, profile: Profile, posting: JobPosting, today: date, job_id: str | None
+        self,
+        question: str,
+        profile: Profile,
+        posting: JobPosting,
+        today: date,
+        job_id: str | None,
+        instruction: str = "",
     ) -> EssayResult:
+        """`instruction` is the user's own guidance for this one answer (tone, length, emphasis);
+        it travels inside the untrusted block and cannot add facts: every claim is still checked
+        against the profile."""
         safe, _flagged = sanitize_posting(posting)
         facts = llm_visible_facts(profile, today)
         system = load_prompt("essay_draft")
@@ -71,7 +80,14 @@ class LlmEssayDrafter:
             f"<facts>\n{json.dumps(facts, ensure_ascii=False, indent=1)}\n</facts>\n\n"
             f"<limit>At most {self._max} characters.</limit>\n\n"
             + wrap_untrusted(
-                json.dumps({"question": question, "job": job_state(safe, 3000)}, ensure_ascii=False)
+                json.dumps(
+                    {
+                        "question": question,
+                        "user_instruction": instruction[:600],
+                        "job": job_state(safe, 3000),
+                    },
+                    ensure_ascii=False,
+                )
             )
         )
         leaked = find_protected(system + "\n" + user, self._protected)

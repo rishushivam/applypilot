@@ -11,6 +11,14 @@
 {% if todo and job.state == 'awaiting_review' %}<p class="err">{{ todo|length }} field(s) need your input before approval: {{ todo|join(', ') }}</p>{% endif %}
 </div>
 
+{% if draft %}<div class="card" id="draft"><h2>AI draft for: {{ draft.label }}</h2>
+<p class="muted">Edit it, then press "Use this answer". Nothing is saved until you do. It only uses facts from your profile.</p>
+<form method="post" action="/review/{{ job.id }}/answer">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="field" value="{{ draft.field }}">
+  <textarea name="value" rows="8">{{ draft.text }}</textarea>
+  <button class="primary" type="submit">Use this answer</button>
+  <a href="/review/{{ job.id }}">Discard</a>
+</form></div>{% endif %}
 <div class="card"><h2>Fields</h2>
 {% for f in pkg.fields %}
 <div class="field {{ f.flag }}">
@@ -26,6 +34,13 @@
     {% else %}<input type="text" name="value" value="{{ f.value or '' }}"{% if f.type == 'multi_select' %} placeholder="a; b"{% endif %}>{% endif %}
     <button type="submit">Set</button>
   </form>
+  {% if ai_ok and f.type in ('text', 'textarea') and not f.sensitive %}
+  <form method="post" action="/review/{{ job.id }}/ai" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="field" value="{{ f.name }}">
+    <input type="text" name="instruction" maxlength="600" placeholder="Optional: tell the AI what to stress (it only uses your profile facts)">
+    <button type="submit">Ask AI to draft</button>
+  </form>
+  {% endif %}
   {% endif %}
 </div>
 {% endfor %}

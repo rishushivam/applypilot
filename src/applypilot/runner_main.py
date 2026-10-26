@@ -21,6 +21,7 @@ import uvicorn
 from sqlalchemy.orm import Session, sessionmaker
 
 from applypilot.apply import safety
+from applypilot.apply.essays import EssayResult
 from applypilot.apply.pilot_report import weekly_summary
 from applypilot.backup import latest_backup_age_hours, run_backup
 from applypilot.core.config import LoadedConfig
@@ -124,7 +125,31 @@ class Services:
             session_secret=secret,
             allowed_hosts=allowed_hosts(binds, self.cfg.web.allowed_hosts),
             live_confirmed=lambda: safety.live_confirmed(self.data_dir),
+            ai_draft=self.ai_draft,
         )
+
+    def ai_draft(
+        self, session: Session, job_id: str, field_name: str, instruction: str
+    ) -> EssayResult:
+        """One model draft for one open text question, on request from the review page (Groq or whichever
+        provider config.yaml names). The same privacy and provenance checks as the essay tier apply."""
+        from datetime import date
+
+        from applypilot.apply import service
+        from applypilot.apply.essays import LlmEssayDrafter
+        from applypilot.cli_pipeline import _profile
+        from applypilot.cli_tailor import _build_llm_client, protected_values
+        from applypilot.core.costs import CostGuard, DbCostRecorder
+
+        today = date.today()
+        profile = _profile(self.loaded, self.factory, use_draft=False)
+        recorder = DbCostRecorder(
+            self.factory, CostGuard(self.cfg.daily_spend_cap_usd, self.cfg.per_job_token_budget)
+        )
+        drafter = LlmEssayDrafter(
+            _build_llm_client(self.loaded, recorder), protected_values(self.loaded, profile, today)
+        )
+        return service.ai_draft(session, job_id, field_name, instruction, drafter, profile, today)
 
     async def serve_web(self) -> None:
         deps = self.web_deps()

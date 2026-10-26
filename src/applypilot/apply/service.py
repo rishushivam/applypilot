@@ -30,7 +30,7 @@ from sqlalchemy.orm import Session
 
 from applypilot.apply import action_cache, memory
 from applypilot.apply.browser import Blocked, FormDriver, SubmitReport
-from applypilot.apply.essays import EssayDrafter
+from applypilot.apply.essays import EssayDrafter, EssayResult
 from applypilot.apply.mapper import Mapper, match_option, norm, place_words, split_multi
 from applypilot.apply.models import (
     PlannedField,
@@ -550,6 +550,35 @@ def _pin_resume(pkg: ReviewPackage, dest_dir: Path) -> Path:
     dest.write_bytes(data)
     dest.chmod(0o600)
     return dest
+
+
+def ai_draft(
+    session: Session,
+    job_id: str,
+    field_name: str,
+    instruction: str,
+    drafter: Any,
+    profile: Profile,
+    today: date,
+) -> EssayResult:
+    """A model draft for ONE open text question, on request. Nothing is saved: the draft is shown to
+    you, and only your own "use this" goes through `set_answer`. Sensitive fields are never sent."""
+    job = session.get(Job, job_id)
+    app = latest_application(session, job_id)
+    if job is None or app is None:
+        raise ApplyError("no application package for this job")
+    if job.state != JobState.AWAITING_REVIEW.value:
+        raise ApplyError("drafts can only be asked for while the job is awaiting review")
+    field = next((f for f in load_package(app).fields if f.name == field_name), None)
+    if field is None:
+        raise ApplyError(f"no field {field_name!r} in this package")
+    if field.sensitive:
+        raise ApplyError("this question holds a protected value: it is never sent to a model")
+    if field.type not in ("text", "textarea"):
+        raise ApplyError("AI drafts are for free-text questions; pick options by hand")
+    return drafter.draft(  # type: ignore[no-any-return]
+        field.label, profile, posting_from_job(job), today, job_id, instruction=instruction
+    )
 
 
 def handoff(

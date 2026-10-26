@@ -869,10 +869,16 @@ class FormBrowser:
                     detail="confirmation page",
                     final_url=url.split("|")[0],
                 )
-        return SubmitReport(
-            clicked=True, confirmed=False,
-            detail="no new confirmation signal within the wait", final_url=page.url,
-        )  # fmt: skip
+        challenge = ""
+        with contextlib.suppress(Exception):
+            challenge = str(page.evaluate(_CAPTCHA_JS) or "")
+        why = (
+            f"a captcha challenge ({challenge}) appeared after the click, so the site did not "
+            "accept it; I do not solve those: finish this one by hand on the company's page"
+            if challenge
+            else "no new confirmation signal within the wait"
+        )
+        return SubmitReport(clicked=True, confirmed=False, detail=why, final_url=page.url)
 
 
 def make_browser_factory(

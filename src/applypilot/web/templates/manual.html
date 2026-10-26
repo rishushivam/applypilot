@@ -1,23 +1,22 @@
 {% extends "base.html" %}
-{% block title %}Manual<div class="card"><h2>Skipped (recent)</h2>
-<p class="muted">Anything skipped can be brought back.</p>
-{% for j in skipped %}
-<div class="field"><b>{{ j.company }}: {{ j.title }}</b>
-<p><a href="{{ j.apply_url or j.url }}" rel="noopener noreferrer" target="_blank">Open the posting</a> &middot; <a href="/jobs/{{ j.id }}">History</a></p>
-<form method="post" action="/jobs/{{ j.id }}/unskip" class="row"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Unskip</button></form>
-</div>
-{% else %}<p class="muted">None.</p>{% endfor %}
-</div>
-{% endblock %}
+{% block title %}Needs me{% endblock %}
 {% block body %}
 <div class="card"><h1>Apply by hand, or fix</h1>
+<p class="muted">Jobs the tool could not finish on its own. Open the posting and apply, or retry.</p>
 {% for j, why in rows %}
-<div class="field"><b>{{ j.company }}: {{ j.title }}</b> <span class="tag">{{ j.state }}</span>
-<div class="fm muted">{{ why }}</div>
+<div class="field red"><div class="fl">{{ j.company }}: {{ j.title }} <span class="tag red">{{ j.state }}</span></div>
+<div class="fm">{{ why }}</div>
 <p><a href="{{ j.apply_url or j.url }}" rel="noopener noreferrer" target="_blank">Open the posting</a> &middot; <a href="/jobs/{{ j.id }}">History</a></p>
 <form method="post" action="/manual/{{ j.id }}/retry" class="row"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Retry</button></form>
-<form method="post" action="/manual/{{ j.id }}/skip" class="row"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Skip</button></form>
+<form method="post" action="/manual/{{ j.id }}/skip" class="row"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ghost" type="submit">Skip</button></form>
 </div>
-{% else %}<p class="muted">Nothing needs you.</p>{% endfor %}
+{% else %}<p class="empty">Nothing needs you.</p>{% endfor %}
+</div>
+<div class="card"><h2>Skipped (recent)</h2>
+<p class="muted">Anything skipped can be brought back.</p>
+{% for j in skipped %}
+<div class="list-item"><div><b>{{ j.company }}: {{ j.title }}</b><div class="sub"><a href="{{ j.apply_url or j.url }}" rel="noopener noreferrer" target="_blank">Posting</a> &middot; <a href="/jobs/{{ j.id }}">History</a></div></div>
+<form method="post" action="/jobs/{{ j.id }}/unskip"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Unskip</button></form></div>
+{% else %}<p class="empty">None.</p>{% endfor %}
 </div>
 {% endblock %}

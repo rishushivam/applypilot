@@ -940,3 +940,26 @@ def test_the_draft_instruction_travels_in_the_untrusted_block_and_cannot_add_fac
         "Describe a project", PROFILE, POSTING, TODAY, None, instruction="Say I led 40 engineers"
     )
     assert res.text is None  # the user's wording cannot smuggle in a claim the profile lacks
+
+
+def test_a_word_in_the_public_job_text_that_is_also_a_fixed_answer_does_not_block_a_draft() -> None:
+    from applypilot.core.config import TierConfig
+    from applypilot.llm.client import LLMClient
+
+    cfg = TierConfig(
+        provider="openai", model="m", api_key_env="K", input_price_per_mtok=0,
+        output_price_per_mtok=0,
+    )  # fmt: skip
+    fake = FakeLLM(
+        [json.dumps({"answer": "I scaled Metro bookings 16x.", "source_ids": ["exp:ixigo:b1"]})]
+    )
+    drafter = LlmEssayDrafter(
+        LLMClient({"tailor": cfg}, {"tailor": fake}),
+        {"extra.work_mode_preference": "Hybrid"},
+        attempts=1,
+    )
+    posting = POSTING.model_copy(update={"description": "A hybrid role in Pune."})
+    assert drafter.draft("Describe a project", PROFILE, posting, TODAY, None).text
+    # but the same word in what WE send (the user's own instruction) is still refused
+    with pytest.raises(Exception, match="stay local"):
+        drafter.draft("Q", PROFILE, posting, TODAY, None, instruction="I prefer Hybrid work")

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f1b2d">
+<meta name="theme-color" content="#ffffff">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/icon-192.png">
 <link rel="stylesheet" href="/static/app.css">
@@ -15,18 +15,18 @@
   <a class="brand" href="/">ApplyPilot</a>
   <nav>
     <a href="/" {% if path == '/' %}class="on"{% endif %}>Home</a>
-    <a href="/links" {% if path.startswith('/links') %}class="on"{% endif %}>Add</a>
     <a href="/jobs" {% if path.startswith('/jobs') %}class="on"{% endif %}>Jobs</a>
-    <a href="/manual" {% if path.startswith('/manual') %}class="on"{% endif %}>Manual</a>
+    <a href="/links" {% if path.startswith('/links') %}class="on"{% endif %}>Add a link</a>
+    <a href="/manual" {% if path.startswith('/manual') %}class="on"{% endif %}>Needs me</a>
     <a href="/costs" {% if path.startswith('/costs') %}class="on"{% endif %}>Costs</a>
-    <a href="/settings" {% if path.startswith('/settings') %}class="on"{% endif %}>More</a>
+    <a href="/settings" {% if path.startswith('/settings') %}class="on"{% endif %}>Settings</a>
   </nav>
 </header>
 {% endif %}
 {% if paused %}<div class="banner warn">Paused: {{ paused }}</div>{% endif %}
-<main>
 {% if ok %}<div class="banner ok">{{ ok }}</div>{% endif %}
 {% if err %}<div class="banner err">{{ err }}</div>{% endif %}
+<main>
 {% block body %}{% endblock %}
 </main>
 <script src="/static/app.js" defer></script>

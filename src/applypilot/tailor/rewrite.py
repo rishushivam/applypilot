@@ -75,7 +75,9 @@ def rewrite_resume(
 ) -> RewriteOutcome:
     system = load_prompt("tailor_rewrite")
     messages = [Message(role="user", content=_user_message(profile, posting, today, cfg))]
-    leaked = find_protected(system + "\n" + messages[0].content, protected)
+    # only what WE send from your side is checked; the job text is public and may hold any word
+    ours = f"{system}\n{json.dumps(llm_visible_facts(profile, today), ensure_ascii=False)}"
+    leaked = find_protected(ours, protected)
     if leaked is not None:  # checked before anything is sent
         raise PrivacyViolation(f"tailor request holds a value that must stay local ({leaked})")
     cost = 0.0

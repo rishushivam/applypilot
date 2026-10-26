@@ -322,7 +322,7 @@ class Mapper:
     ) -> PlannedField:
         key = kind.key
         if kind.name == "consent":  # ticking a consent box is the user's act, never ours
-            p.note = "consent is never given for you; set it yourself with `review --set`"
+            p.note = "consent is never given for you: tick it yourself below"
             return p
         value = self._fixed.get(key)
         if f.type == "single_select" and _is_yes_no(f.options):

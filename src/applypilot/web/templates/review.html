@@ -1,74 +1,120 @@
 {% extends "base.html" %}
 {% block title %}Review{% endblock %}
-{% block body %}
-<div class="card"><h1>{{ job.company }}: {{ job.title }}</h1>
-<p><span class="tag">{{ job.state }}</span>
-{% if pkg.score is not none %} score {{ pkg.score }} ({{ pkg.score_bucket }}, advisory){% endif %}</p>
-<p><a href="{{ pkg.apply_url }}" rel="noopener noreferrer" target="_blank">Application page</a> &middot; resume sha {{ pkg.resume_sha256[:12] }}</p>
-{% set c = pkg.counts() %}<p>{{ c.green }} green, {{ c.yellow }} yellow, {{ c.red }} red</p>
-{% if failure %}<p class="err">{{ failure }}</p>{% endif %}
-{% for w in pkg.warnings %}<p class="warn">! {{ w }}</p>{% endfor %}
-{% if todo and job.state == 'awaiting_review' %}<p class="err">{{ todo|length }} field(s) need your input before approval: {{ todo|join(', ') }}</p>{% endif %}
-</div>
 
-{% if draft %}<div class="card" id="draft"><h2>AI draft for: {{ draft.label }}</h2>
-<p class="muted">Edit it, then press "Use this answer". Nothing is saved until you do. It only uses facts from your profile.</p>
-<form method="post" action="/review/{{ job.id }}/answer">
-  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="field" value="{{ draft.field }}">
-  <textarea name="value" rows="8">{{ draft.text }}</textarea>
-  <button class="primary" type="submit">Use this answer</button>
-  <a href="/review/{{ job.id }}">Discard</a>
-</form></div>{% endif %}
-<div class="card"><h2>Fields</h2>
-{% for f in pkg.fields %}
-<div class="field {{ f.flag }}">
-  <div class="fl"><b>{{ f.label|trim }}</b>{% if f.required %} <span class="req">*</span>{% endif %}<span class="tag {{ f.flag }}">{{ f.flag }}</span></div>
-  <div class="fv">{% if f.blank %}<i class="muted">blank</i>{% else %}{{ f.value }}{% endif %}</div>
-  <div class="fm muted">{{ f.source }}{% if f.note %}: {{ f.note }}{% endif %}</div>
+{% macro editor(f) %}
   {% if job.state == 'awaiting_review' and f.type != 'file' %}
+  {% set picked = (f.value or '').split('; ') %}
   <form method="post" action="/review/{{ job.id }}/answer" class="inline">
     <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="field" value="{{ f.name }}">
-    {% if f.options and f.type == 'single_select' %}
-    <select name="value">{% for o in f.options %}<option{% if o.label == f.value %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</select>
-    {% elif f.type == 'textarea' %}<textarea name="value" rows="4">{{ f.value or '' }}</textarea>
-    {% else %}<input type="text" name="value" value="{{ f.value or '' }}"{% if f.type == 'multi_select' %} placeholder="a; b"{% endif %}>{% endif %}
-    <button type="submit">Set</button>
+    {% if f.options and f.type == 'multi_select' %}
+      <div class="choices">{% for o in f.options %}<label class="choice"><input type="checkbox" name="value" value="{{ o.label }}"{% if o.label in picked %} checked{% endif %}>{{ o.label }}</label>{% endfor %}</div>
+    {% elif f.options and f.type == 'single_select' and f.options|length <= 4 %}
+      <div class="choices">{% for o in f.options %}<label class="choice"><input type="radio" name="value" value="{{ o.label }}"{% if o.label == f.value %} checked{% endif %}>{{ o.label }}</label>{% endfor %}</div>
+    {% elif f.options and f.type == 'single_select' %}
+      <select name="value"><option value="" disabled{% if not f.value %} selected{% endif %}>Choose...</option>{% for o in f.options %}<option{% if o.label == f.value %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</select>
+    {% elif f.type == 'textarea' %}<textarea name="value" rows="4" placeholder="Your answer">{{ f.value or '' }}</textarea>
+    {% else %}<input type="text" name="value" value="{{ f.value or '' }}" placeholder="Your answer">{% endif %}
+    <button type="submit">Save</button>
   </form>
   {% if ai_ok and f.type in ('text', 'textarea') and not f.sensitive %}
   <form method="post" action="/review/{{ job.id }}/ai" class="inline">
     <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="field" value="{{ f.name }}">
-    <input type="text" name="instruction" maxlength="600" placeholder="Optional: tell the AI what to stress (it only uses your profile facts)">
-    <button type="submit">Ask AI to draft</button>
+    <input type="text" name="instruction" maxlength="600" placeholder="Optional: what should the AI stress? (it only uses your profile facts)">
+    <button type="submit">Ask AI</button>
   </form>
   {% endif %}
   {% endif %}
+{% endmacro %}
+
+{% macro card(f, group) %}
+<div class="field {{ 'skip' if group == 'optional' else f.flag }}">
+  <div class="fl">{{ f.label|trim }}{% if f.required %} <span class="req">*</span>{% endif %}
+    {% if group == 'optional' %}<span class="tag grey">optional</span>
+    {% elif f.flag == 'red' %}<span class="tag red">needs you</span>
+    {% elif f.flag == 'yellow' %}<span class="tag yellow">check this</span>
+    {% else %}<span class="tag green">ready</span>{% endif %}
+    {% if f.sensitive %}<span class="tag blue">private: you only</span>{% endif %}
+  </div>
+  {% if f.type == 'file' %}
+    <div class="fv">{% if f.blank %}<i>No file</i>{% else %}{{ f.value }}{% endif %}</div>
+    {% if f.blank %}<div class="fm">{% if f.required %}Required file: attach it yourself on the company page (use "Open on company page").{% else %}Optional file: nothing is attached and that is fine.{% endif %}</div>{% endif %}
+  {% else %}
+    <div class="fv">{% if f.blank %}<i>Not answered</i>{% else %}{{ f.value }}{% endif %}</div>
+    {% if f.note %}<div class="fm">{{ f.note }}</div>{% endif %}
+  {% endif %}
+  {{ editor(f) }}
 </div>
+{% endmacro %}
+
+{% block body %}
+{% set need = [] %}{% set check = [] %}{% set ready = [] %}{% set optional = [] %}
+{% for f in pkg.fields %}
+  {% if f.flag == 'red' and (f.required or (f.type != 'file' and not f.sensitive and f.blank and false)) %}{% if need.append(f) %}{% endif %}
+  {% elif f.flag == 'red' %}{% if optional.append(f) %}{% endif %}
+  {% elif f.flag == 'yellow' %}{% if check.append(f) %}{% endif %}
+  {% else %}{% if ready.append(f) %}{% endif %}
+  {% endif %}
 {% endfor %}
+{% set total = pkg.fields|length %}
+
+<div class="card">
+  <div class="rv-head">
+    <div><h1>{{ job.company }}: {{ job.title }}</h1>
+      <p class="muted"><span class="tag blue">{{ job.state }}</span>
+      {% if pkg.score is not none %} Match score <b>{{ pkg.score }}</b> <small>({{ pkg.score_bucket }}, advisory)</small>{% endif %}</p>
+      <p><a href="{{ pkg.apply_url }}" rel="noopener noreferrer" target="_blank">Open the application page</a> <small class="muted">&middot; resume {{ pkg.resume_sha256[:12] }}</small></p></div>
+  </div>
+  <div class="summary">
+    <span class="pill green">{{ ready|length }} ready</span>
+    {% if check %}<span class="pill yellow">{{ check|length }} to check</span>{% endif %}
+    {% if need %}<span class="pill red">{{ need|length }} need you</span>{% endif %}
+    {% if optional %}<span class="pill grey">{{ optional|length }} optional</span>{% endif %}
+  </div>
+  <progress max="{{ total or 1 }}" value="{{ ready|length + check|length + optional|length }}"></progress>
+  {% if failure %}<p class="err">{{ failure }}</p>{% endif %}
+  {% for w in pkg.warnings %}<p class="warn">! {{ w }}</p>{% endfor %}
+  {% if need and job.state == 'awaiting_review' %}<div class="hint-box">Answer the {{ need|length }} required question(s) below, then approve.</div>{% endif %}
 </div>
 
-{% if shots %}<div class="card"><h2>Screenshots</h2>
+{% if draft %}<div class="card draft" id="draft"><h2>AI draft for: {{ draft.label }}</h2>
+<p class="muted">Edit it, then press "Use this answer". Nothing is saved until you do. It only uses facts from your profile.</p>
+<form method="post" action="/review/{{ job.id }}/answer">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="field" value="{{ draft.field }}">
+  <textarea name="value" rows="8">{{ draft.text }}</textarea>
+  <button class="primary" type="submit">Use this answer</button> <a href="/review/{{ job.id }}">Discard</a>
+</form></div>{% endif %}
+
+{% if need %}<div class="section-title">Needs you <span class="count">{{ need|length }}</span></div>
+{% for f in need %}{{ card(f, 'need') }}{% endfor %}{% endif %}
+
+{% if check %}<div class="section-title">Check these <span class="count">{{ check|length }}</span></div>
+{% for f in check %}{{ card(f, 'check') }}{% endfor %}{% endif %}
+
+{% if ready %}<details class="ready"{% if not need and not check %} open{% endif %}><summary>Ready: filled for you ({{ ready|length }})</summary>
+{% for f in ready %}{{ card(f, 'ready') }}{% endfor %}</details>{% endif %}
+
+{% if optional %}<details class="ready"><summary>Optional, left blank ({{ optional|length }})</summary>
+{% for f in optional %}{{ card(f, 'optional') }}{% endfor %}</details>{% endif %}
+
+{% if shots %}<div class="card shots"><h2>Screenshots</h2>
 {% for s in shots %}<p><a href="/shots/{{ job.id }}/{{ s }}" target="_blank"><img class="shot" loading="lazy" src="/shots/{{ job.id }}/{{ s }}" alt="{{ s }}"></a></p>{% endfor %}</div>{% endif %}
 
-<div class="card sticky"><p class="hash">Package hash <code>{{ hash[:12] }}</code></p>
+<div class="sticky"><span class="hash">Package <code>{{ hash[:12] }}</code></span>
 {% if job.state == 'awaiting_review' %}
-<form method="post" action="/review/{{ job.id }}/approve" class="row">
+<form method="post" action="/review/{{ job.id }}/approve">
   <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="hash" value="{{ hash }}">
   <button class="primary" type="submit"{% if todo %} disabled{% endif %}>Approve exactly this</button></form>
-<form method="post" action="/review/{{ job.id }}/skip" class="row" data-confirm="Skip this job?">
-  <input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Skip</button></form>
+<form method="post" action="/review/{{ job.id }}/skip" data-confirm="Skip this job?">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><button class="ghost" type="submit">Skip</button></form>
 {% elif job.state == 'approved' %}
-<form method="post" action="/review/{{ job.id }}/submit" class="row" {% if live %}data-confirm="This sends the application to the company. Continue?"{% endif %}>
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  {% if live %}<label><input type="checkbox" name="confirm" value="yes"> I confirm this really sends it</label>
-    {% if not live_ok %}<p class="err">Live sending is not confirmed yet: run <code>applypilot confirm-live</code> once.</p>{% endif %}
-  {% else %}<p class="muted">Dry run: the form is filled and checked, never sent.</p>{% endif %}
-  <button class="primary" type="submit">{% if live %}Send{% else %}Dry run{% endif %}</button></form>
-<form method="post" action="/review/{{ job.id }}/handoff" class="row" data-confirm="Open Chrome on the company page? You press the site's own Submit.">
+<form method="post" action="/review/{{ job.id }}/handoff" data-confirm="Open Chrome on the company page? You press the site's own Submit.">
   <input type="hidden" name="csrf" value="{{ csrf }}"><button class="primary" type="submit">Open on company page (you submit)</button></form>
-<form method="post" action="/review/{{ job.id }}/unapprove" class="row">
-  <input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Un-approve</button></form>
-<form method="post" action="/review/{{ job.id }}/skip" class="row" data-confirm="Skip this job?">
-  <input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Skip</button></form>
+<form method="post" action="/review/{{ job.id }}/submit" {% if live %}data-confirm="This sends the application to the company. Continue?"{% endif %}>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if live %}<label class="choice"><input type="checkbox" name="confirm" value="yes"> I confirm this really sends it</label>
+    {% if not live_ok %}<small class="err">Run <code>applypilot confirm-live</code> once first.</small>{% endif %}{% endif %}
+  <button type="submit">{% if live %}Send automatically{% else %}Dry run{% endif %}</button></form>
+<form method="post" action="/review/{{ job.id }}/unapprove"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ghost" type="submit">Un-approve</button></form>
 {% endif %}
 </div>
 {% endblock %}

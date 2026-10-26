@@ -90,7 +90,10 @@ class LlmEssayDrafter:
                 )
             )
         )
-        leaked = find_protected(system + "\n" + user, self._protected)
+        # only what WE send from your side is checked (facts, question, your instruction); the job
+        # text is public and may hold any word ("Hybrid", "India") that is also a fixed answer
+        ours = f"{system}\n{json.dumps(facts, ensure_ascii=False)}\n{question}\n{instruction}"
+        leaked = find_protected(ours, self._protected)
         if leaked is not None:
             raise PrivacyViolation(f"essay request holds a value that must stay local ({leaked})")
         public = f"{question} {posting.title} {posting.company}"
@@ -114,7 +117,11 @@ class LlmEssayDrafter:
                 problems.append(f"longer than {self._max} characters")
             if _CONTACTISH.search(text):
                 problems.append("contains an email, link or phone number")
-            if find_protected(text, self._protected):
+            public_text = f"{public} {posting.description} {posting.location}"
+            private = {
+                k: v for k, v in self._protected.items() if not find_protected(public_text, {k: v})
+            }  # a value the job text itself contains is not a leak when the answer repeats it
+            if find_protected(text, private):
                 problems.append("contains a protected value")
             check = check_text(
                 text, res.parsed.source_ids, profile, today, "essay", extra_evidence=public

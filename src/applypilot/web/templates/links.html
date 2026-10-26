@@ -2,7 +2,7 @@
 {% block title %}Add a link{% endblock %}
 {% block body %}
 <form method="post" action="/links" class="card">
-  <h1>Add a job link</h1>
+  <h1>Add a job link</h1><p class="muted">Paste any Greenhouse, Lever or Ashby posting.</p>
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <label>Link<input type="url" name="url" placeholder="https://boards.greenhouse.io/..." inputmode="url" required></label>
   <button class="primary" type="submit">Prepare application</button>

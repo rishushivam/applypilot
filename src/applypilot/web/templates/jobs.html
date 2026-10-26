@@ -2,32 +2,34 @@
 {% block title %}Jobs{% endblock %}
 {% block body %}
 <div class="card"><h1>Jobs{% if state %}: {{ state }}{% endif %}</h1>
-<form method="get" action="/jobs" class="row">
-  <select name="state"><option value="">all states</option>{% for s in states %}<option{% if s == state %} selected{% endif %}>{{ s }}</option>{% endfor %}</select>
-  <input type="text" name="q" value="{{ q }}" placeholder="company or title">
-  <input type="number" name="min" value="{{ min_score }}" placeholder="min score" min="0" max="100">
+<form method="get" action="/jobs" class="filters">
+  <select name="state"><option value="">All states</option>{% for s in states %}<option{% if s == state %} selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+  <input type="text" name="q" value="{{ q }}" placeholder="Company or title">
+  <input type="number" name="min" value="{{ min_score }}" placeholder="Min score" min="0" max="100">
   <button type="submit">Filter</button>
 </form>
-<p class="muted">{{ rows|length }} job(s), best score first. "Fill this" tailors your resume and fills the form (nothing is sent); then it appears under Review.</p>
+<p class="muted">{{ rows|length }} job(s), best score first. <b>Fill this</b> tailors your resume and fills the form. Nothing is sent.</p>
 <table>
-<tr><th>Score</th><th>Company</th><th>Title</th><th>Where</th><th>State</th><th></th></tr>
+<thead><tr><th>Score</th><th>Company</th><th>Role</th><th>Where</th><th>State</th><th></th></tr></thead>
+<tbody>
 {% for r in rows %}{% set j = r.job %}
 <tr>
-  <td>{% if r.score is not none %}<b>{{ r.score }}</b> <small class="muted">{{ r.bucket }}</small>{% else %}-{% endif %}</td>
-  <td>{{ j.company }}</td>
+  <td>{% if r.score is not none %}<span class="score{% if r.score >= 80 %} hi{% endif %}">{{ r.score }}</span>{% else %}<span class="muted">-</span>{% endif %}</td>
+  <td><b>{{ j.company }}</b></td>
   <td><a href="/jobs/{{ j.id }}">{{ j.title }}</a></td>
-  <td><small>{{ j.location }}</small></td>
+  <td><small class="muted">{{ j.location }}</small></td>
   <td><span class="tag">{{ j.state }}</span></td>
   <td>
     {% if j.state in ('scored', 'shortlisted', 'tailored') %}
-    <form method="post" action="/jobs/{{ j.id }}/apply" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Fill this</button></form>
+    <form method="post" action="/jobs/{{ j.id }}/apply"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="primary" type="submit">Fill this</button></form>
     {% elif j.state in ('awaiting_review', 'approved') %}<a href="/review/{{ j.id }}">Review</a>
     {% elif j.state == 'skipped' %}
-    <form method="post" action="/jobs/{{ j.id }}/unskip" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Unskip</button></form>
+    <form method="post" action="/jobs/{{ j.id }}/unskip"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Unskip</button></form>
     {% endif %}
   </td>
 </tr>
-{% else %}<tr><td colspan="6" class="muted">No jobs match.</td></tr>{% endfor %}
+{% else %}<tr><td colspan="6" class="empty">No jobs match.</td></tr>{% endfor %}
+</tbody>
 </table>
 </div>
 {% endblock %}

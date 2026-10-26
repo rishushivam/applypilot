@@ -2,14 +2,14 @@
 {% block title %}{{ job.title }}{% endblock %}
 {% block body %}
 <div class="card"><h1>{{ job.company }}: {{ job.title }}</h1>
-<p><span class="tag">{{ job.state }}</span> {{ job.ats }} &middot; {{ job.location }}</p>
+<p><span class="tag blue">{{ job.state }}</span> <span class="muted">{{ job.ats }} &middot; {{ job.location }}</span></p>
 {% if failure %}<p class="err">{{ failure }}</p>{% endif %}
 <p><a href="{{ job.apply_url or job.url }}" rel="noopener noreferrer" target="_blank">Open the posting</a>
 {% if job.state in ('awaiting_review', 'approved') %} &middot; <a href="/review/{{ job.id }}">Review</a>{% endif %}</p>
-{% if job.state == 'submitted_unconfirmed' %}<p class="warn">An earlier send may or may not have gone through. Check your email first.</p>
-<form method="post" action="/review/{{ job.id }}/handoff"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Open on company page (you submit)</button></form>{% endif %}
+{% if job.state == 'submitted_unconfirmed' %}<div class="hint-box">An earlier send may or may not have gone through. Check your email first.</div>
+<form method="post" action="/review/{{ job.id }}/handoff"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="primary" type="submit">Open on company page (you submit)</button></form>{% endif %}
 {% if job.state == 'skipped' %}<form method="post" action="/jobs/{{ job.id }}/unskip"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Unskip</button></form>{% endif %}
 <h3>History</h3>
-{% for e in events %}<p><small>{{ e.at }}</small> {{ e.from_state or 'start' }} &rarr; {{ e.to_state }}{% if e.note %}<br><small class="muted">{{ e.note }}</small>{% endif %}</p>{% endfor %}
+{% for e in events %}<div class="list-item"><div>{{ e.from_state or 'start' }} &rarr; <b>{{ e.to_state }}</b>{% if e.note %}<div class="sub">{{ e.note }}</div>{% endif %}</div><small class="muted">{{ e.at }}</small></div>{% endfor %}
 </div>
 {% endblock %}

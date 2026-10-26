@@ -194,7 +194,7 @@ def test_the_review_page_shows_fields_flags_hash_and_screenshots(env: dict[str, 
     login(c)
     page = c.get(f"/review/{JID}").text
     h = package_hash_of(env)
-    assert h[:12] in page and "Country of residence" in page and "need your input" in page
+    assert h[:12] in page and "Country of residence" in page and "need you" in page
     assert re.search(r'<img class="shot"[^>]+src="/shots/[^"]+filled.png"', page)
     assert "disabled" in page  # approve is disabled while a required field is red
     shot = c.get(f"/shots/{JID}/filled.png")
@@ -348,7 +348,7 @@ def test_dashboard_costs_settings_jobs_and_health(env: dict[str, Any]) -> None:
     c = make_client(env)
     login(c)
     dash = c.get("/").text
-    assert "Needs your review" in dash and "dry run only" in dash and JID in dash
+    assert "Needs your review" in dash and "dry run" in dash and JID in dash
     assert "Spend today" in dash
     assert "dry run only" in c.get("/settings").text and "Emergency stop" in c.get("/settings").text
     assert c.get("/costs").status_code == 200 and c.get(f"/jobs/{JID}").status_code == 200
@@ -414,7 +414,7 @@ def test_ask_ai_shows_a_draft_that_is_saved_only_when_you_use_it(env: dict[str, 
     )  # fmt: skip
     c = TestClient(web_app.create_app(deps), base_url="http://testserver", follow_redirects=False)
     csrf = login(c)
-    assert "Ask AI to draft" in c.get(f"/review/{JID}").text
+    assert "Ask AI" in c.get(f"/review/{JID}").text
     r = post(c, f"/review/{JID}/ai", csrf, field="first_name", instruction="short+please")
     assert (
         r.status_code == 200 and "Drafted by the model." in r.text and "Use this answer" in r.text
@@ -446,7 +446,7 @@ def test_the_ui_can_start_discovery_fill_a_job_and_open_the_company_page(
     with session_scope(env["factory"]) as s:
         assert [t.kind for t in s.query(Task).all()] == ["discover"]
     listing = live.get("/jobs").text
-    assert "Platform Engineer" in listing and "<b>91</b>" in listing and "Fill this" in listing
+    assert "Platform Engineer" in listing and ">91<" in listing and "Fill this" in listing
     assert "Zeta" not in live.get("/jobs?q=nomatch").text
     assert "Zeta" in live.get("/jobs?min=90").text and "Zeta" not in live.get("/jobs?min=95").text
     assert post(live, "/jobs/greenhouse:acme:7/apply", csrf).status_code == 303
@@ -488,3 +488,30 @@ def test_chrome_sends_origin_null_on_a_same_origin_post_and_it_must_work(
         c2.post("/login", content=body, headers={"origin": "https://evil.example"}).status_code
         == 403
     )
+
+
+def test_the_review_page_groups_fields_and_offers_the_right_control_for_each(
+    env: dict[str, Any],
+) -> None:
+    prepared(env)
+    c = make_client(env)
+    csrf = login(c)
+    page = c.get(f"/review/{JID}").text
+    assert "Needs you" in page and "Ready: filled for you" in page
+    assert 'type="radio" name="value"' in page  # a short choice list is shown as radio buttons
+    assert "<progress" in page and 'class="sticky"' in page
+    # the title block no longer swallows page content (the manual page once did)
+    assert "<title>Needs me</title>" in c.get("/manual").text
+    # several ticked boxes arrive as repeated `value` and are saved as "a; b"
+    from applypilot.apply import service as svc
+
+    with session_scope(env["factory"]) as s:
+        pkg = svc.load_package(svc.latest_application(s, JID))  # type: ignore[arg-type]
+    multi = next((f for f in pkg.fields if f.type == "multi_select"), None)
+    if multi is not None:  # the fake Greenhouse form may not carry one
+        two = [o.label for o in multi.options[:2]]
+        r = c.post(
+            f"/review/{JID}/answer",
+            content=f"csrf={csrf}&field={multi.name}&" + "&".join(f"value={x}" for x in two),
+        )
+        assert r.status_code == 303

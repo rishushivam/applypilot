@@ -1,28 +1,35 @@
 {% extends "base.html" %}
+{% block title %}Home{% endblock %}
 {% block body %}
+<section class="stats">
+  <a class="stat" href="/jobs?state=awaiting_review"><b>{{ counts.get('awaiting_review', 0) }}</b><span>waiting for your review</span></a>
+  <a class="stat" href="/jobs?state=approved"><b>{{ counts.get('approved', 0) }}</b><span>approved, not sent</span></a>
+  <a class="stat" href="/jobs?state=submitted"><b>{{ counts.get('submitted', 0) }}</b><span>sent</span></a>
+  <a class="stat" href="/manual"><b>{{ attention|length }}</b><span>need you</span></a>
+</section>
 <section class="grid">
-  <div class="card"><h2>Find jobs</h2>
+  <div class="card"><h2>Next step</h2>
     <form method="post" action="/discover"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="primary" type="submit">Find and score jobs now</button></form>
-    <p class="muted">Then open <a href="/jobs">Jobs</a>, pick one and press "Fill this".</p>
+    <p class="muted">Then open <a href="/jobs">Jobs</a>, pick one and press <b>Fill this</b>. It appears here under review when the form is ready.</p>
     <h3>Running now</h3>
-    {% for t in running %}<p>{{ t.kind }} <span class="tag">{{ t.state }}</span> <small class="muted">{{ t.job }}</small></p>{% else %}<p class="muted">Nothing.</p>{% endfor %}
+    {% for t in running %}<p>{{ t.kind }} <span class="tag {{ 'blue' if t.state == 'running' else 'grey' }}">{{ t.state }}</span> <small class="muted">{{ t.job }}</small></p>{% else %}<p class="muted">Nothing is running.</p>{% endfor %}
   </div>
   <div class="card"><h2>Needs your review</h2>
-    {% for j in waiting %}<p><a href="/review/{{ j.id }}">{{ j.company }}: {{ j.title }}</a></p>{% else %}<p class="muted">Nothing waiting.</p>{% endfor %}
-    {% if approved %}<h3>Approved, not sent</h3>{% for j in approved %}<p><a href="/review/{{ j.id }}">{{ j.company }}: {{ j.title }}</a></p>{% endfor %}{% endif %}
+    {% for j in waiting %}<div class="list-item"><div><a href="/review/{{ j.id }}"><b>{{ j.company }}</b>: {{ j.title }}</a></div><a href="/review/{{ j.id }}">Review</a></div>{% else %}<p class="empty">Nothing waiting.</p>{% endfor %}
+    {% if approved %}<h3>Approved, not sent</h3>{% for j in approved %}<div class="list-item"><div><a href="/review/{{ j.id }}"><b>{{ j.company }}</b>: {{ j.title }}</a></div><a href="/review/{{ j.id }}">Open</a></div>{% endfor %}{% endif %}
   </div>
   <div class="card"><h2>Needs attention</h2>
-    {% for j in attention %}<p><a href="/manual">{{ j.company }}: {{ j.title }}</a> <span class="tag">{{ j.state }}</span></p>{% else %}<p class="muted">Nothing.</p>{% endfor %}
+    {% for j in attention %}<div class="list-item"><div><a href="/manual">{{ j.company }}: {{ j.title }}</a></div><span class="tag red">{{ j.state }}</span></div>{% else %}<p class="empty">Nothing.</p>{% endfor %}
   </div>
   <div class="card"><h2>Status</h2>
-    <p>Worker: {% if worker_age is none %}<b class="err">not running</b>{% elif worker_age < 180 %}alive ({{ worker_age|int }}s ago){% else %}<b class="err">stale ({{ worker_age|int }}s)</b>{% endif %}</p>
+    <p>Worker: {% if worker_age is none %}<b class="err">not running</b>{% elif worker_age < 180 %}<b class="ok-t">alive</b> <small class="muted">({{ worker_age|int }}s ago)</small>{% else %}<b class="err">stale ({{ worker_age|int }}s)</b>{% endif %}</p>
     <p>Queue: {{ pending }} task(s)</p>
     <p>Last discovery: {{ last_discovery or 'never' }}</p>
-    <p>Spend today: ${{ '%.3f'|format(spent) }} of ${{ '%.2f'|format(cap) }}</p>
-    <p>Sending: {% if dry_run %}dry run only{% else %}<b>live</b>{% endif %}; cap {{ apply_cap }} a day</p>
+    <p>Spend today: <b>${{ '%.3f'|format(spent) }}</b> of ${{ '%.2f'|format(cap) }}</p>
+    <p>Sending: {% if dry_run %}<span class="tag grey">dry run</span>{% else %}<span class="tag red">live</span>{% endif %} cap {{ apply_cap }} a day</p>
   </div>
   <div class="card"><h2>Jobs by state</h2>
-    {% for state, n in counts|dictsort %}<p><a href="/jobs?state={{ state }}">{{ state }}</a> <b>{{ n }}</b></p>{% endfor %}
+    <div class="chips">{% for state, n in counts|dictsort %}<a href="/jobs?state={{ state }}">{{ state }} <b>{{ n }}</b></a>{% endfor %}</div>
   </div>
 </section>
 {% endblock %}

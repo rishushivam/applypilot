@@ -136,7 +136,9 @@ def create_app(deps: WebDeps) -> FastAPI:
     async def form(request: Request) -> dict[str, str]:
         """A urlencoded POST body, checked for the CSRF token of the current session."""
         data = {
-            k: v[0] for k, v in parse_qs((await request.body()).decode("utf-8", "replace")).items()
+            # several ticked boxes arrive as repeated `value`; answers keep the "a; b" format
+            k: "; ".join(v) if k == "value" else v[0]
+            for k, v in parse_qs((await request.body()).decode("utf-8", "replace")).items()
         }
         sess: WebSession | None = request.state.session
         if sess is None or not csrf_ok(

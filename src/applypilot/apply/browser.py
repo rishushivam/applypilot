@@ -259,10 +259,12 @@ class FormBrowser:
                 str(self._profile_dir),
                 executable_path=str(self._chrome),
                 headless=self._headless,
-                viewport={"width": 1280, "height": 1600},
+                # a visible window uses its real size so the page scrolls; a fixed 1600px-tall
+                # viewport in a smaller window hides the bottom of the form and the Submit button
+                viewport={"width": 1280, "height": 1600} if self._headless else None,
                 accept_downloads=False,
                 service_workers="block",  # a service worker could fetch around the request guard
-                args=self.chrome_args(pin),
+                args=[*self.chrome_args(pin), *([] if self._headless else ["--start-maximized"])],
             )
         except Error as exc:
             raise BrowserError(

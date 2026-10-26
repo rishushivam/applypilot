@@ -21,6 +21,9 @@
   <div class="card"><h2>Needs attention</h2>
     {% for j in attention %}<div class="list-item"><div><a href="/manual">{{ j.company }}: {{ j.title }}</a></div><span class="tag red">{{ j.state }}</span></div>{% else %}<p class="empty">Nothing.</p>{% endfor %}
   </div>
+  <div class="card"><h2>Recent activity</h2>
+    {% for t in recent %}<div class="list-item"><div>{{ t.kind }} <span class="tag {{ 'red' if t.state == 'failed' else 'green' }}">{{ t.state }}</span> <small class="muted">{{ t.job }}</small>{% if t.error %}<div class="sub err">{{ t.error }}</div>{% endif %}</div></div>{% else %}<p class="empty">Nothing yet.</p>{% endfor %}
+  </div>
   <div class="card"><h2>Status</h2>
     <p>Worker: {% if worker_age is none %}<b class="err">not running</b>{% elif worker_age < 180 %}<b class="ok-t">alive</b> <small class="muted">({{ worker_age|int }}s ago)</small>{% else %}<b class="err">stale ({{ worker_age|int }}s)</b>{% endif %}</p>
     <p>Queue: {{ pending }} task(s)</p>

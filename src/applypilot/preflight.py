@@ -131,7 +131,8 @@ def check_chrome(loaded: LoadedConfig, data_dir: Path) -> list[Check]:
         if chrome
         else _fail("chrome", "not found: set paths.chrome_path")
     )
-    profile = data_dir / "chrome-profile"
+    custom = loaded.config.paths.chrome_profile_dir
+    profile = Path(custom).expanduser() if custom else data_dir / "chrome-profile"
     lock = profile / "SingletonLock"
     if not profile.exists():
         out.append(_warn("chrome profile", f"{profile} does not exist yet (made on first use)"))

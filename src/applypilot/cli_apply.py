@@ -31,7 +31,7 @@ from applypilot.apply.pilot_report import (
     format_pilot_report,
     window,
 )
-from applypilot.cli_common import ConfigOpt, DataDirOpt, load, session_factory
+from applypilot.cli_common import ConfigOpt, DataDirOpt, chrome_profile, load, session_factory
 from applypilot.cli_pipeline import (
     _build_decisions,
     _make_scorer,
@@ -71,7 +71,7 @@ def _adapter(ats: str = "greenhouse") -> AtsAdapter:
 def _driver_factory(loaded: LoadedConfig, headed: bool) -> service.DriverFactory:
     """A fresh Chrome in the dedicated profile per use. Tests replace this function."""
     chrome = loaded.config.paths.chrome_path
-    profile_dir = loaded.data_dir / "chrome-profile"
+    profile_dir = chrome_profile(loaded)
 
     def open_driver() -> AbstractContextManager[FormDriver]:
         return FormBrowser(profile_dir, Path(chrome) if chrome else detect_chrome(), not headed)

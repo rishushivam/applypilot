@@ -139,6 +139,8 @@ class PathsConfig(_Strict):
     data_dir: str = "data"
     targets_file: str = "targets.yaml"  # relative to data_dir
     chrome_path: str | None = None
+    # the Chrome profile the tool drives; default data/chrome-profile (its own, separate profile)
+    chrome_profile_dir: str | None = None
 
 
 class ScoringConfig(_Strict):

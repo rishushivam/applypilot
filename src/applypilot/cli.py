@@ -27,6 +27,7 @@ from applypilot.cli_pipeline import (
 )
 from applypilot.cli_run import (
     backup,
+    chrome,
     gen_secret,
     preflight,
     run,
@@ -216,6 +217,7 @@ app.command("mark-wrong")(mark_wrong)
 app.command("run")(run)
 app.command("preflight")(preflight)
 app.command("backup")(backup)
+app.command("chrome")(chrome)
 app.command("snapshot-form")(snapshot_form)
 app.command("snapshot-check")(snapshot_check)
 app.command("web-password")(web_password)

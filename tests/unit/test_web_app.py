@@ -515,3 +515,24 @@ def test_the_review_page_groups_fields_and_offers_the_right_control_for_each(
             content=f"csrf={csrf}&field={multi.name}&" + "&".join(f"value={x}" for x in two),
         )
         assert r.status_code == 303
+
+
+def test_a_handoff_over_the_daily_cap_is_refused_with_the_reason_and_failures_are_shown(
+    env: dict[str, Any],
+) -> None:
+    from applypilot.core.models import Event
+
+    prepared(env)
+    live = make_client(env, live_ok=True)
+    csrf = login(live)
+    with session_scope(env["factory"]) as s:
+        s.get(Job, JID).state = "approved"  # type: ignore[union-attr]
+        for i in range(3):  # three attempts already today (the default cap)
+            s.add(Event(job_id=f"other:{i}", from_state="approved", to_state="submitting"))
+    r = post(live, f"/review/{JID}/handoff", csrf)
+    assert "err=daily%20cap%20reached" in r.headers["location"]
+    with session_scope(env["factory"]) as s:
+        assert not any(t.kind == "handoff" for t in s.query(Task).all())
+        s.add(Task(kind="handoff", job_id=JID, state="failed", error="exit 1: posting not found"))
+    assert "posting not found" in live.get("/").text  # the dashboard shows why it failed
+    assert "last handoff attempt failed" in live.get(f"/review/{JID}").text

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import typer
 
-from applypilot.cli_common import ConfigOpt, DataDirOpt, load, session_factory
+from applypilot.cli_common import ConfigOpt, DataDirOpt, chrome_profile, load, session_factory
 from applypilot.core.config import ConfigError
 from applypilot.runner_main import (
     AlreadyRunning,
@@ -154,7 +154,7 @@ def snapshot_form(
     except IntakeError as exc:
         typer.echo(f"Refused: {exc}", err=True)
         raise typer.Exit(2) from exc
-    html, js = snapshot_live(url, ats, name, out, loaded.data_dir / "chrome-profile")
+    html, js = snapshot_live(url, ats, name, out, chrome_profile(loaded))
     typer.echo(f"saved {html} and {js}; review them for anything private before committing")
 
 
@@ -172,3 +172,28 @@ def snapshot_check(
         typer.echo(f"{'OK  ' if r.ok else 'FAIL'}  {r.name}  {r.detail}".rstrip())
     if not all(r.ok for r in results):
         raise typer.Exit(1)
+
+
+def chrome(
+    url: str = typer.Argument("https://www.linkedin.com/login", help="Page to open first"),
+    config: Path = ConfigOpt,
+    data_dir: Path | None = DataDirOpt,
+) -> None:
+    """Open Chrome in the tool's own profile so YOU can sign in to the sites you use.
+
+    Type your passwords there yourself; the profile keeps the sessions, and later fills and handoffs
+    reuse them. Close this Chrome window before running apply or handoff (a profile has one owner)."""
+    import subprocess
+
+    from applypilot.core.paths import detect_chrome
+
+    loaded = load(config, data_dir)
+    exe = loaded.config.paths.chrome_path
+    binary = detect_chrome(Path(exe) if exe else None)
+    profile = chrome_profile(loaded)
+    profile.mkdir(parents=True, exist_ok=True)
+    profile.chmod(0o700)
+    typer.echo(
+        f"Opening Chrome with the profile at {profile}\nSign in there, then close the window."
+    )
+    subprocess.Popen([str(binary), f"--user-data-dir={profile}", "--no-first-run", url])  # noqa: S603

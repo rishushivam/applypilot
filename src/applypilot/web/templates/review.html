@@ -72,6 +72,7 @@
   </div>
   <progress max="{{ total or 1 }}" value="{{ ready|length + check|length + optional|length }}"></progress>
   {% if failure %}<p class="err">{{ failure }}</p>{% endif %}
+  {% if task_problem %}<div class="hint-box err">{{ task_problem }}</div>{% endif %}
   {% for w in pkg.warnings %}<p class="warn">! {{ w }}</p>{% endfor %}
   {% if need and job.state == 'awaiting_review' %}<div class="hint-box">Answer the {{ need|length }} required question(s) below, then approve.</div>{% endif %}
 </div>

@@ -48,3 +48,10 @@ def session_factory(loaded: LoadedConfig) -> sessionmaker[Session]:
     url = sqlite_url(loaded.data_dir / "db.sqlite")
     upgrade(url)
     return make_session_factory(make_engine(url))
+
+
+def chrome_profile(loaded: LoadedConfig) -> Path:
+    """The Chrome profile folder: paths.chrome_profile_dir, else data/chrome-profile (its own).
+    Sign in to the sites you use in THIS profile once (`applypilot chrome`); it keeps sessions."""
+    custom = loaded.config.paths.chrome_profile_dir
+    return Path(custom).expanduser() if custom else loaded.data_dir / "chrome-profile"

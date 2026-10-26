@@ -13,7 +13,7 @@ import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, quote
@@ -265,6 +265,13 @@ def create_app(deps: WebDeps) -> FastAPI:
                     select(Task).where(Task.state.in_(("pending", "running"))).order_by(Task.id)
                 )
             ]
+            recent = [
+                {"kind": t.kind, "state": t.state, "job": t.job_id or t.payload[:60],
+                 "error": (t.error or "")[:220], "at": t.finished_at or t.created_at}
+                for t in s.scalars(
+                    select(Task).where(Task.state.in_(("failed", "done"))).order_by(Task.id.desc()).limit(8)
+                )
+            ]  # fmt: skip
         beat = hb.read(deps.data_dir)
         return render(
             request,
@@ -277,6 +284,7 @@ def create_app(deps: WebDeps) -> FastAPI:
             cap=cfg.daily_spend_cap_usd,
             pending=pending,
             running=running,
+            recent=recent,
             worker_age=hb.age_seconds(beat, deps.clock()),
             last_discovery=last_discovery,
             dry_run=cfg.dry_run,
@@ -424,6 +432,14 @@ def create_app(deps: WebDeps) -> FastAPI:
                 if Path(p).name not in {Path(q).name for q in pkg.screenshots}
             ]
             todo = [f.name for f in pkg.blocking_reds()]
+            last = s.scalars(
+                select(Task).where(Task.job_id == job_id).order_by(Task.id.desc()).limit(1)
+            ).first()
+            task_problem = (
+                f"The last {last.kind} attempt failed: {(last.error or '')[:240]}"
+                if last is not None and last.state == "failed"
+                else ""
+            )
             can_submit = job.state == JobState.APPROVED.value
         return render(
             request,
@@ -439,6 +455,7 @@ def create_app(deps: WebDeps) -> FastAPI:
             ai_ok=deps.ai_draft is not None,
             draft=draft,
             failure=app_row.failure_reason,
+            task_problem=task_problem,
             **notice(request),
         )
 
@@ -547,6 +564,11 @@ def create_app(deps: WebDeps) -> FastAPI:
                 raise service.ApplyError(
                     "tick the box to confirm that this really sends the application"
                 )
+            if live and (used := service.applied_today(s, date.today())) >= cfg.daily_apply_cap:
+                raise service.ApplyError(
+                    f"daily cap reached: {used} of {cfg.daily_apply_cap} attempts used today. "
+                    "Raise daily_apply_cap in config.yaml and restart the app to continue."
+                )
             tasks.enqueue(s, "submit", job_id=job_id, payload="live" if live else "dry")
             return "Queued: a dry run." if not live else "Queued: the worker will send it."
 
@@ -566,6 +588,12 @@ def create_app(deps: WebDeps) -> FastAPI:
             if not deps.live_confirmed():
                 raise service.ApplyError(
                     "run `applypilot confirm-live` once first (you type a sentence)"
+                )
+            used = service.applied_today(s, date.today())
+            if used >= cfg.daily_apply_cap:
+                raise service.ApplyError(
+                    f"daily cap reached: {used} of {cfg.daily_apply_cap} attempts used today. "
+                    "Raise daily_apply_cap in config.yaml and restart the app to continue."
                 )
             tasks.enqueue(s, "handoff", job_id=job_id)
             return (

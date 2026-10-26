@@ -750,3 +750,56 @@ def test_a_model_call_that_records_its_cost_through_another_connection_does_not_
             open_driver=driver_factory(FakeDriver()), shots_dir=env["shots"], decisions=dc,
         )  # fmt: skip
     assert res.state == "awaiting_review", res.reason
+
+
+# ---- handoff: you solve the captcha and press submit ---------------------------------------------
+
+
+def do_handoff(env: dict[str, Any], driver: FakeDriver, answer: str) -> service.SubmitResult:
+    with session_scope(env["factory"]) as s:
+        return service.handoff(
+            s, JID, open_driver=driver_factory(driver), shots_dir=env["shots"], daily_cap=15,
+            today=TODAY, ask=lambda _d, _bad: answer,
+        )  # fmt: skip
+
+
+def test_handoff_fills_the_form_never_clicks_and_records_what_you_say(env: dict[str, Any]) -> None:
+    ready(env)
+    driver = FakeDriver()
+    res = do_handoff(env, driver, "yes")
+    assert "click" not in driver.events
+    assert res.state == "submitted" and state(env) == "submitted"
+    assert "by hand" in (app_row(env).confirmation or "")
+
+
+def test_handoff_unsure_is_unconfirmed_and_no_changes_nothing(env: dict[str, Any]) -> None:
+    ready(env)
+    do_handoff(env, FakeDriver(), "no")
+    assert state(env) == "approved"
+    do_handoff(env, FakeDriver(), "unsure")
+    assert state(env) == "submitted_unconfirmed"
+
+
+def test_handoff_can_finish_an_unconfirmed_job_once_you_confirm_it(env: dict[str, Any]) -> None:
+    ready(env)
+    do_handoff(env, FakeDriver(), "unsure")
+    do_handoff(env, FakeDriver(), "yes")
+    assert state(env) == "submitted"
+
+
+def test_handoff_needs_an_approved_job_and_respects_the_daily_cap(env: dict[str, Any]) -> None:
+    prepare(env, FakeDriver())
+    with pytest.raises(service.SubmitRefused):
+        do_handoff(env, FakeDriver(), "yes")
+    with session_scope(env["factory"]) as s:
+        pkg = service.load_package(service.latest_application(s, JID))  # type: ignore[arg-type]
+        for f in pkg.blocking_reds():
+            service.set_answer(s, JID, f.name, "India")
+    with session_scope(env["factory"]) as s:
+        pkg = service.load_package(service.latest_application(s, JID))  # type: ignore[arg-type]
+        service.approve(s, JID, package_hash(pkg)[:12])
+    with pytest.raises(service.SubmitRefused), session_scope(env["factory"]) as s:
+        service.handoff(
+            s, JID, open_driver=driver_factory(FakeDriver()), shots_dir=env["shots"],
+            daily_cap=0, today=TODAY, ask=lambda _d, _b: "yes",
+        )  # fmt: skip

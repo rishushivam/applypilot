@@ -10,7 +10,7 @@ from pathlib import Path
 
 import typer
 
-from applypilot.cli_apply import apply, mark_wrong, report, review, submit
+from applypilot.cli_apply import apply, handoff, mark_wrong, report, review, submit
 from applypilot.cli_common import ConfigOpt as ConfigOptShared
 from applypilot.cli_common import DataDirOpt
 from applypilot.cli_common import load as load_shared
@@ -201,6 +201,7 @@ for _fn in (
     tailor,
     apply,
     review,
+    handoff,
     submit,
     pause,
     resume,

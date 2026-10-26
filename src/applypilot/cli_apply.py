@@ -431,6 +431,67 @@ def submit(
         raise typer.Exit(1)
 
 
+def handoff(
+    job_id: str = typer.Argument(..., help="Job id (or a unique part of it)"),
+    config: Path = ConfigOpt,
+    data_dir: Path | None = DataDirOpt,
+) -> None:
+    """Fill an APPROVED application on screen, then YOU solve the captcha and press Submit."""
+    import threading
+
+    loaded = load(config, data_dir)
+    cfg = loaded.config
+    factory = session_factory(loaded)
+    _refuse_if_paused(loaded)
+    if not safety.live_confirmed(loaded.data_dir):
+        typer.echo("Run `applypilot confirm-live` once first (you type a sentence).", err=True)
+        raise typer.Exit(2)
+
+    def ask(driver: Any, differences: list[str]) -> str:
+        if differences:
+            typer.echo(f"NOTE: the form differs from the approved package for: {differences}")
+        typer.echo(
+            "\nChrome is open with the form filled. Look it over, solve any captcha yourself and\n"
+            "press the site's own Submit button. I will not click anything.\n"
+            "When you are done (sent, or given up), come back here and press Enter."
+        )
+        done = threading.Event()
+
+        def wait_for_enter() -> None:
+            input()
+            done.set()
+
+        threading.Thread(target=wait_for_enter, daemon=True).start()
+        page = getattr(driver, "page", None)
+        while not done.is_set():  # keep Chrome's request hooks served while you work
+            if page is not None:
+                try:
+                    page.wait_for_timeout(300)
+                except Exception:  # noqa: BLE001 - the window was closed
+                    break
+            else:
+                done.wait(0.3)
+        reply = typer.prompt(
+            "Did the site show a confirmation that it was sent? [yes / no / unsure]",
+            default="unsure",
+        )
+        return reply.strip().lower() if reply.strip().lower() in ("yes", "no") else "unsure"
+
+    _reconcile(factory)
+    with session_scope(factory) as s:
+        jid = _resolve_job(s, job_id)
+        try:
+            res = service.handoff(
+                s, jid, open_driver=_driver_factory(loaded, True),
+                shots_dir=loaded.data_dir / "applications", daily_cap=cfg.daily_apply_cap,
+                today=date.today(), ask=ask, halt=lambda: safety.pause_reason(loaded.data_dir),
+            )  # fmt: skip
+        except service.SubmitRefused as exc:
+            typer.echo(f"Refused: {exc}", err=True)
+            raise typer.Exit(2) from exc
+    typer.echo(f"{res.detail}\n  state: {res.state}")
+
+
 def report(
     weekly: bool = typer.Option(False, "--week", help="The last 7 days instead of one day"),
     day: str = typer.Option(

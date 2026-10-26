@@ -13,6 +13,7 @@ The safety rules (spec section 9) live here, in code:
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import re
@@ -20,6 +21,7 @@ from collections.abc import Callable, Iterator, Sequence
 from contextlib import AbstractContextManager
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import structlog
 from pydantic import BaseModel
@@ -548,6 +550,79 @@ def _pin_resume(pkg: ReviewPackage, dest_dir: Path) -> Path:
     dest.write_bytes(data)
     dest.chmod(0o600)
     return dest
+
+
+def handoff(
+    session: Session,
+    job_id: str,
+    *,
+    open_driver: DriverFactory,
+    shots_dir: Path,
+    daily_cap: int,
+    today: date,
+    ask: Callable[[Any, list[str]], str],
+    halt: Callable[[], str | None] | None = None,
+) -> SubmitResult:
+    """For sites that put a captcha in front of the final click. The approved package is filled on
+    screen and the page is left to YOU: solve the captcha and press the site's own Submit yourself.
+    `ask(driver, differences)` blocks until you are done and returns "yes" (the site confirmed),
+    "unsure" or "no". The program never clicks submit and never touches a captcha here; it only
+    records what you tell it."""
+    if halt is not None and (why := halt()):
+        raise SubmitRefused(why)
+    job = session.get(Job, job_id)
+    app = latest_application(session, job_id)
+    if job is None or app is None:
+        raise SubmitRefused("no application package for this job")
+    was_unconfirmed = job.state == JobState.SUBMITTED_UNCONFIRMED.value
+    if was_unconfirmed:  # an earlier click may or may not have gone through
+        pkg = load_package(app)
+        if not Path(pkg.resume_path).is_file():
+            raise SubmitRefused("the resume file is missing")
+    else:
+        job, app, pkg = _gate(session, job_id)
+        if applied_today(session, today) >= daily_cap:
+            raise SubmitRefused(f"daily application cap reached ({daily_cap}); nothing was opened")
+    resume = _pin_resume(pkg, shots_dir / safe_dir(job_id) / "upload")
+    shot = shots_dir / safe_dir(job_id) / "handoff.png"
+    with open_driver() as driver:
+        driver.open(pkg.apply_url)
+        report = driver.fill(pkg.fields, resume)
+        bad = _verify(pkg, report.observed, report.failed)
+        answer = ask(driver, bad)
+        with contextlib.suppress(Exception):  # the window may already be closed
+            driver.screenshot(shot)
+    if answer == "no":
+        return SubmitResult(
+            job_id=job_id, state=job.state, detail="nothing recorded: you did not send it",
+            screenshot=str(shot),
+        )  # fmt: skip
+    if was_unconfirmed:
+        if answer == "yes":
+            app.confirmation = "submitted by hand: you confirmed it"
+            app.submitted_at = utcnow_iso()
+            transition(session, job_id, JobState.SUBMITTED, "user", note="sent by hand, confirmed")
+        session.commit()
+        return SubmitResult(
+            job_id=job_id, state=job.state, detail="recorded", screenshot=str(shot)
+        )  # fmt: skip
+    app.confirmation = CONF_IN_FLIGHT
+    transition(session, job_id, JobState.SUBMITTING, "user", note="handoff: you press submit")
+    session.commit()
+    if answer == "yes":
+        app.confirmation = "submitted by hand: you confirmed it"
+        app.submitted_at = utcnow_iso()
+        transition(session, job_id, JobState.SUBMITTED, "system", note="sent by hand, confirmed")
+    else:
+        app.confirmation = "unconfirmed: handed off, you were not sure"
+        transition(
+            session, job_id, JobState.SUBMITTED_UNCONFIRMED, "system", note="handoff, not sure"
+        )
+    app.screenshots = _append_shots(app.screenshots, [str(shot)])
+    session.commit()
+    return SubmitResult(
+        job_id=job_id, state=job.state, detail=app.confirmation, screenshot=str(shot)
+    )
 
 
 def submit(

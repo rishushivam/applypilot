@@ -355,6 +355,31 @@ class FormBrowser:
             raise Blocked("unexpected", "the form on the page could not be parsed")
         return schema
 
+    # ---- used by the handoff panel (the visible Chrome you are working in) ----------------------
+
+    def fill_one(self, f: PlannedField, value: str) -> str:
+        """Put one answer into one field of the open page and return what the page now shows."""
+        if self._scope is None:
+            self._find_scope_by_controls()
+        planned = f.model_copy(update={"value": value})
+        loc = self._locate(planned) if self._scope is not None else None
+        if loc is None:
+            raise ValueError("this field was not found on the page")
+        self._fill_with_retry(loc, planned, None)
+        return self._read(loc, planned)
+
+    def page_controls(self) -> list[dict[str, Any]]:
+        """The controls on the page right now (for a re-scan after the page changed)."""
+        self._find_scope_by_controls()
+        if self._scope is None:
+            return []
+        return list(self.scope.evaluate(READ_JS))
+
+    def looks_confirmed(self) -> bool:
+        with contextlib.suppress(Exception):
+            return bool(_CONFIRM_TEXT.search(self._body_text(2000)))
+        return False
+
     def _find_scope(self, fields: list[PlannedField]) -> None:
         """Pick the page or iframe that holds the form's fields; wait a while for a late iframe."""
         probe = [f for f in fields if not f.blank][:8] or fields[:8]

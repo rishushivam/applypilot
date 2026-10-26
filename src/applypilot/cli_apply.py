@@ -447,13 +447,51 @@ def handoff(
         typer.echo("Run `applypilot confirm-live` once first (you type a sentence).", err=True)
         raise typer.Exit(2)
 
-    def ask(driver: Any, differences: list[str]) -> str:
+    def make_draft(jid: str) -> Any:
+        """The "Ask AI" button: a draft for one open text question from your profile facts (Groq or the
+        provider in config.yaml). Built on first use; protected questions never reach it."""
+        state: dict[str, Any] = {}
+
+        def draft(field: Any, instruction: str) -> str:
+            from applypilot.apply.essays import LlmEssayDrafter
+
+            if not state:
+                profile = _profile(loaded, factory, use_draft=False)
+                today = date.today()
+                recorder = DbCostRecorder(
+                    factory, CostGuard(cfg.daily_spend_cap_usd, cfg.per_job_token_budget)
+                )
+                state["profile"], state["today"] = profile, today
+                state["drafter"] = LlmEssayDrafter(
+                    _build_llm_client(loaded, recorder), protected_values(loaded, profile, today)
+                )
+                with session_scope(factory) as s2:
+                    job_row = s2.get(Job, jid)
+                    assert job_row is not None  # noqa: S101 - the job exists: it is approved
+                    state["posting"] = posting_from_job(job_row)
+            res = state["drafter"].draft(
+                field.label, state["profile"], state["posting"], state["today"], jid,
+                instruction=instruction,
+            )  # fmt: skip
+            if res.text is None:
+                raise ValueError(f"no draft passed the checks: {res.reason}")
+            return str(res.text)
+
+        return draft
+
+    def ask(driver: Any, differences: list[str], pkg: ReviewPackage) -> str:
+        from applypilot.apply.handoff_ui import HandoffPanel, install
+
         if differences:
             typer.echo(f"NOTE: the form differs from the approved package for: {differences}")
+        panel = HandoffPanel(driver, pkg.fields, make_draft(pkg.job_id), pkg.company, pkg.title)
+        page = getattr(driver, "page", None)
+        if page is not None:
+            install(panel, page)
         typer.echo(
-            "\nChrome is open with the form filled. Look it over, solve any captcha yourself and\n"
-            "press the site's own Submit button. I will not click anything.\n"
-            "When you are done (sent, or given up), come back here and press Enter."
+            "\nChrome is open with the form filled and a panel at the bottom right. Answer the open\n"
+            "questions there, solve any captcha yourself and press the SITE'S Submit. I never click\n"
+            "it. When you are done press a button on the panel (or press Enter here)."
         )
         done = threading.Event()
 
@@ -462,15 +500,22 @@ def handoff(
             done.set()
 
         threading.Thread(target=wait_for_enter, daemon=True).start()
-        page = getattr(driver, "page", None)
-        while not done.is_set():  # keep Chrome's request hooks served while you work
-            if page is not None:
-                try:
-                    page.wait_for_timeout(300)
-                except Exception:  # noqa: BLE001 - the window was closed
-                    break
-            else:
+        ticks = 0
+        start_url = page.url if page is not None else ""
+        while panel.result is None and not done.is_set():
+            if page is None:
                 done.wait(0.3)
+                continue
+            try:
+                page.wait_for_timeout(200)
+                panel.pump()
+                ticks += 1
+                if ticks % 8 == 0 and page.url != start_url and driver.looks_confirmed():
+                    page.evaluate("window.__apSuggest && window.__apSuggest()")
+            except Exception:  # noqa: BLE001 - the window was closed
+                break
+        if panel.result is not None:
+            return panel.result
         reply = typer.prompt(
             "Did the site show a confirmation that it was sent? [yes / no / unsure]",
             default="unsure",

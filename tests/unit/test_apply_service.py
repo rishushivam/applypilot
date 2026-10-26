@@ -759,7 +759,7 @@ def do_handoff(env: dict[str, Any], driver: FakeDriver, answer: str) -> service.
     with session_scope(env["factory"]) as s:
         return service.handoff(
             s, JID, open_driver=driver_factory(driver), shots_dir=env["shots"], daily_cap=15,
-            today=TODAY, ask=lambda _d, _bad: answer,
+            today=TODAY, ask=lambda _d, _bad, _p: answer,
         )  # fmt: skip
 
 
@@ -801,5 +801,5 @@ def test_handoff_needs_an_approved_job_and_respects_the_daily_cap(env: dict[str,
     with pytest.raises(service.SubmitRefused), session_scope(env["factory"]) as s:
         service.handoff(
             s, JID, open_driver=driver_factory(FakeDriver()), shots_dir=env["shots"],
-            daily_cap=0, today=TODAY, ask=lambda _d, _b: "yes",
+            daily_cap=0, today=TODAY, ask=lambda _d, _b, _p: "yes",
         )  # fmt: skip

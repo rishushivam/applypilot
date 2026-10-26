@@ -589,14 +589,14 @@ def handoff(
     shots_dir: Path,
     daily_cap: int,
     today: date,
-    ask: Callable[[Any, list[str]], str],
+    ask: Callable[[Any, list[str], ReviewPackage], str],
     halt: Callable[[], str | None] | None = None,
 ) -> SubmitResult:
     """For sites that put a captcha in front of the final click. The approved package is filled on
     screen and the page is left to YOU: solve the captcha and press the site's own Submit yourself.
-    `ask(driver, differences)` blocks until you are done and returns "yes" (the site confirmed),
-    "unsure" or "no". The program never clicks submit and never touches a captcha here; it only
-    records what you tell it."""
+    `ask(driver, differences, package)` blocks until you are done and returns "yes" (the site
+    confirmed), "unsure" or "no". The program never clicks submit and never touches a captcha
+    here; it only records what you tell it."""
     if halt is not None and (why := halt()):
         raise SubmitRefused(why)
     job = session.get(Job, job_id)
@@ -618,7 +618,7 @@ def handoff(
         driver.open(pkg.apply_url)
         report = driver.fill(pkg.fields, resume)
         bad = _verify(pkg, report.observed, report.failed)
-        answer = ask(driver, bad)
+        answer = ask(driver, bad, pkg)
         with contextlib.suppress(Exception):  # the window may already be closed
             driver.screenshot(shot)
     if answer == "no":

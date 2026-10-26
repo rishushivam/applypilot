@@ -142,3 +142,65 @@ def test_a_form_without_a_form_element_and_with_yes_no_buttons_fills_and_submits
         post = board.posts[0]
         assert post["fields"]["sp1"] == "no" and post["fields"]["_systemfield_name"] == "Jane Roe"
         assert post["files"]
+
+
+def test_the_handoff_panel_lists_open_questions_fills_drafts_rescans_and_records(
+    browser: Shared, tmp_path: Path
+) -> None:
+    from applypilot.apply.handoff_ui import HandoffPanel, install
+
+    with FakeBoard("lever") as board:
+        factory, jid = prepare("lever", board, tmp_path, browser)
+        with session_scope(factory) as s:
+            pkg = service.load_package(service.latest_application(s, jid))  # type: ignore[arg-type]
+        driver = browser.b
+        drafted: list[tuple[str, str]] = []
+
+        def draft(field: Any, instruction: str) -> str:
+            drafted.append((field.name, instruction))
+            return "A grounded draft."
+
+        panel = HandoffPanel(driver, pkg.fields, draft, "Acme", "Backend Engineer")
+        driver.open(board.apply_url)
+        install(panel, driver.page)
+        page = driver.page
+        page.wait_for_selector("text=ApplyPilot", state="attached")
+
+        def call(op: str, **payload: Any) -> Any:
+            """Run a panel request the way the panel does: the page awaits, the main loop pumps."""
+            page.evaluate(
+                "([o, p]) => { window.__r = null; window.__apRun(o, p).then(r => { window.__r = r; }); }",
+                [op, payload],
+            )
+            for _ in range(200):
+                panel.pump()
+                got = page.evaluate("() => window.__r")
+                if got is not None:
+                    return got
+                page.wait_for_timeout(50)
+            raise AssertionError(f"no answer for {op}")
+
+        state = call("state")
+        names = {r["name"]: r for r in state["rows"]}
+        assert "cards[x][field0]" in names and names["cards[x][field0]"]["ai"] is True
+        assert all(r["name"] != "name" for r in state["rows"])  # filled fields are not listed
+        gender = names.get("eeo[gender]")
+        assert gender is None or (gender["sensitive"] and gender["ai"] is False)
+        res = call("draft", name="cards[x][field0]", instruction="keep it short")
+        assert res == {"ok": True, "text": "A grounded draft."}
+        assert drafted == [("cards[x][field0]", "keep it short")]
+        assert call("draft", name="eeo[gender]", instruction="")["ok"] is False or gender is None
+        filled = call("fill", name="cards[x][field0]", value="A grounded draft.")
+        assert filled["ok"] and filled["shown"] == "A grounded draft."
+        assert page.input_value('[name="cards[x][field0]"]') == "A grounded draft."
+        assert call("fill", name="nope", value="x")["ok"] is False
+        page.evaluate(  # the page grows a new question, as a country choice does on Lever
+            "() => { const l = document.createElement('label'); l.setAttribute('for', 'extra1');"
+            " l.textContent = 'Anything else?'; const i = document.createElement('input');"
+            " i.id = 'extra1'; i.name = 'extra1'; const f = document.querySelector('form');"
+            " f.insertBefore(l, f.firstChild); f.insertBefore(i, f.firstChild); }"
+        )
+        again = call("rescan")
+        assert any(r["name"] == "extra1" for r in again["rows"])
+        assert call("done", answer="yes") == {"ok": True} and panel.result == "yes"
+        assert board.posts == []  # the panel never submits

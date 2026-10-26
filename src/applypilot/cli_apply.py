@@ -487,7 +487,10 @@ def handoff(
 
         if differences:
             typer.echo(f"NOTE: the form differs from the approved package for: {differences}")
-        panel = HandoffPanel(driver, pkg.fields, make_draft(pkg.job_id), pkg.company, pkg.title)
+        panel = HandoffPanel(
+            driver, pkg.fields, make_draft(pkg.job_id), pkg.company, pkg.title,
+            uploads_dir=loaded.data_dir / "uploads" / "handoff",
+        )  # fmt: skip
         page = getattr(driver, "page", None)
         if page is not None:
             install(panel, page)

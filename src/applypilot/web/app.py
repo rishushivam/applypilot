@@ -54,6 +54,7 @@ ATTENTION = (
     JobState.SUBMITTED_UNCONFIRMED.value,
 )
 MAX_BODY = 200_000
+MAX_UPLOAD_REQUEST = 6_500_000  # a file up to 5 MB plus the form around it
 
 
 @dataclass
@@ -106,7 +107,8 @@ def create_app(deps: WebDeps) -> FastAPI:
         request.state.session = sessions.read(request.cookies.get(COOKIE))
         public = request.url.path in PUBLIC_PATHS or request.url.path.startswith("/static/")
         if request.method == "POST":
-            if int(request.headers.get("content-length") or 0) > MAX_BODY:
+            limit = MAX_UPLOAD_REQUEST if request.url.path.endswith("/upload") else MAX_BODY
+            if int(request.headers.get("content-length") or 0) > limit:
                 return PlainResponse("too large", 413)
             origin = request.headers.get("origin")
             if origin == "null":
@@ -486,6 +488,35 @@ def create_app(deps: WebDeps) -> FastAPI:
         def go(s: Session) -> str:
             service.set_answer(s, job_id, data.get("field", ""), data.get("value", ""))
             return "Saved."
+
+        return review_action(job_id, go)
+
+    @app.post("/review/{job_id:path}/upload")
+    async def upload(request: Request, job_id: str) -> Response:
+        from email import message_from_bytes
+
+        raw = await request.body()
+        head = f"Content-Type: {request.headers.get('content-type', '')}\r\n\r\n".encode()
+        parts: Any = message_from_bytes(head + raw).get_payload() or []
+        fields: dict[str, str] = {}
+        filename, content = "", b""
+        for part in parts if isinstance(parts, list) else []:
+            name = part.get_param("name", header="content-disposition")
+            if part.get_filename():
+                filename, content = str(part.get_filename()), part.get_payload(decode=True) or b""
+            elif name:
+                fields[str(name)] = (part.get_payload(decode=True) or b"").decode(
+                    "utf-8", "replace"
+                )
+        sess: WebSession | None = request.state.session
+        if sess is None or not csrf_ok(sess, fields.get("csrf")):
+            raise Forbidden
+
+        def go(s: Session) -> str:
+            service.set_upload(
+                s, job_id, fields.get("field", ""), filename, content, deps.data_dir / "uploads"
+            )
+            return "File attached."
 
         return review_action(job_id, go)
 

@@ -37,7 +37,15 @@
   </div>
   {% if f.type == 'file' %}
     <div class="fv">{% if f.blank %}<i>No file</i>{% else %}{{ f.value }}{% endif %}</div>
-    {% if f.blank %}<div class="fm">{% if f.required %}Required file: attach it yourself on the company page (use "Open on company page").{% else %}Optional file: nothing is attached and that is fine.{% endif %}</div>{% endif %}
+    {% if f.blank %}<div class="fm">{% if f.required %}Required file: attach it below, or on the company page.{% else %}Optional file: nothing is attached and that is fine.{% endif %}</div>{% endif %}
+    {% if job.state == 'awaiting_review' and f.source != 'resume' %}
+    <form method="post" action="/review/{{ job.id }}/upload" enctype="multipart/form-data" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="field" value="{{ f.name }}">
+      <input type="file" name="file" accept=".pdf,.doc,.docx,.txt,.rtf,.png,.jpg,.jpeg" required>
+      <button type="submit">{% if f.blank %}Attach file{% else %}Replace file{% endif %}</button>
+    </form>
+    <div class="fm">PDF, Word, text or image, up to 5 MB. It is sent exactly as you attach it.</div>
+    {% endif %}
   {% else %}
     <div class="fv">{% if f.blank %}<i>Not answered</i>{% else %}{{ f.value }}{% endif %}</div>
     {% if f.note %}<div class="fm">{{ f.note }}</div>{% endif %}

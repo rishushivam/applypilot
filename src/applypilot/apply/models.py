@@ -41,6 +41,8 @@ class PlannedField(BaseModel):
     flag: Flag = "red"
     key: str | None = None  # the fixed-answer key, fact key or option that supplied it (names only)
     prefilled: bool = False  # the page itself shows a value we did not plan (default, autofill)
+    upload: str | None = None  # a file YOU attached to this field (path on this machine)
+    upload_sha256: str | None = None  # its bytes, bound by the approval hash
     note: str = ""
 
     @property
@@ -119,6 +121,8 @@ def package_hash(pkg: ReviewPackage) -> str:
                 "flag": f.flag,
                 "key": f.key,
                 "prefilled": f.prefilled,
+                # only when a file was attached, so packages built before this keep their hash
+                **({"upload": f.upload_sha256} if f.upload_sha256 else {}),
             }
             for f in pkg.fields
         ],

@@ -803,3 +803,23 @@ def test_handoff_needs_an_approved_job_and_respects_the_daily_cap(env: dict[str,
             s, JID, open_driver=driver_factory(FakeDriver()), shots_dir=env["shots"],
             daily_cap=0, today=TODAY, ask=lambda _d, _b, _p: "yes",
         )  # fmt: skip
+
+
+def test_an_optional_field_the_page_does_not_have_does_not_block_a_send(
+    env: dict[str, Any],
+) -> None:
+    pkg = ReviewPackage(
+        job_id=JID, apply_url=URL,
+        fields=[
+            PlannedField(name="race", label="Race", type="single_select", value="Asian",
+                         source="fixed_answers", flag="red", required=False),
+            PlannedField(name="first_name", label="First Name", type="text", required=True,
+                         value="Jane", source="profile", flag="green"),
+        ],
+    )  # fmt: skip
+    assert service._verify(pkg, {"first_name": "Jane"}, {}) == []  # race is simply not on the page
+    required = pkg.fields[0].model_copy(update={"required": True})
+    pkg2 = pkg.model_copy(update={"fields": [required, pkg.fields[1]]})
+    assert service._verify(pkg2, {"first_name": "Jane"}, {}) == [
+        "race"
+    ]  # a required one still blocks

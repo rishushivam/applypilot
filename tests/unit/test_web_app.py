@@ -536,3 +536,45 @@ def test_a_handoff_over_the_daily_cap_is_refused_with_the_reason_and_failures_ar
         s.add(Task(kind="handoff", job_id=JID, state="failed", error="exit 1: posting not found"))
     assert "posting not found" in live.get("/").text  # the dashboard shows why it failed
     assert "last handoff attempt failed" in live.get(f"/review/{JID}").text
+
+
+def test_a_file_can_be_attached_from_the_review_page(env: dict[str, Any], tmp_path: Path) -> None:
+    from applypilot.apply import service as svc
+
+    prepared(env)
+    c = make_client(env)
+    csrf = login(c)
+    with session_scope(env["factory"]) as s:
+        app_row = svc.latest_application(s, JID)
+        pkg = svc.load_package(app_row)  # type: ignore[arg-type]
+        from applypilot.apply.models import PlannedField
+
+        pkg.fields.append(
+            PlannedField(name="cover", label="Cover letter", type="file", required=False)
+        )
+        svc._store(app_row, pkg)  # type: ignore[arg-type]
+    page = c.get(f"/review/{JID}").text
+    assert 'enctype="multipart/form-data"' in page and "Attach file" in page
+    boundary = "xBOUNDARYx"
+    body = (
+        f'--{boundary}\r\nContent-Disposition: form-data; name="csrf"\r\n\r\n{csrf}\r\n'
+        f'--{boundary}\r\nContent-Disposition: form-data; name="field"\r\n\r\ncover\r\n'
+        f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="letter.pdf"\r\n'
+        f"Content-Type: application/pdf\r\n\r\n%PDF-1.4 hello\r\n--{boundary}--\r\n"
+    ).encode()
+    ct = {"content-type": f"multipart/form-data; boundary={boundary}"}
+    bad = c.post(f"/review/{JID}/upload", content=body.replace(csrf.encode(), b"wrong"), headers=ct)
+    assert bad.status_code == 403
+    r = c.post(f"/review/{JID}/upload", content=body, headers=ct)
+    assert r.status_code == 303 and "ok=File%20attached" in r.headers["location"]
+    with session_scope(env["factory"]) as s:
+        pkg = svc.load_package(svc.latest_application(s, JID))  # type: ignore[arg-type]
+    cover = next(f for f in pkg.fields if f.name == "cover")
+    assert (
+        cover.value == "letter.pdf"
+        and cover.upload
+        and Path(cover.upload).read_bytes().startswith(b"%PDF")
+    )
+    exe = body.replace(b"letter.pdf", b"run.exe")
+    r2 = c.post(f"/review/{JID}/upload", content=exe, headers=ct)
+    assert "err=allowed%20files" in r2.headers["location"]

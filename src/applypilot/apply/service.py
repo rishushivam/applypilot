@@ -405,6 +405,93 @@ def set_answer(session: Session, job_id: str, name: str, value: str) -> ReviewPa
     return pkg
 
 
+UPLOAD_EXTENSIONS = (".pdf", ".doc", ".docx", ".txt", ".rtf", ".png", ".jpg", ".jpeg")
+MAX_UPLOAD_BYTES = 5_000_000
+
+
+def clean_upload_name(filename: str) -> str:
+    """A safe file name from whatever the browser sent: no folders, no odd characters."""
+    base = Path(filename.replace("\\", "/")).name
+    base = re.sub(r"[^A-Za-z0-9._ -]", "_", base).strip(" .") or "attachment"
+    return base[:80]
+
+
+def check_upload(filename: str, data: bytes) -> str:
+    """The cleaned file name, or an ApplyError saying what is wrong with the file."""
+    name = clean_upload_name(filename)
+    if not name.lower().endswith(UPLOAD_EXTENSIONS):
+        raise ApplyError("allowed files: " + ", ".join(UPLOAD_EXTENSIONS))
+    if not data:
+        raise ApplyError("the file is empty")
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise ApplyError(f"the file is larger than {MAX_UPLOAD_BYTES // 1_000_000} MB")
+    return name
+
+
+def store_upload(uploads_dir: Path, job_id: str, filename: str, data: bytes) -> tuple[Path, str]:
+    """Write an attached file (owner-only) and return its path and sha256."""
+    name = check_upload(filename, data)
+    digest = hashlib.sha256(data).hexdigest()
+    folder = uploads_dir / safe_dir(job_id) / digest[:10]  # the page sees the plain file name
+    folder.mkdir(parents=True, exist_ok=True)
+    folder.chmod(0o700)
+    dest = folder / name
+    dest.write_bytes(data)
+    dest.chmod(0o600)
+    return dest, digest
+
+
+def set_upload(
+    session: Session, job_id: str, name: str, filename: str, data: bytes, uploads_dir: Path
+) -> ReviewPackage:
+    """Attach YOUR file to one optional file field (cover letter, portfolio, certificates). The
+    resume stays the tailored one. The file's bytes are bound by the approval hash."""
+    job = session.get(Job, job_id)
+    app = latest_application(session, job_id)
+    if job is None or app is None or job.state != JobState.AWAITING_REVIEW.value:
+        raise ApplyError("files can only be attached while the job is awaiting review")
+    pkg = load_package(app)
+    field = next((f for f in pkg.fields if f.name == name), None)
+    if field is None or field.type != "file":
+        raise ApplyError(f"{name!r} is not a file field of this form")
+    if field.source == "resume":
+        raise ApplyError("the resume is the tailored one and is attached for you")
+    path, digest = store_upload(uploads_dir, job_id, filename, data)
+    previous = field.source
+    field.value, field.source, field.flag = path.name, "user", "green"
+    field.note, field.upload, field.upload_sha256 = "attached by you", str(path), digest
+    session.add(
+        Event(
+            job_id=job_id, from_state=job.state, to_state="field_edited", note=f"{name}|{previous}"
+        )
+    )
+    app.approved_hash = None
+    _store(app, pkg)
+    session.flush()
+    return pkg
+
+
+def pin_uploads(fields: list[PlannedField], dest_dir: Path) -> list[PlannedField]:
+    """Private copies of the files you attached, checked against the approved bytes. The form then
+    receives exactly what was approved, even if the original file changed since."""
+    out: list[PlannedField] = []
+    for f in fields:
+        if not f.upload:
+            out.append(f)
+            continue
+        src = Path(f.upload)
+        if not src.is_file() or file_sha256(src) != f.upload_sha256:
+            raise SubmitRefused(f"the file attached to {f.label.strip()!r} changed or is missing")
+        folder = dest_dir / (f.upload_sha256 or "")[:8]  # the page sees the plain file name
+        folder.mkdir(parents=True, exist_ok=True)
+        folder.chmod(0o700)
+        dest = folder / (f.value or src.name)
+        dest.write_bytes(src.read_bytes())
+        dest.chmod(0o600)
+        out.append(f.model_copy(update={"upload": str(dest)}))
+    return out
+
+
 def approve(session: Session, job_id: str, shown_hash: str) -> str:
     """awaiting_review -> approved, bound to the hash the user saw. Refuses on any mismatch."""
     job = session.get(Job, job_id)
@@ -525,6 +612,13 @@ def _verify(
     """Names of the fields whose page value differs from the approved package."""
     bad: list[str] = []
     for f in pkg.fields:
+        if (
+            f.flag == "red"
+            and not f.required
+            and f.name not in report_observed
+            and f.name not in failed
+        ):
+            continue  # an optional field the page does not have (the API lists more than it shows)
         if f.blank:  # planned blank must stay blank: nothing may be sent that was not approved
             if norm(report_observed.get(f.name, "")):
                 bad.append(f.name)
@@ -613,10 +707,11 @@ def handoff(
         if applied_today(session, today) >= daily_cap:
             raise SubmitRefused(f"daily application cap reached ({daily_cap}); nothing was opened")
     resume = _pin_resume(pkg, shots_dir / safe_dir(job_id) / "upload")
+    fields = pin_uploads(pkg.fields, shots_dir / safe_dir(job_id) / "upload_files")
     shot = shots_dir / safe_dir(job_id) / "handoff.png"
     with open_driver() as driver:
         driver.open(pkg.apply_url)
-        report = driver.fill(pkg.fields, resume)
+        report = driver.fill(fields, resume)
         bad = _verify(pkg, report.observed, report.failed)
         answer = ask(driver, bad, pkg)
         with contextlib.suppress(Exception):  # the window may already be closed
@@ -673,10 +768,11 @@ def submit(
     if not dry_run and applied_today(session, today) >= daily_cap:
         raise SubmitRefused(f"daily application cap reached ({daily_cap}); nothing was sent")
     resume = _pin_resume(pkg, shots_dir / safe_dir(job_id) / "upload")
+    fields = pin_uploads(pkg.fields, shots_dir / safe_dir(job_id) / "upload_files")
     if dry_run:
         with open_driver() as driver:
             driver.open(pkg.apply_url)
-            report = driver.fill(pkg.fields, resume)
+            report = driver.fill(fields, resume)
             shot = shots_dir / safe_dir(job_id) / "dry_run.png"
             driver.screenshot(shot)
         bad = _verify(pkg, report.observed, report.failed)
@@ -704,7 +800,7 @@ def submit(
     try:
         with open_driver() as driver:
             driver.open(pkg.apply_url)
-            report = driver.fill(pkg.fields, resume)
+            report = driver.fill(fields, resume)
             bad = _verify(pkg, report.observed, report.failed)
             bad += [
                 f"{u['name']} (new required field)"

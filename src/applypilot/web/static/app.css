@@ -115,3 +115,4 @@ details.ready .field{padding:10px 14px}
   .top nav a{padding:10px 10px}
   table,thead,tbody,tr,th,td{display:block}thead{display:none}tr{border-bottom:1px solid var(--line);padding:8px 0}td{border:0;padding:3px 0}
 }
+input[type=file]{width:auto;border:0;padding:6px 0;margin:4px 0;background:transparent}

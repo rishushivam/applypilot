@@ -19,6 +19,7 @@ LEVER = """<html><head><title>Backend Engineer</title></head><body><h1>Backend E
 <label for="org">Current company</label><input id="org" name="org">
 <label for="li">LinkedIn URL</label><input id="li" name="urls[LinkedIn]">
 <label for="resume-upload-input">Resume/CV ✱</label><input id="resume-upload-input" name="resume" type="file" required>
+<label for="cover">Cover letter</label><input id="cover" name="cover" type="file">
 <fieldset><legend>Gender</legend>
 <label><input type="radio" name="eeo[gender]" value="Male">Male</label>
 <label><input type="radio" name="eeo[gender]" value="Female">Female</label>
@@ -93,15 +94,17 @@ class FakeBoard:
                 msg = message_from_bytes(head + raw)
                 fields: dict[str, str] = {}
                 files: list[str] = []
+                filenames: dict[str, str] = {}
                 parts: Any = msg.get_payload() or []
                 for part in parts:
                     name = part.get_param("name", header="content-disposition")
                     if part.get_filename():
                         files.append(str(name))
+                        filenames[str(name)] = str(part.get_filename())
                     elif name:
                         payload: Any = part.get_payload(decode=True)
                         fields[str(name)] = (payload or b"").decode()
-                outer.posts.append({"fields": fields, "files": files})
+                outer.posts.append({"fields": fields, "files": files, "filenames": filenames})
                 self.send_response(303)
                 self.send_header("Location", "/confirmation")
                 self.end_headers()

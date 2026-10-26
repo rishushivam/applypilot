@@ -10,8 +10,10 @@ submit of its own. Every value shown on it is set with textContent, never as mar
 
 from __future__ import annotations
 
+import base64
 import re
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from applypilot.apply.form_reader import schema_from_controls
@@ -85,7 +87,21 @@ PANEL_JS = r"""
       for (const o of f.options) { const op = document.createElement('option'); op.textContent = o; input.append(op); }
     } else if (f.type === 'textarea') { input = document.createElement('textarea'); }
     else { input = document.createElement('input'); input.type = 'text'; }
-    if (f.type === 'file') { r.append(msg); const m = document.createElement('div'); m.className = 'muted'; m.textContent = 'Attach this one on the page.'; r.append(m); return r; }
+    if (f.type === 'file') {
+      const pick = document.createElement('input'); pick.type = 'file'; pick.accept = '.pdf,.doc,.docx,.txt,.rtf,.png,.jpg,.jpeg';
+      r.append(pick, mk('Attach', '', async () => {
+        const file = pick.files && pick.files[0];
+        if (!file) { msg.className = 'err'; msg.textContent = 'Choose a file first.'; return; }
+        if (file.size > 5000000) { msg.className = 'err'; msg.textContent = 'The file is larger than 5 MB.'; return; }
+        msg.className = 'muted'; msg.textContent = 'Attaching...';
+        const buf = new Uint8Array(await file.arrayBuffer()); let bin = '';
+        for (let i = 0; i < buf.length; i += 32768) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 32768));
+        const res = await call('upload', {name: f.name, filename: file.name, b64: btoa(bin)});
+        msg.className = res.ok ? 'muted' : 'err'; msg.textContent = res.ok ? (res.shown ? 'Attached: ' + res.shown : 'Attached. Check the page shows the file name.') : res.error;
+        if (res.ok) r.style.background = '#e6f4ea';
+      }), msg);
+      return r;
+    }
     r.append(input);
     const valueOf = () => input.multiple ? Array.from(input.selectedOptions).map(o => o.textContent).join('; ') : input.value;
     r.append(mk('Fill into page', '', async () => {
@@ -148,7 +164,9 @@ class HandoffPanel:
         draft: DraftFn | None,
         company: str,
         title: str,
+        uploads_dir: Path | None = None,
     ) -> None:
+        self._uploads = uploads_dir
         self._driver = driver
         self._draft = draft
         self.title = f"{company}: {title}"[:80]
@@ -197,6 +215,12 @@ class HandoffPanel:
             if op == "rescan":
                 self.rescan()
                 return self.state()
+            if op == "upload":
+                return self.upload(
+                    str(payload.get("name", "")),
+                    str(payload.get("filename", "")),
+                    str(payload.get("b64", "")),
+                )
         except Exception as exc:  # noqa: BLE001 - the panel shows the problem instead of dying
             return {"ok": False, "error": f"{type(exc).__name__}: {str(exc)[:160]}"}
         return {"ok": False, "error": "unknown request"}
@@ -224,6 +248,27 @@ class HandoffPanel:
         if not value.strip():
             return {"ok": False, "error": "type or pick an answer first"}
         shown = self._driver.fill_one(field, value)
+        return {"ok": True, "shown": shown}
+
+    def upload(self, name: str, filename: str, b64: str) -> dict[str, Any]:
+        """Attach a file you chose to an optional file field (never the tailored resume)."""
+        from applypilot.apply import service
+
+        field = self.open.get(name)
+        if field is None or field.type != "file":
+            return {"ok": False, "error": "that is not an open file field"}
+        if self._uploads is None:
+            return {"ok": False, "error": "file attachments are not available here"}
+        data = base64.b64decode(b64, validate=False)
+        path, digest = service.store_upload(self._uploads, self.title, filename, data)
+        planned = field.model_copy(
+            update={
+                "value": path.name,
+                "upload": str(path),
+                "upload_sha256": digest,
+            }
+        )
+        shown = self._driver.fill_one(planned, planned.value or "")
         return {"ok": True, "shown": shown}
 
     def draft(self, name: str, instruction: str) -> dict[str, Any]:

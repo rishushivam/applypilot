@@ -366,7 +366,10 @@ class FormBrowser:
         if loc is None:
             raise ValueError("this field was not found on the page")
         self._fill_with_retry(loc, planned, None)
-        return self._read(loc, planned)
+        if planned.type == "file":  # upload widgets swap the input for the file name a moment later
+            self.page.wait_for_timeout(800)
+            loc = self._locate(planned)
+        return self._read(loc, planned) if loc is not None else self._read_file(planned, None)
 
     def page_controls(self) -> list[dict[str, Any]]:
         """The controls on the page right now (for a re-scan after the page changed)."""
@@ -652,9 +655,10 @@ class FormBrowser:
         value = f.value or ""
         kind = self._kind(loc)
         if f.type == "file":
-            if resume_path is None or not resume_path.exists():
-                raise ValueError("no resume file to upload")
-            loc.set_input_files(str(resume_path))
+            path = Path(f.upload) if f.upload else resume_path
+            if path is None or not path.exists():
+                raise ValueError("no file to upload")
+            loc.set_input_files(str(path))
         elif kind == "select":
             wanted = (
                 [v.strip() for v in value.split(";") if v.strip()]

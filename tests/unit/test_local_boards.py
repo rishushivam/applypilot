@@ -204,3 +204,64 @@ def test_the_handoff_panel_lists_open_questions_fills_drafts_rescans_and_records
         assert any(r["name"] == "extra1" for r in again["rows"])
         assert call("done", answer="yes") == {"ok": True} and panel.result == "yes"
         assert board.posts == []  # the panel never submits
+
+
+def test_a_file_you_attach_is_bound_by_the_approval_and_sent_with_the_form(
+    browser: Shared, tmp_path: Path
+) -> None:
+    from applypilot.apply.models import file_sha256
+
+    with FakeBoard("lever") as board:
+        factory, jid = prepare("lever", board, tmp_path, browser)
+        letter = b"%PDF-1.4 my cover letter"
+        uploads = tmp_path / "uploads"
+        with session_scope(factory) as s:
+            service.set_upload(s, jid, "cover", "My Letter (final).pdf", letter, uploads)
+            pkg = service.load_package(service.latest_application(s, jid))  # type: ignore[arg-type]
+        cover = next(f for f in pkg.fields if f.name == "cover")
+        assert cover.value == "My Letter _final_.pdf" and cover.source == "user"
+        assert cover.upload_sha256 == file_sha256(Path(cover.upload or ""))
+        fix_reds_and_approve(factory, jid)
+        # the file changing after approval is refused, nothing is sent
+        Path(cover.upload or "").write_bytes(b"something else")
+        with pytest.raises(service.SubmitRefused, match="changed or is missing"):
+            do_submit(factory, jid, tmp_path, browser, dry_run=False)
+        assert board.posts == []
+        Path(cover.upload or "").write_bytes(letter)
+        do_submit(factory, jid, tmp_path, browser, dry_run=False)
+        assert len(board.posts) == 1
+        assert board.posts[0]["filenames"]["cover"] == "My Letter _final_.pdf"
+        assert "resume" in board.posts[0]["files"]
+
+
+def test_attaching_files_is_checked(tmp_path: Path) -> None:
+    from applypilot.apply.service import ApplyError, check_upload, clean_upload_name
+
+    assert clean_upload_name("../../etc/passwd") == "passwd"
+    assert clean_upload_name("C:\\docs\\cv final.pdf") == "cv final.pdf"
+    with pytest.raises(ApplyError, match="allowed files"):
+        check_upload("run.exe", b"x")
+    with pytest.raises(ApplyError, match="empty"):
+        check_upload("a.pdf", b"")
+    with pytest.raises(ApplyError, match="larger"):
+        check_upload("a.pdf", b"x" * 5_000_001)
+
+
+def test_the_handoff_panel_can_attach_a_file_to_an_optional_file_field(
+    browser: Shared, tmp_path: Path
+) -> None:
+    import base64
+
+    from applypilot.apply.handoff_ui import HandoffPanel
+
+    with FakeBoard("lever") as board:
+        factory, jid = prepare("lever", board, tmp_path, browser)
+        with session_scope(factory) as s:
+            pkg = service.load_package(service.latest_application(s, jid))  # type: ignore[arg-type]
+        driver = browser.b
+        panel = HandoffPanel(driver, pkg.fields, None, "Acme", "Eng", uploads_dir=tmp_path / "up")
+        driver.open(board.apply_url)
+        assert any(r["name"] == "cover" and r["type"] == "file" for r in panel.state()["rows"])
+        res = panel.upload("cover", "notes.txt", base64.b64encode(b"hello").decode())
+        assert res == {"ok": True, "shown": "notes.txt"}
+        assert panel.upload("resume", "x.pdf", "AAAA")["ok"] is False  # not an open file field

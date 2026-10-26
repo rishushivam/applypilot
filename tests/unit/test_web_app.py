@@ -180,7 +180,7 @@ def test_security_headers_and_no_store(env: dict[str, Any]) -> None:
     assert r.headers["cache-control"] == "no-store" and r.headers["x-frame-options"] == "DENY"
     assert (
         r.headers["x-content-type-options"] == "nosniff"
-        and r.headers["referrer-policy"] == "no-referrer"
+        and r.headers["referrer-policy"] == "same-origin"
     )
     assert "no-store" not in c.get("/static/app.css").headers.get("cache-control", "")
 
@@ -467,3 +467,24 @@ def test_the_ui_can_start_discovery_fill_a_job_and_open_the_company_page(
     # a job that is already filled cannot be queued again from the jobs list
     bad = post(live, f"/jobs/{JID}/apply", csrf)
     assert "err=" in bad.headers["location"]
+
+
+def test_chrome_sends_origin_null_on_a_same_origin_post_and_it_must_work(
+    env: dict[str, Any],
+) -> None:
+    c = make_client(env)
+    body = f"password={PASSWORD.replace(' ', '+')}"
+    ok = c.post("/login", content=body, headers={"origin": "null", "sec-fetch-site": "same-origin"})
+    assert ok.status_code == 303  # this was "bad origin" before: every form in the app failed
+    # a null origin that the browser says is NOT same-origin (or says nothing about) is still refused
+    c2 = make_client(env)
+    bad = c2.post(
+        "/login", content=body, headers={"origin": "null", "sec-fetch-site": "cross-site"}
+    )
+    assert bad.status_code == 403
+    assert c2.post("/login", content=body, headers={"origin": "null"}).status_code == 403
+    # and a foreign origin stays refused
+    assert (
+        c2.post("/login", content=body, headers={"origin": "https://evil.example"}).status_code
+        == 403
+    )

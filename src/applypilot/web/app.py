@@ -109,7 +109,12 @@ def create_app(deps: WebDeps) -> FastAPI:
             if int(request.headers.get("content-length") or 0) > MAX_BODY:
                 return PlainResponse("too large", 413)
             origin = request.headers.get("origin")
-            if origin and not host_allowed(
+            if origin == "null":
+                # Chrome sends `Origin: null` on a same-origin POST when the page's referrer policy
+                # is strict; only the browser can set Sec-Fetch-Site, so trust it for this one case
+                if request.headers.get("sec-fetch-site") not in ("same-origin", "none"):
+                    return PlainResponse("bad origin", 403)
+            elif origin and not host_allowed(
                 origin.split("://", 1)[-1].split("/")[0], deps.allowed_hosts
             ):
                 return PlainResponse("bad origin", 403)
@@ -120,7 +125,9 @@ def create_app(deps: WebDeps) -> FastAPI:
         response: Response = await call_next(request)
         response.headers["Content-Security-Policy"] = _csp()
         response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Referrer-Policy"] = (
+            "same-origin"  # never leaks a URL off this host, yet keeps Origin
+        )
         response.headers["X-Frame-Options"] = "DENY"
         if request.url.path not in ("/healthz",) and not request.url.path.startswith("/static/"):
             response.headers["Cache-Control"] = "no-store"

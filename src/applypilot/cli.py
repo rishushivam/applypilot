@@ -28,7 +28,12 @@ from applypilot.cli_pipeline import (
 from applypilot.cli_run import (
     backup,
     chrome,
+    cloudflare_check,
+    ext_token,
+    forget,
     gen_secret,
+    job_facts_cmd,
+    learned,
     preflight,
     run,
     snapshot_check,
@@ -221,6 +226,11 @@ app.command("chrome")(chrome)
 app.command("snapshot-form")(snapshot_form)
 app.command("snapshot-check")(snapshot_check)
 app.command("web-password")(web_password)
+app.command("ext-token")(ext_token)
+app.command("cloudflare-check")(cloudflare_check)
+app.command("job-facts")(job_facts_cmd)
+app.command("learned")(learned)
+app.command("forget")(forget)
 app.command("gen-secret")(gen_secret)
 app.add_typer(eval_app, name="eval")
 

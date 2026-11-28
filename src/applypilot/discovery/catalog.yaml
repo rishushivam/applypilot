@@ -1,0 +1,472 @@
+# Companies whose job boards ApplyPilot can read (Greenhouse, Lever, Ashby).
+# Every entry was checked against the live public job-board API on the date in `verified`: the board
+# existed and listed jobs. Boards with a generic name were also checked by reading sample postings;
+# six that turned out to belong to a different company were left out. A name match is still a
+# guess, so if a suggested board looks wrong, the Discovery page shows its sample job titles.
+# `india: true` means the board had postings in India when it was checked. Industry and HQ are
+# descriptive labels, used only to suggest companies. Companies that use other systems (Workday,
+# in-house pages) are NOT here: the tool cannot read them.
+# To refresh or extend: add a company on the Discovery page (it probes the board for you).
+companies:
+- name: Paytm
+  ats: lever
+  board: paytm
+  industry: Fintech
+  hq: Noida
+  india: true
+  verified: '2026-10-29'
+- name: Okta
+  ats: greenhouse
+  board: okta
+  industry: Security
+  hq: San Francisco
+  india: true
+  verified: '2026-10-29'
+- name: Databricks
+  ats: greenhouse
+  board: databricks
+  industry: Data
+  hq: San Francisco
+  india: true
+  verified: '2026-10-29'
+- name: MongoDB
+  ats: greenhouse
+  board: mongodb
+  industry: Databases
+  hq: New York
+  india: true
+  verified: '2026-10-29'
+- name: Zscaler
+  ats: greenhouse
+  board: zscaler
+  industry: Security
+  hq: San Jose
+  india: true
+  verified: '2026-10-29'
+- name: Meesho
+  ats: lever
+  board: meesho
+  industry: E-commerce
+  hq: Bengaluru
+  india: true
+  verified: '2026-10-29'
+- name: Stripe
+  ats: greenhouse
+  board: stripe
+  industry: Payments
+  hq: San Francisco
+  india: true
+  verified: '2026-10-29'
+- name: InMobi
+  ats: greenhouse
+  board: inmobi
+  industry: Adtech
+  hq: Bengaluru
+  india: true
+  verified: '2026-10-29'
+- name: Sarvam AI
+  ats: ashby
+  board: sarvam
+  industry: AI
+  hq: Bengaluru
+  india: true
+  verified: '2026-10-29'
+- name: Rubrik
+  ats: greenhouse
+  board: rubrik
+  industry: Security
+  hq: Palo Alto
+  india: true
+  verified: '2026-10-29'
+- name: GitLab
+  ats: greenhouse
+  board: gitlab
+  industry: Developer tools
+  hq: Remote
+  india: true
+  verified: '2026-10-29'
+- name: Zeta
+  ats: lever
+  board: zeta
+  industry: Fintech
+  hq: Mumbai
+  india: true
+  verified: '2026-10-29'
+- name: Fivetran
+  ats: greenhouse
+  board: fivetran
+  industry: Data
+  hq: Oakland
+  india: true
+  verified: '2026-10-29'
+- name: Toast
+  ats: greenhouse
+  board: toast
+  industry: Fintech
+  hq: Boston
+  india: true
+  verified: '2026-10-29'
+- name: Elastic
+  ats: greenhouse
+  board: elastic
+  industry: Search
+  hq: Remote
+  india: true
+  verified: '2026-10-29'
+- name: Navan
+  ats: greenhouse
+  board: tripactions
+  industry: Travel
+  hq: Palo Alto
+  india: true
+  verified: '2026-10-29'
+- name: ClickHouse
+  ats: ashby
+  board: clickhouse
+  industry: Databases
+  hq: Remote
+  india: true
+  verified: '2026-10-29'
+- name: Coinbase
+  ats: greenhouse
+  board: coinbase
+  industry: Crypto
+  hq: Remote
+  india: true
+  verified: '2026-10-29'
+- name: CRED
+  ats: lever
+  board: cred
+  industry: Fintech
+  hq: Bengaluru
+  india: true
+  verified: '2026-10-29'
+- name: Datadog
+  ats: greenhouse
+  board: datadog
+  industry: Observability
+  hq: New York
+  india: true
+  verified: '2026-10-29'
+- name: Groww
+  ats: greenhouse
+  board: groww
+  industry: Fintech
+  hq: Bengaluru
+  india: true
+  verified: '2026-10-29'
+- name: Airbnb
+  ats: greenhouse
+  board: airbnb
+  industry: Marketplace
+  hq: San Francisco
+  india: true
+  verified: '2026-10-29'
+- name: Roblox
+  ats: greenhouse
+  board: roblox
+  industry: Gaming
+  hq: San Mateo
+  india: true
+  verified: '2026-10-29'
+- name: Snowflake
+  ats: ashby
+  board: snowflake
+  industry: Data
+  hq: Bozeman
+  india: true
+  verified: '2026-10-29'
+- name: Sumo Logic
+  ats: greenhouse
+  board: sumologic
+  industry: Observability
+  hq: Redwood City
+  india: true
+  verified: '2026-10-29'
+- name: Twilio
+  ats: greenhouse
+  board: twilio
+  industry: Communications
+  hq: San Francisco
+  india: true
+  verified: '2026-10-29'
+- name: OpenAI
+  ats: ashby
+  board: openai
+  industry: AI
+  hq: San Francisco
+  india: true
+  verified: '2026-10-29'
+- name: New Relic
+  ats: greenhouse
+  board: newrelic
+  industry: Observability
+  hq: San Francisco
+  india: true
+  verified: '2026-10-29'
+- name: Atlan
+  ats: ashby
+  board: atlan
+  industry: Data
+  hq: Singapore
+  india: true
+  verified: '2026-10-29'
+- name: Samsara
+  ats: greenhouse
+  board: samsara
+  industry: IoT
+  hq: San Francisco
+  india: true
+  verified: '2026-10-29'
+- name: Adyen
+  ats: greenhouse
+  board: adyen
+  industry: Payments
+  hq: Amsterdam
+  india: true
+  verified: '2026-10-29'
+- name: Anthropic
+  ats: greenhouse
+  board: anthropic
+  industry: AI
+  hq: San Francisco
+  india: true
+  verified: '2026-10-29'
+- name: Mixpanel
+  ats: greenhouse
+  board: mixpanel
+  industry: Analytics
+  hq: San Francisco
+  india: true
+  verified: '2026-10-29'
+- name: Figma
+  ats: greenhouse
+  board: figma
+  industry: Design
+  hq: San Francisco
+  india: true
+  verified: '2026-10-29'
+- name: Grafana Labs
+  ats: greenhouse
+  board: grafanalabs
+  industry: Observability
+  hq: Remote
+  india: true
+  verified: '2026-10-29'
+- name: Notion
+  ats: ashby
+  board: notion
+  industry: Productivity
+  hq: San Francisco
+  india: true
+  verified: '2026-10-29'
+- name: Cockroach Labs
+  ats: greenhouse
+  board: cockroachlabs
+  industry: Databases
+  hq: New York
+  india: true
+  verified: '2026-10-29'
+- name: Temporal
+  ats: ashby
+  board: temporal
+  industry: Developer tools
+  hq: Remote
+  india: true
+  verified: '2026-10-29'
+- name: Workato
+  ats: greenhouse
+  board: workato
+  industry: SaaS
+  hq: Mountain View
+  india: true
+  verified: '2026-10-29'
+- name: Amplitude
+  ats: ashby
+  board: amplitude
+  industry: Analytics
+  hq: San Francisco
+  india: true
+  verified: '2026-10-29'
+- name: Scale AI
+  ats: greenhouse
+  board: scaleai
+  industry: AI
+  hq: San Francisco
+  india: true
+  verified: '2026-10-29'
+- name: Spotify
+  ats: lever
+  board: spotify
+  industry: Media
+  hq: Stockholm
+  india: true
+  verified: '2026-10-29'
+- name: Vercel
+  ats: greenhouse
+  board: vercel
+  industry: Developer tools
+  hq: San Francisco
+  india: true
+  verified: '2026-10-29'
+- name: Affirm
+  ats: greenhouse
+  board: affirm
+  industry: Fintech
+  hq: San Francisco
+  india: false
+  verified: '2026-10-29'
+- name: Asana
+  ats: greenhouse
+  board: asana
+  industry: Productivity
+  hq: San Francisco
+  india: false
+  verified: '2026-10-29'
+- name: Ashby
+  ats: ashby
+  board: ashby
+  industry: HR tech
+  hq: Remote
+  india: false
+  verified: '2026-10-29'
+- name: Brex
+  ats: greenhouse
+  board: brex
+  industry: Fintech
+  hq: San Francisco
+  india: false
+  verified: '2026-10-29'
+- name: Cloudflare
+  ats: greenhouse
+  board: cloudflare
+  industry: Infrastructure
+  hq: San Francisco
+  india: false
+  verified: '2026-10-29'
+- name: Cohere
+  ats: ashby
+  board: cohere
+  industry: AI
+  hq: Toronto
+  india: false
+  verified: '2026-10-29'
+- name: Discord
+  ats: greenhouse
+  board: discord
+  industry: Social
+  hq: San Francisco
+  india: false
+  verified: '2026-10-29'
+- name: Dropbox
+  ats: greenhouse
+  board: dropbox
+  industry: Productivity
+  hq: San Francisco
+  india: false
+  verified: '2026-10-29'
+- name: Gusto
+  ats: greenhouse
+  board: gusto
+  industry: HR tech
+  hq: San Francisco
+  india: false
+  verified: '2026-10-29'
+- name: Instacart
+  ats: greenhouse
+  board: instacart
+  industry: Consumer
+  hq: San Francisco
+  india: false
+  verified: '2026-10-29'
+- name: Linear
+  ats: ashby
+  board: linear
+  industry: Productivity
+  hq: Remote
+  india: false
+  verified: '2026-10-29'
+- name: Lucid
+  ats: greenhouse
+  board: lucidsoftware
+  industry: Productivity
+  hq: Salt Lake City
+  india: false
+  verified: '2026-10-29'
+- name: Lyft
+  ats: greenhouse
+  board: lyft
+  industry: Mobility
+  hq: San Francisco
+  india: false
+  verified: '2026-10-29'
+- name: Mercury
+  ats: greenhouse
+  board: mercury
+  industry: Fintech
+  hq: San Francisco
+  india: false
+  verified: '2026-10-29'
+- name: PagerDuty
+  ats: greenhouse
+  board: pagerduty
+  industry: Observability
+  hq: San Francisco
+  india: false
+  verified: '2026-10-29'
+- name: Perplexity
+  ats: ashby
+  board: perplexity
+  industry: AI
+  hq: San Francisco
+  india: false
+  verified: '2026-10-29'
+- name: Pinterest
+  ats: greenhouse
+  board: pinterest
+  industry: Social
+  hq: San Francisco
+  india: false
+  verified: '2026-10-29'
+- name: Plaid
+  ats: ashby
+  board: plaid
+  industry: Fintech
+  hq: San Francisco
+  india: false
+  verified: '2026-10-29'
+- name: PlanetScale
+  ats: greenhouse
+  board: planetscale
+  industry: Databases
+  hq: Remote
+  india: false
+  verified: '2026-10-29'
+- name: Reddit
+  ats: greenhouse
+  board: reddit
+  industry: Social
+  hq: San Francisco
+  india: false
+  verified: '2026-10-29'
+- name: Robinhood
+  ats: greenhouse
+  board: robinhood
+  industry: Fintech
+  hq: Menlo Park
+  india: false
+  verified: '2026-10-29'
+- name: Supabase
+  ats: ashby
+  board: supabase
+  industry: Databases
+  hq: Remote
+  india: false
+  verified: '2026-10-29'
+- name: Twitch
+  ats: greenhouse
+  board: twitch
+  industry: Media
+  hq: San Francisco
+  india: false
+  verified: '2026-10-29'

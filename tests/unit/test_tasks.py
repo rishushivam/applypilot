@@ -83,3 +83,26 @@ def test_output_is_trimmed_and_interrupted_tasks_are_failed_not_rerun(factory) -
         tasks.claim_next(s)
         done = tasks.finish(s, long.id, ok=True, output="x" * 9000)
         assert len(done.output) == tasks.OUTPUT_KEEP and done.error is None
+
+
+def test_a_discovery_run_cut_off_by_a_restart_runs_again_but_a_submit_never_does(factory) -> None:  # type: ignore[no-untyped-def]
+    with session_scope(factory) as s:
+        disc = tasks.enqueue(s, "discover", payload="2026-10-29")
+        sub = tasks.enqueue(s, "submit", job_id="j", payload="live")
+        tasks.claim_next(s)
+        tasks.claim_next(s)
+        assert sorted(tasks.recover_interrupted(s)) == sorted([disc.id, sub.id])
+        d, u = s.get(Task, disc.id), s.get(Task, sub.id)
+        assert d.state == "pending" and "run again" in (d.error or "")  # type: ignore[union-attr]
+        assert u.state == "failed" and "interrupted" in (u.error or "")  # type: ignore[union-attr]
+        again = tasks.claim_next(s)  # the discovery is picked up again; the submit is not
+        assert again is not None and again.id == disc.id and tasks.claim_next(s) is None
+
+
+def test_discovery_stops_coming_back_after_its_last_attempt(factory) -> None:  # type: ignore[no-untyped-def]
+    with session_scope(factory) as s:
+        t = tasks.enqueue(s, "discover")
+        for _ in range(tasks.MAX_ATTEMPTS["discover"]):
+            t.state, t.attempts = "running", t.attempts + 1
+            tasks.recover_interrupted(s)
+        assert s.get(Task, t.id).state == "failed"  # type: ignore[union-attr]

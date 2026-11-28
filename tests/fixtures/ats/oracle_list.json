@@ -1,0 +1,499 @@
+{
+ "items": [
+  {
+   "SearchId": 1,
+   "Keyword": null,
+   "CorrectedKeyword": null,
+   "UseExactKeywordFlag": false,
+   "SuggestedKeyword": null,
+   "ExecuteSpellCheckFlag": true,
+   "Location": null,
+   "LocationId": null,
+   "Radius": 0,
+   "RadiusUnit": "MI",
+   "SelectedTitlesFacet": null,
+   "SelectedCategoriesFacet": null,
+   "SelectedPostingDatesFacet": null,
+   "SelectedLocationsFacet": null,
+   "LastSelectedFacet": null,
+   "Facets": "TITLES;LOCATIONS;LOCATION_LEVEL1;LOCATION_LEVEL2;LOCATION_LEVEL3;CATEGORIES;POSTING_DATES;WORK_LOCATIONS;FLEX_FIELDS;ORGANIZATIONS;WORKPLACE_TYPES",
+   "Offset": 0,
+   "Limit": 4,
+   "SortBy": "RELEVANCY",
+   "TotalJobsCount": 11612,
+   "Latitude": null,
+   "Longitude": null,
+   "SiteNumber": "CX",
+   "JobFamilyId": null,
+   "PostingStartDate": null,
+   "PostingEndDate": null,
+   "SelectedWorkLocationsFacet": null,
+   "RequisitionId": null,
+   "CandidateNumber": null,
+   "WorkLocationZipCode": null,
+   "WorkLocationCountryCode": null,
+   "SelectedFlexFieldsFacets": null,
+   "OrganizationId": null,
+   "SelectedOrganizationsFacet": null,
+   "UserTargetFacetName": null,
+   "UserTargetFacetInputTerm": null,
+   "HotJobFlag": null,
+   "WorkplaceType": null,
+   "SelectedWorkplaceTypesFacet": null,
+   "BotQRShortCode": null,
+   "requisitionList": [
+    {
+     "Id": "232262",
+     "Title": "Acquisition Manager-Sales-Sales",
+     "PostedDate": "2026-10-27",
+     "PostingEndDate": null,
+     "Language": "US",
+     "PrimaryLocationCountry": "IN",
+     "GeographyId": 100000693780364,
+     "HotJobFlag": true,
+     "WorkplaceTypeCode": "ORA_ON_SITE",
+     "JobFamily": null,
+     "JobFunction": null,
+     "WorkerType": null,
+     "ContractType": null,
+     "ManagerLevel": null,
+     "JobSchedule": null,
+     "JobShift": null,
+     "JobType": null,
+     "StudyLevel": null,
+     "DomesticTravelRequired": null,
+     "InternationalTravelRequired": null,
+     "WorkDurationYears": null,
+     "WorkDurationMonths": null,
+     "WorkHours": null,
+     "WorkDays": null,
+     "LegalEmployer": null,
+     "BusinessUnit": null,
+     "Department": null,
+     "Organization": null,
+     "BusinessUnitId": 300012105307919,
+     "LegalEmployerId": 300000004381471,
+     "OrganizationId": 300000004381471,
+     "MediaThumbURL": null,
+     "ShortDescriptionStr": "",
+     "PrimaryLocation": "Bhavnagar, Gujarat, India",
+     "Distance": 17,
+     "TrendingFlag": false,
+     "BeFirstToApplyFlag": false,
+     "Relevancy": 17,
+     "WorkplaceType": "On-site",
+     "ExternalQualificationsStr": null,
+     "ExternalResponsibilitiesStr": null
+    },
+    {
+     "Id": "247807",
+     "Title": "Relationship Manager - LAP-Loan Against Property-Sales",
+     "PostedDate": "2026-10-27",
+     "PostingEndDate": null,
+     "Language": "US",
+     "PrimaryLocationCountry": "IN",
+     "GeographyId": 100000693789660,
+     "HotJobFlag": true,
+     "WorkplaceTypeCode": "ORA_ON_SITE",
+     "JobFamily": null,
+     "JobFunction": null,
+     "WorkerType": null,
+     "ContractType": null,
+     "ManagerLevel": null,
+     "JobSchedule": null,
+     "JobShift": null,
+     "JobType": null,
+     "StudyLevel": null,
+     "DomesticTravelRequired": null,
+     "InternationalTravelRequired": null,
+     "WorkDurationYears": null,
+     "WorkDurationMonths": null,
+     "WorkHours": null,
+     "WorkDays": null,
+     "LegalEmployer": null,
+     "BusinessUnit": null,
+     "Department": null,
+     "Organization": null,
+     "BusinessUnitId": 300003793739560,
+     "LegalEmployerId": 300000004381471,
+     "OrganizationId": 300000004381471,
+     "MediaThumbURL": null,
+     "ShortDescriptionStr": "Relationship Manager - LAP",
+     "PrimaryLocation": "Kolkata, West Bengal, India",
+     "Distance": 17,
+     "TrendingFlag": false,
+     "BeFirstToApplyFlag": false,
+     "Relevancy": 17,
+     "WorkplaceType": "On-site",
+     "ExternalQualificationsStr": null,
+     "ExternalResponsibilitiesStr": null
+    },
+    {
+     "Id": "248689",
+     "Title": "Personal Banker-Inbound-Branch Banking-Service",
+     "PostedDate": "2026-10-26",
+     "PostingEndDate": null,
+     "Language": "US",
+     "PrimaryLocationCountry": "IN",
+     "GeographyId": 100000693780686,
+     "HotJobFlag": true,
+     "WorkplaceTypeCode": "ORA_ON_SITE",
+     "JobFamily": null,
+     "JobFunction": null,
+     "WorkerType": null,
+     "ContractType": null,
+     "ManagerLevel": null,
+     "JobSchedule": null,
+     "JobShift": null,
+     "JobType": null,
+     "StudyLevel": null,
+     "DomesticTravelRequired": null,
+     "InternationalTravelRequired": null,
+     "WorkDurationYears": null,
+     "WorkDurationMonths": null,
+     "WorkHours": null,
+     "WorkDays": null,
+     "LegalEmployer": null,
+     "BusinessUnit": null,
+     "Department": null,
+     "Organization": null,
+     "BusinessUnitId": 300003793578970,
+     "LegalEmployerId": 300000004381471,
+     "OrganizationId": 300000004381471,
+     "MediaThumbURL": null,
+     "ShortDescriptionStr": "",
+     "PrimaryLocation": "Anand, Gujarat, India",
+     "Distance": 17,
+     "TrendingFlag": false,
+     "BeFirstToApplyFlag": true,
+     "Relevancy": 17,
+     "WorkplaceType": "On-site",
+     "ExternalQualificationsStr": null,
+     "ExternalResponsibilitiesStr": null
+    },
+    {
+     "Id": "248937",
+     "Title": "Personal Banker-Inbound-Branch Banking-Service",
+     "PostedDate": "2026-10-26",
+     "PostingEndDate": null,
+     "Language": "US",
+     "PrimaryLocationCountry": "IN",
+     "GeographyId": 100000693780686,
+     "HotJobFlag": true,
+     "WorkplaceTypeCode": "ORA_ON_SITE",
+     "JobFamily": null,
+     "JobFunction": null,
+     "WorkerType": null,
+     "ContractType": null,
+     "ManagerLevel": null,
+     "JobSchedule": null,
+     "JobShift": null,
+     "JobType": null,
+     "StudyLevel": null,
+     "DomesticTravelRequired": null,
+     "InternationalTravelRequired": null,
+     "WorkDurationYears": null,
+     "WorkDurationMonths": null,
+     "WorkHours": null,
+     "WorkDays": null,
+     "LegalEmployer": null,
+     "BusinessUnit": null,
+     "Department": null,
+     "Organization": null,
+     "BusinessUnitId": 300003793578970,
+     "LegalEmployerId": 300000004381471,
+     "OrganizationId": 300000004381471,
+     "MediaThumbURL": null,
+     "ShortDescriptionStr": "",
+     "PrimaryLocation": "Anand, Gujarat, India",
+     "Distance": 17,
+     "TrendingFlag": false,
+     "BeFirstToApplyFlag": true,
+     "Relevancy": 17,
+     "WorkplaceType": "On-site",
+     "ExternalQualificationsStr": null,
+     "ExternalResponsibilitiesStr": null
+    }
+   ],
+   "categoriesFacet": [
+    {
+     "Id": 300015963639296,
+     "Name": "Consumer Bank",
+     "TotalCount": 7361
+    },
+    {
+     "Id": 300012535221295,
+     "Name": "Consumer Bank",
+     "TotalCount": 1598
+    },
+    {
+     "Id": 300015963639318,
+     "Name": "Commercial Bank",
+     "TotalCount": 1261
+    },
+    {
+     "Id": 300015963631122,
+     "Name": "Corporate",
+     "TotalCount": 453
+    },
+    {
+     "Id": 300015963639312,
+     "Name": "Wholesale Business",
+     "TotalCount": 290
+    },
+    {
+     "Id": 300012535221289,
+     "Name": "Commercial Bank",
+     "TotalCount": 221
+    },
+    {
+     "Id": 300012535221301,
+     "Name": "Corporate ",
+     "TotalCount": 115
+    },
+    {
+     "Id": 300015963631128,
+     "Name": "KMBL",
+     "TotalCount": 62
+    },
+    {
+     "Id": 300015963631119,
+     "Name": "Treasury",
+     "TotalCount": 49
+    },
+    {
+     "Id": 300015963639274,
+     "Name": "Kotak Private Banking",
+     "TotalCount": 45
+    }
+   ],
+   "locationsFacet": [
+    {
+     "Id": 300000000258248,
+     "Name": "India",
+     "TotalCount": 11898
+    },
+    {
+     "Id": 100000693765097,
+     "Name": "Maharashtra, India",
+     "TotalCount": 3454
+    },
+    {
+     "Id": 100000693765088,
+     "Name": "Gujarat, India",
+     "TotalCount": 1201
+    },
+    {
+     "Id": 100000693765093,
+     "Name": "Karnataka, India",
+     "TotalCount": 1183
+    },
+    {
+     "Id": 100000693765107,
+     "Name": "Tamil Nadu, India",
+     "TotalCount": 731
+    },
+    {
+     "Id": 100000693765086,
+     "Name": "Delhi, India",
+     "TotalCount": 724
+    },
+    {
+     "Id": 100000693765110,
+     "Name": "Uttar Pradesh, India",
+     "TotalCount": 704
+    },
+    {
+     "Id": 100000693765108,
+     "Name": "Telangana, India",
+     "TotalCount": 621
+    },
+    {
+     "Id": 100000693765105,
+     "Name": "Rajasthan, India",
+     "TotalCount": 433
+    },
+    {
+     "Id": 100000693765089,
+     "Name": "Haryana, India",
+     "TotalCount": 423
+    }
+   ],
+   "postingDatesFacet": [
+    {
+     "Id": 7,
+     "Name": "Less than 7 days",
+     "TotalCount": 1082
+    },
+    {
+     "Id": 30,
+     "Name": "Less than 30 days",
+     "TotalCount": 3806
+    },
+    {
+     "Id": 31,
+     "Name": "Greater than 30 days",
+     "TotalCount": 7806
+    }
+   ],
+   "titlesFacet": [
+    {
+     "Id": "Consumer Bank",
+     "Name": "Consumer Bank",
+     "TotalCount": 1760
+    },
+    {
+     "Id": "Sales - CASA",
+     "Name": "Sales - CASA",
+     "TotalCount": 708
+    },
+    {
+     "Id": "Sales - CA",
+     "Name": "Sales - CA",
+     "TotalCount": 648
+    },
+    {
+     "Id": "Commercial Bank",
+     "Name": "Commercial Bank",
+     "TotalCount": 624
+    },
+    {
+     "Id": "Business Banking Asset",
+     "Name": "Business Banking Asset",
+     "TotalCount": 558
+    },
+    {
+     "Id": "Branch Banking",
+     "Name": "Branch Banking",
+     "TotalCount": 399
+    },
+    {
+     "Id": "Channel",
+     "Name": "Channel",
+     "TotalCount": 322
+    },
+    {
+     "Id": "Corporate",
+     "Name": "Corporate",
+     "TotalCount": 317
+    },
+    {
+     "Id": "TFE",
+     "Name": "TFE",
+     "TotalCount": 308
+    },
+    {
+     "Id": "Gold Loans",
+     "Name": "Gold Loans",
+     "TotalCount": 307
+    }
+   ],
+   "workLocationsFacet": [
+    {
+     "Id": 300015963504809,
+     "Name": "1288-Mumbai - Kotak Infiniti-MAH",
+     "TotalCount": 405
+    },
+    {
+     "Id": 300015964122461,
+     "Name": "1461-Thane-Neptune Elements-Kisan Nagar-MAH",
+     "TotalCount": 381
+    },
+    {
+     "Id": 300015964063385,
+     "Name": "8087-C.O. No.22-Ing Vysya House-Mg Road-Bangalore-KTK",
+     "TotalCount": 311
+    },
+    {
+     "Id": 300015963453333,
+     "Name": "0171-Del-Ambadeep Bldg-K G Marg-DEL",
+     "TotalCount": 181
+    },
+    {
+     "Id": 300015964125934,
+     "Name": "5031-Noida-Plot no. 7-Sector 125-UPD",
+     "TotalCount": 148
+    },
+    {
+     "Id": 300015964108878,
+     "Name": "1459-Mumbai-Adamas Plaza -CST Road-Kalina-MAH",
+     "TotalCount": 133
+    },
+    {
+     "Id": 300015964031442,
+     "Name": "1780-Pune-Nyati Unitree-Samrat Ashok Road-Yerwada-MAH",
+     "TotalCount": 123
+    },
+    {
+     "Id": 300015964082382,
+     "Name": "2618-Ahmedabad-Vivan Square-Jodhpur Cross Road-Satellite-GUJ",
+     "TotalCount": 113
+    },
+    {
+     "Id": 300015964098809,
+     "Name": "7507-Hyderabad-Uppal-Next to Genpact & Hindu Office-TLA",
+     "TotalCount": 86
+    },
+    {
+     "Id": 300015964123817,
+     "Name": "2579-Ahm-Venus Amedeaus Bldg-Satellite Road-GUJ",
+     "TotalCount": 79
+    }
+   ],
+   "flexFieldsFacet": [],
+   "organizationsFacet": [
+    {
+     "Id": 300000004381471,
+     "Name": "Kotak Mahindra Bank Ltd",
+     "TotalCount": 11608
+    },
+    {
+     "Id": 300000004378666,
+     "Name": "Kotak Mahindra Trusteeship Services Ltd",
+     "TotalCount": 2
+    },
+    {
+     "Id": 300000004378654,
+     "Name": "Kotak Mahindra Investments Ltd",
+     "TotalCount": 1
+    },
+    {
+     "Id": 300015963474907,
+     "Name": "Asset Reconstruction",
+     "TotalCount": 1
+    }
+   ],
+   "workplaceTypesFacet": [
+    {
+     "Id": "ORA_ON_SITE",
+     "Name": "On-site",
+     "TotalCount": 11612
+    }
+   ]
+  }
+ ],
+ "count": 1,
+ "hasMore": false,
+ "limit": 200,
+ "offset": 0,
+ "links": [
+  {
+   "rel": "self",
+   "href": "https://hcbt.fa.em2.oraclecloud.com:443/hcmRestApi/resources/11.13.18.05/recruitingCEJobRequisitions",
+   "name": "recruitingCEJobRequisitions",
+   "kind": "collection"
+  },
+  {
+   "rel": "action",
+   "href": "https://hcbt.fa.em2.oraclecloud.com:443/hcmRestApi/resources/11.13.18.05/recruitingCEJobRequisitions/action/getRequisitionsLocationCoordinates",
+   "name": "getRequisitionsLocationCoordinates",
+   "kind": "other"
+  },
+  {
+   "rel": "action",
+   "href": "https://hcbt.fa.em2.oraclecloud.com:443/hcmRestApi/resources/11.13.18.05/recruitingCEJobRequisitions/action/getRequisitionDetailsForMap",
+   "name": "getRequisitionDetailsForMap",
+   "kind": "other"
+  }
+ ]
+}

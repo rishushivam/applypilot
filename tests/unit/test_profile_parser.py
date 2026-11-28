@@ -263,3 +263,22 @@ def test_pdftotext_missing_returns_none(monkeypatch: pytest.MonkeyPatch, tmp_pat
 
     monkeypatch.setattr(shutil, "which", lambda _n: None)
     assert parser._pdftotext(tmp_path / "x.pdf") is None
+
+
+def test_skills_named_only_in_labelled_rows_are_not_dropped() -> None:
+    # a model may fill the labelled row ("Skills: Python, SQL, ...") and leave the flat list empty
+    out = json.loads(json.dumps(LLM_OUT))
+    out["skills"] = []
+    out["skill_groups"] = [
+        {"label": "Skills", "skills": ["Python", "SQL", "sql", "Kubernetes", "Haskell"]}
+    ]  # a repeat in another case, and Haskell, which is not in the resume
+    draft = parse_resume(_llm(out)[0], RESUME)
+    names = [s.name for s in draft.profile.skills]
+    assert sorted(n.lower() for n in names) == ["kubernetes", "python", "sql"]  # SQL only once
+    assert "Haskell" not in names and draft.unlinked_skills == ["Haskell"]  # never added, reported
+    py = next(s for s in draft.profile.skills if s.name == "Python")
+    assert py.experience_ids == ["acme-corp"]  # linked by the resume's own text, as before
+    assert draft.profile.skill_groups["Skills"] == ["Python", "SQL", "Kubernetes"]
+    assert not any(
+        "is not a skill in the profile" in w for w in draft.warnings if "Haskell" not in w
+    )

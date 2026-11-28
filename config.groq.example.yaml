@@ -48,6 +48,7 @@ tiers:
     cached_input_price_per_mtok: 0.075
     capabilities: {structured_output: true}
     max_retries: 8   # free tier is 8K tokens/minute: wait out 429s instead of failing the job
+    extra_params: {reasoning_effort: low}   # drafts were taking ~60s and often came back empty: the model spent its whole token budget thinking
   agent:
     provider: openai_compat
     model: openai/gpt-oss-120b

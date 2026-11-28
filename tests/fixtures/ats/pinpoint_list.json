@@ -1,0 +1,133 @@
+{
+ "data": [
+  {
+   "id": "465334",
+   "benefits": "<ul><li><!--block-->TT is a company in an exciting growth phase, having benefited from new ownership and investment over the last 5 years.&nbsp;</li><li><!--block-->A compelling suite of products, and plans for significant product development in 2026 and onwards.&nbsp;</li><li><!--block-->An established and mature core product offering, with a well known and well respected brand identity.&nbsp;</li><li><!--block-->A dynamic and positive company culture that fosters employee growth and rewards results.<em> Comprehensive benefits package.&nbsp;</em></li></ul><div><!--block--><br><br>Trading Technologies (<a href=\"http://www.tradingtechnologies.com/\">www.tradingtechnologies.com</a>) is a global",
+   "benefits_header": "What We Bring to the Table",
+   "compensation": null,
+   "compensation_minimum": null,
+   "compensation_maximum": null,
+   "compensation_currency": null,
+   "compensation_frequency": null,
+   "compensation_visible": false,
+   "deadline_at": null,
+   "description": "<div><!--block-->Trading Technologies is in the middle of a massive infrastructure shift within the high-stakes world of capital markets. We\u2019re removing our legacy VMware datacenter, upgrading our Red Hat ecosystem, and modernizing our AWS footprint to support low latency, high-performance trading systems. To pull this off, we\u2019re restructuring our engineering org into dedicated Cloud and Platform teams.<br><br></div><div><!--block--><br>If you are looking to gain deep, hands-on experience building the highly robust, low-latency platforms that power capital markets, this is your chance.<br><br></div><div><!--block-->We need a Senior Platform Engineer to join the new Platform Team. Your main g",
+   "employment_type": "permanent_full_time",
+   "employment_type_text": "Permanent - Full Time",
+   "key_responsibilities": "<ul><li><!--block--><strong>Own Backstage:</strong> You will architect and build out Backstage so it acts as our central software catalog, holding all the metadata, ownership data, and telemetry for our high-performance engineering systems.</li><li><!--block--><strong>Modernize Deployments:</strong> Our current deployment pipelines need an overhaul. You\u2019ll help us move toward modern practices (GitOps, containerization, progressive delivery) so developers can ship code without friction\u2014and without breaking critical financial workflows.</li><li><!--block--><strong>Fix the DevEx:</strong> Build \"golden paths\" and self-service tools that abstract away the complexity of AWS. If a developer needs ",
+   "key_responsibilities_header": "What Will You Be Involved With?",
+   "reporting_to": "",
+   "skills_knowledge_expertise": "<ul><li><!--block--><strong>Experience:</strong> 7+ years primarily focused on Platform Engineering, SRE, or modern DevOps.</li><li><!--block--><strong>Platform &amp; DevEx Focus:</strong> You genuinely care about the developer experience. You have real experience building Internal Developer Platforms (IDPs), and ideally, you've gotten your hands dirty configuring Backstage plugins and data models.</li><li><!--block--><strong>Linux / SRE Chops:</strong> You are a Linux expert, specifically with Red Hat Enterprise Linux (RHEL). You know how to tune the OS for performance, troubleshoot complex issues, and scale systems under heavy load.</li><li><!--block--><strong>Cloud Modernization:</strong>",
+   "skills_knowledge_expertise_header": "What Will You Bring to the Table?",
+   "title": "Senior Platform Engineer (Architect)",
+   "url": "https://tradingtechnologies.pinpointhq.com/en/postings/23c7e89d-d51f-4b19-a173-b5264615b433",
+   "path": "/en/postings/23c7e89d-d51f-4b19-a173-b5264615b433",
+   "workplace_type": "hybrid",
+   "workplace_type_text": "Hybrid",
+   "job": {
+    "id": "475002",
+    "requisition_id": "PIN-20230358",
+    "department": {
+     "id": "13462",
+     "name": "Engineering"
+    },
+    "division": null,
+    "structure_custom_group_one": null
+   },
+   "location": {
+    "id": "54229",
+    "city": "Prague",
+    "name": "Prague",
+    "postal_code": "11000",
+    "province": "Praha 1",
+    "street_address": "Klimentsk\u00e1 1216/46, Nov\u00e9 M\u011bsto"
+   }
+  },
+  {
+   "id": "482383",
+   "benefits": "<div><!--block--><em><br>We offer a comprehensive benefits package designed to support your well-being, growth, and work-life balance.<br></em><br></div><ul><li><!--block--><strong>Health &amp; Financial Security:</strong><ul><li><!--block-->Pension contributions</li></ul></li><li><!--block--><strong>Time Off &amp; Flexibility:</strong><ul><li><!--block-->Enjoy the best of both worlds: the energy and collaboration of in-person work, combined with the convenience and focus of remote days. This is a hybrid position requiring three days of in-office collaboration per week, with the flexibility to work remotely for the remaining two days. Our hybrid model is designed to balance individual flexib",
+   "benefits_header": "Benefits",
+   "compensation": "K\u010d1,068,412 - K\u010d1,282,076 / year",
+   "compensation_minimum": 1068412.0,
+   "compensation_maximum": 1282076.0,
+   "compensation_currency": "CZK",
+   "compensation_frequency": "year",
+   "compensation_visible": true,
+   "deadline_at": null,
+   "description": "<div><!--block-->We are currently seeking a self-motivated, creative, and talented Senior Automation Test Engineer to enhance the quality of our trading applications through automated integration testing. In this role, you will primarily focus on creating contract tests between components using the Pact framework. Additionally, leveraging <strong>AI</strong> will be a core part of your daily workflow as we continue to drive our 'shift-left' initiatives.</div>",
+   "employment_type": "permanent_full_time",
+   "employment_type_text": "Permanent - Full Time",
+   "key_responsibilities": "<ul><li><!--block-->Build, maintain and execute contract tests for integration tests. (pact.io)</li><li><!--block-->Run automated tests and analyze the results.</li><li><!--block-->Use and involve AI tools to the testing framework to make the work faster and more efficient.</li><li><!--block-->Suggest improvements for the product and its usability by working in the POD (Product-Oriented Delivery) framework</li><li><!--block-->Work with other testers to help them learn new skills and improve their testing tools.</li></ul><div><!--block--><br></div>",
+   "key_responsibilities_header": "Key Responsibilities",
+   "reporting_to": "",
+   "skills_knowledge_expertise": "<div><!--block--><strong>Essential</strong></div><ul><li><!--block-->5+ years experience with scripting automation tests - integration level</li><li><!--block-->3+ years experience with Python</li><li><!--block-->Automation framework design and development experience</li><li><!--block-->Understanding of the testing and development life cycle methodologies</li><li><!--block-->Knowledge of Rest API testing and SQL</li><li><!--block-->Knowledge of AWS services</li><li><!--block-->Good Git usage experience</li></ul><div><!--block--><br></div><div><!--block--><strong>Desired</strong></div><ul><li><!--block-->Experience with Selenium/Playwright</li><li><!--block-->AI experience&nbsp;</li><li><!--b",
+   "skills_knowledge_expertise_header": "Skills, Knowledge and Expertise",
+   "title": "Senior Automation Test Engineer",
+   "url": "https://tradingtechnologies.pinpointhq.com/en/postings/e9058e72-7981-4650-b4d0-7191cdea7bf6",
+   "path": "/en/postings/e9058e72-7981-4650-b4d0-7191cdea7bf6",
+   "workplace_type": "hybrid",
+   "workplace_type_text": "Hybrid",
+   "job": {
+    "id": "490914",
+    "requisition_id": "PIN-20230364",
+    "department": {
+     "id": "13462",
+     "name": "Engineering"
+    },
+    "division": null,
+    "structure_custom_group_one": null
+   },
+   "location": {
+    "id": "54229",
+    "city": "Prague",
+    "name": "Prague",
+    "postal_code": "11000",
+    "province": "Praha 1",
+    "street_address": "Klimentsk\u00e1 1216/46, Nov\u00e9 M\u011bsto"
+   }
+  },
+  {
+   "id": "482383",
+   "benefits": "<div><!--block--><em><br>We offer a comprehensive benefits package designed to support your well-being, growth, and work-life balance.<br></em><br></div><ul><li><!--block--><strong>Health &amp; Financial Security:</strong><ul><li><!--block-->Pension contributions</li></ul></li><li><!--block--><strong>Time Off &amp; Flexibility:</strong><ul><li><!--block-->Enjoy the best of both worlds: the energy and collaboration of in-person work, combined with the convenience and focus of remote days. This is a hybrid position requiring three days of in-office collaboration per week, with the flexibility to work remotely for the remaining two days. Our hybrid model is designed to balance individual flexib",
+   "benefits_header": "Benefits",
+   "compensation": "K\u010d1,068,412 - K\u010d1,282,076 / year",
+   "compensation_minimum": 1068412.0,
+   "compensation_maximum": 1282076.0,
+   "compensation_currency": "CZK",
+   "compensation_frequency": "year",
+   "compensation_visible": true,
+   "deadline_at": null,
+   "description": "<div><!--block-->We are currently seeking a self-motivated, creative, and talented Senior Automation Test Engineer to enhance the quality of our trading applications through automated integration testing. In this role, you will primarily focus on creating contract tests between components using the Pact framework. Additionally, leveraging <strong>AI</strong> will be a core part of your daily workflow as we continue to drive our 'shift-left' initiatives.</div>",
+   "employment_type": "permanent_full_time",
+   "employment_type_text": "Permanent - Full Time",
+   "key_responsibilities": "<ul><li><!--block-->Build, maintain and execute contract tests for integration tests. (pact.io)</li><li><!--block-->Run automated tests and analyze the results.</li><li><!--block-->Use and involve AI tools to the testing framework to make the work faster and more efficient.</li><li><!--block-->Suggest improvements for the product and its usability by working in the POD (Product-Oriented Delivery) framework</li><li><!--block-->Work with other testers to help them learn new skills and improve their testing tools.</li></ul><div><!--block--><br></div>",
+   "key_responsibilities_header": "Key Responsibilities",
+   "reporting_to": "",
+   "skills_knowledge_expertise": "<div><!--block--><strong>Essential</strong></div><ul><li><!--block-->5+ years experience with scripting automation tests - integration level</li><li><!--block-->3+ years experience with Python</li><li><!--block-->Automation framework design and development experience</li><li><!--block-->Understanding of the testing and development life cycle methodologies</li><li><!--block-->Knowledge of Rest API testing and SQL</li><li><!--block-->Knowledge of AWS services</li><li><!--block-->Good Git usage experience</li></ul><div><!--block--><br></div><div><!--block--><strong>Desired</strong></div><ul><li><!--block-->Experience with Selenium/Playwright</li><li><!--block-->AI experience&nbsp;</li><li><!--b",
+   "skills_knowledge_expertise_header": "Skills, Knowledge and Expertise",
+   "title": "Senior Automation Test Engineer",
+   "url": "https://tradingtechnologies.pinpointhq.com/en/postings/e9058e72-7981-4650-b4d0-7191cdea7bf6",
+   "path": "/en/postings/e9058e72-7981-4650-b4d0-7191cdea7bf6",
+   "workplace_type": "hybrid",
+   "workplace_type_text": "Hybrid",
+   "job": {
+    "id": "490914",
+    "requisition_id": "PIN-20230364",
+    "department": {
+     "id": "13462",
+     "name": "Engineering"
+    },
+    "division": null,
+    "structure_custom_group_one": null
+   },
+   "location": {
+    "id": "54229",
+    "city": "Prague",
+    "name": "Prague",
+    "postal_code": "11000",
+    "province": "Praha 1",
+    "street_address": "Klimentsk\u00e1 1216/46, Nov\u00e9 M\u011bsto"
+   }
+  }
+ ]
+}

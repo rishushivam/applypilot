@@ -43,9 +43,9 @@ cookie is always `HttpOnly` and `SameSite=Strict`.
   ticked "this really sends it" box. The web app cannot change `dry_run` or the caps.
 
 ## Pages
-`/` dashboard (review queue, attention list, worker and queue status, spend, last discovery) · `/links` add a link ·
+`/` dashboard (review queue, attention list, worker and queue status, spend, last discovery) · `/discovery` preferences, companies and run health (see [discovery.md](discovery.md)) · `/jobs` scored jobs with filters and the reason for each match · `/links` add a link ·
 `/jobs`, `/jobs/<id>` · `/review/<id>` field table with source and flag, screenshots, answer a field, Approve (disabled
-while a required field is red), Un-approve, Skip, Dry run / Send · `/manual` retry or skip what needs you ·
+while a required field is red), Un-approve, Skip, Dry run / Send · `/manual` retry or skip what needs you, or say whether an unconfirmed submit ("submitted_unconfirmed", also those recorded by the browser extension) was sent ·
 `/settings` (read-only config, pause) · `/costs` · `/healthz` (no login: worker heartbeat age only).
 
 ## The worker and the queue

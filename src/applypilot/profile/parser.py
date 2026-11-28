@@ -228,7 +228,16 @@ def build_draft(
     by_name.update({p.name.lower(): p.id for p in projects})
     skills: list[Skill] = []
     unlinked: list[str] = []
-    for s in parsed.skills:
+    # A skill named in a labelled row ("Languages: Python, SQL") is a skill even when the model left
+    # it out of the flat list. It still has to occur in the resume text, and is linked the same way.
+    declared = list(parsed.skills)
+    seen_names = {s.name.lower() for s in declared}
+    for g in parsed.skill_groups:
+        for name in g.skills:
+            if name.strip() and name.lower() not in seen_names:
+                seen_names.add(name.lower())
+                declared.append(ParsedSkill(name=name))
+    for s in declared:
         check("skill", s.name)
         if not _mentions(source, s.name):  # never accept a skill the resume does not contain
             unlinked.append(s.name)
@@ -272,7 +281,10 @@ def build_draft(
     for g in parsed.skill_groups:
         if keep("skill group", g.label) is None:
             continue
-        names = [n for n in g.skills if n.lower() in known]
+        names: list[str] = []
+        for n in g.skills:
+            if n.lower() in known and n.lower() not in {m.lower() for m in names}:
+                names.append(n)
         for n in g.skills:
             if n.lower() not in known:
                 warnings.append(f"skill group {g.label!r}: {n!r} is not a skill in the profile")

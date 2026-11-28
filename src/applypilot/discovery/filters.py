@@ -48,6 +48,25 @@ def seniority_of(title: str) -> str:
     return "mid"
 
 
+def has_word(text: str, word: str) -> bool:
+    return re.search(rf"(?<![a-z0-9]){re.escape(word.lower())}(?![a-z0-9])", text) is not None
+
+
+def work_modes_of(p: JobPosting) -> set[str] | None:
+    """The work modes a posting is compatible with, or None when it does not say. Boards differ:
+    some say only "remote or not", so "not remote" can still be hybrid or on-site."""
+    loc = p.location.lower()
+    if re.search(r"\bhybrid\b", loc):
+        return {"hybrid"}
+    if p.remote is True or re.search(r"\bremote\b", loc):
+        return {"remote"}
+    if re.search(r"on[- ]?site|in[- ]office", loc):
+        return {"onsite"}
+    if p.remote is False:
+        return {"hybrid", "onsite"}
+    return None
+
+
 def _role_matches(title: str, role: str) -> bool:
     t_tokens, r_tokens = _tokens(title), _tokens(role)
     if not r_tokens:
@@ -77,14 +96,19 @@ def filter_posting(p: JobPosting, c: SearchCriteria, now: datetime) -> FilterRes
     if c.excluded_keywords:
         text = f"{p.title}\n{p.description}".lower()
         for kw in c.excluded_keywords:
-            if re.search(rf"(?<![a-z0-9]){re.escape(kw.lower())}(?![a-z0-9])", text):
+            if has_word(text, kw):
                 reasons.append(f"excluded keyword: {kw}")
 
     if c.excluded_title_keywords:
         title = p.title.lower()
         for kw in c.excluded_title_keywords:
-            if re.search(rf"(?<![a-z0-9]){re.escape(kw.lower())}(?![a-z0-9])", title):
+            if has_word(title, kw):
                 reasons.append(f"excluded title keyword: {kw}")
+
+    if c.include_keywords:
+        text = f"{p.title}\n{p.description}".lower()
+        if not any(has_word(text, kw) for kw in c.include_keywords):
+            reasons.append("mentions none of the wanted keywords")
 
     if c.roles and not any(_role_matches(p.title, r) for r in c.roles):
         reasons.append(f"title does not match target roles: {p.title}")
@@ -102,6 +126,11 @@ def filter_posting(p: JobPosting, c: SearchCriteria, now: datetime) -> FilterRes
             ok = True
         if not ok:
             reasons.append(f"location not wanted: {p.location or 'unknown'}")
+
+    if c.work_modes:
+        modes = work_modes_of(p)
+        if modes is not None and not modes & set(c.work_modes):
+            reasons.append(f"work mode {'/'.join(sorted(modes))} not in {c.work_modes}")
 
     if c.max_posting_age_days is not None:
         posted = _parse_dt(p.posted_at)

@@ -39,3 +39,8 @@ formats, and accuracy/calibration on our own data (`applypilot eval run --backen
 ## Correction (step 1.8): which limit is which
 **255 is the limit for Choice options only.** A Score question takes **2 to 10 levels** (the scorer's rubrics have 4).
 `MAX_OPTIONS = 255` and `MAX_RUBRIC = 10` in `llm/decision.py` enforce both, with tests.
+
+## Cloudflare Clef uses the same slot
+
+Cloudflare's Clef speaks the same contract (yes/no, choice, score). Set `decision.jev` to its URL, model and
+`label`, with `max_questions: 64`. See `docs/cloudflare.md` and `config.cloudflare.example.yaml`.

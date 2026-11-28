@@ -447,8 +447,10 @@ def test_the_ui_can_start_discovery_fill_a_job_and_open_the_company_page(
         assert [t.kind for t in s.query(Task).all()] == ["discover"]
     listing = live.get("/jobs").text
     assert "Platform Engineer" in listing and ">91<" in listing and "Fill this" in listing
-    assert "Zeta" not in live.get("/jobs?q=nomatch").text
-    assert "Zeta" in live.get("/jobs?min=90").text and "Zeta" not in live.get("/jobs?min=95").text
+    # the job title only appears in the table (the company also fills a filter drop-down)
+    assert "Platform Engineer" not in live.get("/jobs?q=nomatch").text
+    assert "Platform Engineer" in live.get("/jobs?min=90").text
+    assert "Platform Engineer" not in live.get("/jobs?min=95").text
     assert post(live, "/jobs/greenhouse:acme:7/apply", csrf).status_code == 303
     with session_scope(env["factory"]) as s:
         kinds = sorted((t.kind, t.job_id) for t in s.query(Task).all())

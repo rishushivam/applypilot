@@ -358,6 +358,24 @@ def test_score_pending_processes_new_jobs_and_isolates_failures(factory) -> None
         ]  # failed job stays new
 
 
+def test_a_job_saved_without_posting_details_is_skipped_over_not_a_crash(factory) -> None:  # type: ignore[no-untyped-def]
+    fake = FakeDecisionClient(responder=responder({"role_fit": 3, "seniority": 3, "skills": 3}))
+    sc = JobScorer(
+        DecisionClient(DecisionConfig(), fake, None), profile(), ScoringConfig(), 70, TODAY
+    )
+    with session_scope(factory) as db:
+        upsert_jobs(
+            db, [posting(id="lever:acme:1", job_id="1"), posting(id="lever:acme:2", job_id="2")]
+        )
+        db.get(Job, "lever:acme:1").meta_json = "{}"  # type: ignore[union-attr]
+        res = score_pending(db, sc)
+        assert res.scored == 1 and res.failed == [
+            "lever:acme:1"
+        ]  # the readable job was still scored
+        assert db.get(Job, "lever:acme:1").state == "new"  # type: ignore[union-attr]
+        assert db.get(Job, "lever:acme:2").state == "shortlisted"  # type: ignore[union-attr]
+
+
 def test_score_pending_stops_when_the_cost_cap_is_hit(factory) -> None:  # type: ignore[no-untyped-def]
     class Capped:
         def before(self, job_id: str | None) -> None:
@@ -544,3 +562,17 @@ def test_score_pending_survives_a_privacy_violation_on_one_job(
         upsert_jobs(db, [posting(id=f"lever:acme:{i}", job_id=str(i)) for i in (1, 2)])
         res = score_pending(db, sc)
         assert res.scored == 1 and len(res.failed) == 1
+
+
+def test_preferred_tech_and_work_mode_reach_the_scorer_only_when_the_user_set_them() -> None:
+    from applypilot.discovery.targets import SearchCriteria
+    from applypilot.scoring.profile_summary import effective_profile
+
+    plain = profile_summary(effective_profile(profile(), SearchCriteria()), TODAY)
+    assert "preferred_tech" not in plain and "preferred_work_modes" not in plain
+    assert plain == profile_summary(profile(), TODAY)  # unchanged for everyone who set nothing
+    asked = SearchCriteria(tech_stack=["Python", "Redis"], work_modes=["remote"])
+    shown = profile_summary(effective_profile(profile(), asked), TODAY)
+    assert shown["preferred_tech"] == ["Python", "Redis"] and shown["preferred_work_modes"] == [
+        "remote"
+    ]

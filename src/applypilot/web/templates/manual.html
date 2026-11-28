@@ -7,8 +7,14 @@
 <div class="field red"><div class="fl">{{ j.company }}: {{ j.title }} <span class="tag red">{{ j.state }}</span></div>
 <div class="fm">{{ why }}</div>
 <p><a href="{{ j.apply_url or j.url }}" rel="noopener noreferrer" target="_blank">Open the posting</a> &middot; <a href="/jobs/{{ j.id }}">History</a></p>
+{% if j.state == 'submitted_unconfirmed' %}
+<p class="fm">The tool could not see a confirmation. Check your email or the company site: did the application go through?</p>
+<form method="post" action="/manual/{{ j.id }}/sent" class="row"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="primary" type="submit">Yes, it was sent</button></form>
+<form method="post" action="/manual/{{ j.id }}/not-sent" class="row"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ghost" type="submit">No, it was not sent</button></form>
+{% else %}
 <form method="post" action="/manual/{{ j.id }}/retry" class="row"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Retry</button></form>
 <form method="post" action="/manual/{{ j.id }}/skip" class="row"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ghost" type="submit">Skip</button></form>
+{% endif %}
 </div>
 {% else %}<p class="empty">Nothing needs you.</p>{% endfor %}
 </div>

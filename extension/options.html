@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>ApplyPilot settings</title>
+<style>
+  body{font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;max-width:480px;margin:48px auto;padding:0 16px;color:#0f172a}
+  h1{font-size:18px;margin:0 0 4px} p{color:#475569;margin:4px 0 16px}
+  label{display:block;font-weight:600;margin:16px 0 4px}
+  input{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}
+  input:focus-visible,button:focus-visible{outline:2px solid #4f46e5;outline-offset:2px}
+  button{margin-top:16px;padding:9px 16px;border:0;border-radius:8px;background:#4f46e5;color:#fff;font:inherit;font-weight:600;cursor:pointer}
+  #msg{margin-top:12px;min-height:1.5em} .ok{color:#047857} .bad{color:#be123c}
+  @media (prefers-color-scheme:dark){body{background:#0f172a;color:#e2e8f0} p{color:#94a3b8} input{background:#111c33;color:#e2e8f0;border-color:#1e293b}}
+</style></head><body>
+<h1>ApplyPilot settings</h1>
+<p>Connects this extension to the ApplyPilot app running on your computer. Nothing here is sent anywhere else.</p>
+<label for="token">Extension token</label>
+<input id="token" type="password" autocomplete="off" placeholder="Output of: uv run applypilot ext-token">
+<button id="save">Save and test</button>
+<div id="msg" role="status" aria-live="polite"></div>
+<script src="options.js"></script>
+</body></html>

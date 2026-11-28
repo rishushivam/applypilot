@@ -99,6 +99,20 @@ def parse_answer(q: Question, raw: Any) -> Answer:
         raise DecisionBackendError(f"malformed Jev answer for {q.id}: {exc!r}") from exc
 
 
+def unwrap(data: Any, label: str) -> Any:
+    """The body of a System One answer. Cloudflare's REST API wraps it as
+    {"result": {...}, "success": true, "errors": []}; a failure there is HTTP 200-with-errors or a
+    non-200 with the same envelope. The message names the error code and text, never a key."""
+    if isinstance(data, dict) and "answers" not in data and ("result" in data or "errors" in data):
+        errors = data.get("errors") or []
+        if data.get("success") is False or (errors and not data.get("result")):
+            first = errors[0] if errors and isinstance(errors[0], dict) else {}
+            detail = f"{first.get('code', '')} {first.get('message', '')}".strip()[:160]
+            raise DecisionBackendError(f"{label} reported an error: {detail or 'no detail'}")
+        return data.get("result")
+    return data
+
+
 class JevDecisionClient:
     name: BackendName = "jev"
 
@@ -115,6 +129,29 @@ class JevDecisionClient:
     def decide(
         self, task: DecisionTask, state: str | Mapping[str, Any], questions: Sequence[Question]
     ) -> BackendResponse:
+        """One request per `max_questions` questions (all of them in one when unset); the answers,
+        usage and cost of the batches are merged."""
+        size = self._cfg.max_questions or max(len(questions), 1)
+        batches = [questions[i : i + size] for i in range(0, len(questions), size)] or [questions]
+        answers: list[Answer] = []
+        usage = Usage(input_tokens=0, output_tokens=0)
+        cost = 0.0
+        model: str | None = self.model
+        for batch in batches:
+            part = self._decide_batch(state, batch)
+            answers += part.answers
+            usage = Usage(
+                input_tokens=usage.input_tokens + part.usage.input_tokens,
+                output_tokens=usage.output_tokens + part.usage.output_tokens,
+            )
+            cost += part.cost_usd
+            model = part.model
+        return BackendResponse(answers=answers, usage=usage, cost_usd=cost, model=model)
+
+    def _decide_batch(
+        self, state: str | Mapping[str, Any], questions: Sequence[Question]
+    ) -> BackendResponse:
+        label = self._cfg.label
         body = build_request(self._cfg.model, state, questions)
         try:
             resp = self._client.post(
@@ -124,23 +161,25 @@ class JevDecisionClient:
                 timeout=self._cfg.timeout_s,
             )
         except httpx.HTTPError as exc:
-            raise DecisionBackendError(f"Jev request failed: {type(exc).__name__}") from exc
+            raise DecisionBackendError(f"{label} request failed: {type(exc).__name__}") from exc
         if resp.status_code != 200:
             hint = (
                 f" (retry-after {resp.headers['retry-after']}s)"
                 if "retry-after" in resp.headers
                 else ""
             )
-            raise DecisionBackendError(f"Jev HTTP {resp.status_code}{hint}")
+            raise DecisionBackendError(f"{label} HTTP {resp.status_code}{hint}")
         try:
-            data = resp.json()
+            data = unwrap(resp.json(), label)
             raw_answers = data["answers"]
+        except DecisionBackendError:
+            raise
         except (ValueError, KeyError, TypeError) as exc:
-            raise DecisionBackendError("Jev response is not the expected JSON") from exc
+            raise DecisionBackendError(f"{label} response is not the expected JSON") from exc
         answers: list[Answer] = []
         for q in questions:
             if q.id not in raw_answers:
-                raise DecisionBackendError(f"Jev response is missing question {q.id}")
+                raise DecisionBackendError(f"{label} response is missing question {q.id}")
             answers.append(parse_answer(q, raw_answers[q.id]))
         usage_raw = data.get("usage") or {}
         usage = Usage(

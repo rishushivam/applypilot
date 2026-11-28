@@ -9,6 +9,7 @@ Rules:
   Leave it empty if the resume does not tie the skill to a specific role or project.
 - Projects: copy a "Stack" / "Tech" line into `stack` exactly as written, and a project link (with its label,
   e.g. "Live") into `link_label` and `link_url`. Education: copy the place (city, country) into `place`.
+- `skills` lists every skill the resume names, including each one inside a labelled row of the skills section.
 - `skill_groups` are the labelled rows of the skills section ("Languages: Python, Go"): copy the label and the
   skill names. `achievements` are the lines of an achievements or awards section, copied as written.
 - Every one of those must be text that is in the resume. Leave a field null or empty rather than guess.

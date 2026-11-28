@@ -131,6 +131,27 @@ class Task(Base):
     finished_at: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
+class BoardStatus(Base):
+    """What the last discovery run did with one board (one row per board, updated in place)."""
+
+    __tablename__ = "board_status"
+    key: Mapped[str] = mapped_column(String, primary_key=True)  # ats:board:region
+    company: Mapped[str] = mapped_column(String, default="")
+    ats: Mapped[str] = mapped_column(String, default="")
+    board: Mapped[str] = mapped_column(String, default="")
+    region: Mapped[str] = mapped_column(String, default="global")
+    last_run_at: Mapped[str | None] = mapped_column(String, nullable=True)
+    last_ok_at: Mapped[str | None] = mapped_column(String, nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    fetched: Mapped[int] = mapped_column(Integer, default=0)  # postings the board listed
+    new_jobs: Mapped[int] = mapped_column(Integer, default=0)
+    filtered_out: Mapped[int] = mapped_column(Integer, default=0)
+    duplicates: Mapped[int] = mapped_column(Integer, default=0)
+    closed: Mapped[int] = mapped_column(Integer, default=0)
+    failures: Mapped[int] = mapped_column(Integer, default=0)  # runs in a row that failed
+    duration_ms: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class Outcome(Base):
     __tablename__ = "outcomes"
     rowid: Mapped[int] = mapped_column(Integer, primary_key=True)

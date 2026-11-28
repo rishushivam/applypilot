@@ -103,11 +103,17 @@ def finish(
 
 def recover_interrupted(session: Session) -> list[int]:
     """At startup: tasks left `running` by a process that died are failed, never re-run (a submit
-    may have clicked). The job itself is parked by the state reconcile."""
+    may have clicked). The exception is discovery, which is safe to repeat and is queued again.
+    The job itself is parked by the state reconcile."""
     ids: list[int] = []
     for task in session.scalars(select(Task).where(Task.state == "running")):
-        task.state, task.finished_at = "failed", utcnow_iso()
-        task.error = "interrupted: the worker stopped while this was running"
+        if task.kind == "discover" and task.attempts < MAX_ATTEMPTS["discover"]:
+            # fetching and scoring only add what is missing, so running it again is safe
+            task.state, task.run_after = "pending", utcnow_iso()
+            task.error = "interrupted by a restart: it will run again"
+        else:
+            task.state, task.finished_at = "failed", utcnow_iso()
+            task.error = "interrupted: the worker stopped while this was running"
         ids.append(task.id)
     session.commit()
     return ids

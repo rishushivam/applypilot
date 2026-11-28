@@ -1,0 +1,193 @@
+{
+ "offset": 0,
+ "limit": 3,
+ "totalFound": 3,
+ "content": [
+  {
+   "id": "744000158457129",
+   "name": "Lead Associate  - Admin",
+   "uuid": "1ba2a8eb-df80-4a57-a922-71025672b7ab",
+   "jobAdId": "d7a78fa7-66b2-427b-b0e9-4e8138fed12a",
+   "defaultJobAd": true,
+   "refNumber": "REF112589C_2026286898",
+   "company": {
+    "identifier": "WNSGlobalServices144",
+    "name": "WNS Global Services"
+   },
+   "releasedDate": "2026-10-29T08:22:26.285Z",
+   "location": {
+    "city": "Cape Town",
+    "region": "NA",
+    "country": "za",
+    "address": "REDACTED",
+    "postalCode": "7735",
+    "remote": false,
+    "hybrid": false,
+    "fullLocation": "Cape Town, NA, South Africa"
+   },
+   "industry": {
+    "id": "outsourcing_offshoring",
+    "label": "Outsourcing/Offshoring"
+   },
+   "department": {},
+   "function": {
+    "id": "administrative",
+    "label": "Administrative"
+   },
+   "typeOfEmployment": {
+    "id": "permanent",
+    "label": "Full-time"
+   },
+   "experienceLevel": {
+    "id": "entry_level",
+    "label": "Entry Level"
+   },
+   "customField": [
+    {
+     "fieldId": "COUNTRY",
+     "fieldLabel": "Country/Region",
+     "valueId": "za",
+     "valueLabel": "South Africa"
+    },
+    {
+     "fieldId": "63fe28ee10d13f455a94ca13",
+     "fieldLabel": "Brands",
+     "valueId": "default",
+     "valueLabel": "WNS Global Services"
+    }
+   ],
+   "visibility": "PUBLIC",
+   "ref": "https://api.smartrecruiters.com/v1/companies/WNSGlobalServices144/postings/744000158457129",
+   "language": {
+    "code": "en",
+    "label": "English",
+    "labelNative": "English (US)"
+   }
+  },
+  {
+   "id": "744000158449651",
+   "name": "PUN - REF116044T_2026294687 - General Ledger - Lead Associate",
+   "uuid": "0a9825bf-9b2e-43d3-afc8-dac60a1ff05d",
+   "jobAdId": "11f5af42-32fd-4f71-85a1-301715cd9939",
+   "defaultJobAd": true,
+   "refNumber": "REF116044T_2026294687",
+   "company": {
+    "identifier": "WNSGlobalServices144",
+    "name": "WNS Global Services"
+   },
+   "releasedDate": "2026-10-29T07:27:08.860Z",
+   "location": {
+    "city": "Pune",
+    "region": "MH",
+    "country": "in",
+    "address": "REDACTED",
+    "postalCode": "411014",
+    "remote": false,
+    "hybrid": false,
+    "fullLocation": "Pune, MH, India"
+   },
+   "industry": {
+    "id": "outsourcing_offshoring",
+    "label": "Outsourcing/Offshoring"
+   },
+   "department": {},
+   "function": {
+    "id": "accounting_auditing",
+    "label": "Accounting/Auditing"
+   },
+   "typeOfEmployment": {
+    "id": "permanent",
+    "label": "Full-time"
+   },
+   "experienceLevel": {
+    "id": "entry_level",
+    "label": "Entry Level"
+   },
+   "customField": [
+    {
+     "fieldId": "COUNTRY",
+     "fieldLabel": "Country/Region",
+     "valueId": "in",
+     "valueLabel": "India"
+    },
+    {
+     "fieldId": "63fe28ee10d13f455a94ca13",
+     "fieldLabel": "Brands",
+     "valueId": "default",
+     "valueLabel": "WNS Global Services"
+    }
+   ],
+   "visibility": "PUBLIC",
+   "ref": "https://api.smartrecruiters.com/v1/companies/WNSGlobalServices144/postings/744000158449651",
+   "creator": {
+    "name": "Vipan Deep Chowdhury"
+   },
+   "language": {
+    "code": "en",
+    "label": "English",
+    "labelNative": "English (US)"
+   }
+  },
+  {
+   "id": "744000158358898",
+   "name": "Assistant Manager - Transactional Quality - Pune - Magarpatta - SEZ - REF113749L_2026289324",
+   "uuid": "52740c3f-2286-4bc2-b8ab-02a79eea3381",
+   "jobAdId": "9e1235a2-c794-4de2-a8af-3f091c711250",
+   "defaultJobAd": true,
+   "refNumber": "REF113749L_2026289324",
+   "company": {
+    "identifier": "WNSGlobalServices144",
+    "name": "WNS Global Services"
+   },
+   "releasedDate": "2026-10-28T17:54:16.849Z",
+   "location": {
+    "city": "Pune",
+    "region": "MH",
+    "country": "in",
+    "address": "REDACTED",
+    "postalCode": "411013",
+    "remote": false,
+    "hybrid": false,
+    "fullLocation": "Pune, MH, India"
+   },
+   "industry": {
+    "id": "outsourcing_offshoring",
+    "label": "Outsourcing/Offshoring"
+   },
+   "department": {},
+   "function": {
+    "id": "quality_assurance",
+    "label": "Quality Assurance"
+   },
+   "typeOfEmployment": {
+    "id": "permanent",
+    "label": "Full-time"
+   },
+   "experienceLevel": {
+    "id": "mid_senior_level",
+    "label": "Mid-Senior Level"
+   },
+   "customField": [
+    {
+     "fieldId": "COUNTRY",
+     "fieldLabel": "Country/Region",
+     "valueId": "in",
+     "valueLabel": "India"
+    },
+    {
+     "fieldId": "63fe28ee10d13f455a94ca13",
+     "fieldLabel": "Brands",
+     "valueId": "default",
+     "valueLabel": "WNS Global Services"
+    }
+   ],
+   "visibility": "PUBLIC",
+   "ref": "https://api.smartrecruiters.com/v1/companies/WNSGlobalServices144/postings/744000158358898",
+   "language": {
+    "code": "en",
+    "label": "English",
+    "labelNative": "English (US)"
+   }
+  }
+ ]
+}

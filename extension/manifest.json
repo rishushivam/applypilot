@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "ApplyPilot Filler",
+  "version": "0.3.0",
+  "description": "Fills job application forms from your own ApplyPilot profile, only on pages you approve. Never submits.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:8787/*",
+    "http://localhost:8787/*",
+    "https://boards.greenhouse.io/*",
+    "https://job-boards.greenhouse.io/*",
+    "https://jobs.lever.co/*",
+    "https://jobs.ashbyhq.com/*",
+    "https://*.myworkdayjobs.com/*",
+    "https://*.smartrecruiters.com/*",
+    "https://apply.workable.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "ApplyPilot: fill this page"
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "minimum_chrome_version": "110",
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  }
+}

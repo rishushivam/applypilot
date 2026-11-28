@@ -404,8 +404,42 @@ def test_registry_detects_by_url_and_builds_by_name() -> None:
     with pytest.raises(UnsupportedUrl):
         detect_adapter("https://example.com/careers/1")
     with pytest.raises(AdapterError):
-        adapter_for("workday")
+        adapter_for("taleo")  # a platform we do not read
     assert adapter_for("ashby").ats == "ashby"
+
+
+JOB_LINKS = {
+    "workable": "https://apply.workable.com/huggingface/j/DB4D7C0EC8/",
+    "smartrecruiters": "https://jobs.smartrecruiters.com/WNSGlobalServices144/744000158449651-lead",
+    "recruitee": "https://bunq.recruitee.com/o/support-experience-lead",
+    "breezy": "https://atlasprimary.breezy.hr/p/da464d516375-account-manager",
+    "pinpoint": "https://tradingtechnologies.pinpointhq.com/en/postings/23c7e89d-d51f-4b19-a173-b5264615b433",
+    "bamboohr": "https://turium.bamboohr.com/careers/220",
+    "teamtailor": "https://pharmanovia.teamtailor.com/jobs/8631118-senior-manager-mdm",
+    "freshteam": "https://remotestar-team.freshteam.com/jobs/R_3d9D_PtSW1/agentic-ai-engineer",
+    "manatal": "https://www.careers-page.com/aqilea/job/W396XVWW",
+    "rippling": "https://ats.rippling.com/rippling/jobs/ef0b7266-678c-4a23-a439-1a5e7362b604",
+    "workday": "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite/job/Israel-Yokneam/Role_JR2021981",
+    "oracle": "https://hcbt.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/job/272679",
+    "zohorecruit": "https://thanal.zohorecruit.in/jobs/Careers/123307000011885135",
+    "jobvite": "https://jobs.jobvite.com/genpactexperience/job/oMfFAfw0",
+    "trakstar": "https://1lattice.hire.trakstar.com/jobs/fk0zl8p",
+}
+
+
+@pytest.mark.parametrize(("ats", "url"), list(JOB_LINKS.items()))
+def test_every_added_platform_is_recognised_from_a_pasted_job_link(ats: str, url: str) -> None:
+    adapter, ref = detect_adapter(url)
+    assert adapter.ats == ats and ref.ats == ats and ref.board and ref.job_id
+
+
+def test_only_the_three_form_fillers_are_marked_fillable() -> None:
+    from applypilot.discovery.registry import ADAPTERS, FILLABLE
+
+    assert set(FILLABLE) == {"greenhouse", "lever", "ashby"} and set(FILLABLE) <= set(ADAPTERS)
+    for ats in set(ADAPTERS) - set(FILLABLE):
+        ref = JobRef(ats=ats, board="x", job_id="1")
+        assert adapter_for(ats).get_form_schema(ref).readable is False
 
 
 def test_job_id_and_content_hash_are_stable_and_change_with_content() -> None:

@@ -1,35 +1,61 @@
 {% extends "base.html" %}
 {% block title %}Jobs{% endblock %}
 {% block body %}
-<div class="card"><h1>Jobs{% if state %}: {{ state }}{% endif %}</h1>
+<div class="card"><h1>Jobs</h1>
+<div class="chips" role="navigation" aria-label="Job lists">
+  {% for key, v in views.items() %}<a href="/jobs?view={{ key }}" {% if not f.state and f.view == key %}class="on" aria-current="page"{% endif %}>{{ v[0] }} <b>{{ page.counts[key] }}</b></a>{% endfor %}
+</div>
 <form method="get" action="/jobs" class="filters">
-  <select name="state"><option value="">All states</option>{% for s in states %}<option{% if s == state %} selected{% endif %}>{{ s }}</option>{% endfor %}</select>
-  <input type="text" name="q" value="{{ q }}" placeholder="Company or title">
-  <input type="number" name="min" value="{{ min_score }}" placeholder="Min score" min="0" max="100">
-  <button type="submit">Filter</button>
+  <input type="hidden" name="view" value="{{ f.view }}">
+  <select name="state" aria-label="State"><option value="">Any state</option>{% for s in states %}<option{% if s == f.state %} selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+  <input type="text" name="q" value="{{ f.text }}" placeholder="Company or title" aria-label="Search">
+  <select name="company" aria-label="Company"><option value="">All companies</option>{% for c in page.companies %}<option{% if c == f.company %} selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+  <select name="source" aria-label="Source"><option value="">All sources</option>{% for c in page.sources %}<option{% if c == f.source %} selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+  <input type="number" name="min" value="{{ f.min_score or '' }}" placeholder="Min score" min="0" max="100" aria-label="Minimum score">
+  <select name="sort" aria-label="Sort">{% for k, label in sorts.items() %}<option value="{{ k }}"{% if k == f.sort %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <button type="submit">Apply</button>
+  {% if f.state or f.text or f.company or f.source or f.min_score or f.sort != 'score' %}<a href="/jobs?view={{ f.view }}">Clear</a>{% endif %}
 </form>
-<p class="muted">{{ rows|length }} job(s), best score first. <b>Fill this</b> tailors your resume and fills the form. Nothing is sent.</p>
+{% if page.total %}<p class="muted">{{ page.total }} job{{ '' if page.total == 1 else 's' }}{% if page.pages > 1 %}, page {{ page.page }} of {{ page.pages }}{% endif %}. The same role in several places is shown once. <b>Fill this</b> tailors your resume and fills the form (Greenhouse, Lever and Ashby jobs); the others open on the company page. Nothing is sent.</p>{% endif %}
 <table>
-<thead><tr><th>Score</th><th>Company</th><th>Role</th><th>Where</th><th>State</th><th></th></tr></thead>
+<thead><tr><th>Score</th><th>Job</th><th>Where</th><th>Found</th><th></th></tr></thead>
 <tbody>
-{% for r in rows %}{% set j = r.job %}
+{% for r, why in items %}{% set j = r.job %}
 <tr>
   <td>{% if r.score is not none %}<span class="score{% if r.score >= 80 %} hi{% endif %}">{{ r.score }}</span>{% else %}<span class="muted">-</span>{% endif %}</td>
-  <td><b>{{ j.company }}</b></td>
-  <td><a href="/jobs/{{ j.id }}">{{ j.title }}</a></td>
-  <td><small class="muted">{{ j.location }}</small></td>
-  <td><span class="tag">{{ j.state }}</span></td>
-  <td>
-    {% if j.state in ('scored', 'shortlisted', 'tailored') %}
-    <form method="post" action="/jobs/{{ j.id }}/apply"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="primary" type="submit">Fill this</button></form>
+  <td><b>{{ j.company }}</b> <a href="/jobs/{{ j.id }}">{{ j.title }}</a>
+    {% if j.state != 'scored' %}<span class="tag">{{ j.state }}</span>{% endif %}
+    <div class="why">
+      {% if r.skip_reason %}<span class="muted">Skipped: {{ r.skip_reason }}</span>
+      {% elif why %}{% if why.headline_match %}<span class="ok-t">&#10003;</span> {{ why.headline_match }}{% endif %}{% if why.headline_mismatch %} <span class="warn">! {{ why.headline_mismatch }}</span>{% endif %}{% endif %}
+    </div></td>
+  <td><small>{{ j.location or 'not stated' }}</small>{% if r.other_locations %}<div class="why">+{{ r.other_locations|length }} more: {{ r.other_locations[:3]|join(', ') }}{% if r.other_locations|length > 3 %}, ...{% endif %}</div>{% endif %}</td>
+  <td><small class="muted">{{ j.ats }}<br>{{ j.fetched_at|ago }}</small></td>
+  <td class="acts">
+    {% if j.state in ('scored', 'shortlisted', 'tailored') and j.ats in fillable %}
+    <form method="post" action="/jobs/{{ j.id }}/apply" class="row"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="primary" type="submit">Fill this</button></form>
+    {% elif j.state in ('scored', 'shortlisted', 'tailored') %}
+    <a class="row primary-link" href="{{ j.apply_url or j.url }}" target="_blank" rel="noopener noreferrer" title="No automatic form filler for {{ j.ats }}: apply on the company page (the browser extension can help)">Open and apply</a>
     {% elif j.state in ('awaiting_review', 'approved') %}<a href="/review/{{ j.id }}">Review</a>
     {% elif j.state == 'skipped' %}
-    <form method="post" action="/jobs/{{ j.id }}/unskip"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Unskip</button></form>
+    <form method="post" action="/jobs/{{ j.id }}/unskip" class="row"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Unskip</button></form>
     {% endif %}
+    {% if j.apply_url or j.url %}<a class="row" href="{{ j.apply_url or j.url }}" target="_blank" rel="noopener noreferrer">Posting</a>{% endif %}
   </td>
 </tr>
-{% else %}<tr><td colspan="6" class="empty">No jobs match.</td></tr>{% endfor %}
+{% else %}<tr><td colspan="5" class="empty">
+  {% if page.counts['all'] == 0 %}No jobs yet. <a href="/discovery">Set your preferences and companies, then find jobs</a>.
+  {% elif f.state or f.text or f.company or f.source or f.min_score %}No jobs match these filters. <a href="/jobs?view={{ f.view }}">Clear them</a>.
+  {% elif f.view == 'matches' and page.counts['pending'] %}No scored matches yet. {{ page.counts['pending'] }} job{{ '' if page.counts['pending'] == 1 else 's' }} {{ 'is' if page.counts['pending'] == 1 else 'are' }} waiting to be scored: <a href="/jobs?view=pending">see them</a>.
+  {% else %}Nothing in this list. <a href="/discovery">Find more jobs</a>.{% endif %}
+</td></tr>{% endfor %}
 </tbody>
 </table>
+{% if page.pages > 1 %}<nav class="pager" aria-label="Pages">
+  {% set qs = 'view=' ~ f.view ~ '&state=' ~ f.state ~ '&q=' ~ (f.text|urlencode) ~ '&company=' ~ (f.company|urlencode) ~ '&source=' ~ f.source ~ '&min=' ~ (f.min_score or '') ~ '&sort=' ~ f.sort %}
+  {% if page.page > 1 %}<a href="/jobs?{{ qs }}&page={{ page.page - 1 }}">&larr; Previous</a>{% endif %}
+  <span class="muted">Page {{ page.page }} of {{ page.pages }}</span>
+  {% if page.page < page.pages %}<a href="/jobs?{{ qs }}&page={{ page.page + 1 }}">Next &rarr;</a>{% endif %}
+</nav>{% endif %}
 </div>
 {% endblock %}

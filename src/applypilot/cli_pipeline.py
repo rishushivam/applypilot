@@ -7,7 +7,7 @@ import json
 from collections import Counter
 from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import typer
 
@@ -21,8 +21,8 @@ from applypilot.core.models import Job
 from applypilot.discovery.base import JobPosting
 from applypilot.discovery.dedupe import posting_from_job, refilter_new
 from applypilot.discovery.filters import filter_posting
-from applypilot.discovery.pipeline import run_discovery
-from applypilot.discovery.targets import SearchCriteria, Targets, load_targets
+from applypilot.discovery.pipeline import matches_only, run_discovery
+from applypilot.discovery.targets import SearchCriteria, Targets, TargetsError, load_targets
 from applypilot.evals.cache import ScoreCache, make_key
 from applypilot.evals.labels import (
     CSV_FIELDS,
@@ -74,6 +74,9 @@ def _targets(loaded: LoadedConfig, required: bool = True) -> Targets:
             typer.echo(f"{exc}\n{where(loaded)}", err=True)
             raise typer.Exit(1) from exc
         return Targets()
+    except TargetsError as exc:  # the file exists but is unusable: say what to fix, no traceback
+        typer.echo(f"{path} cannot be used: {exc}", err=True)
+        raise typer.Exit(1) from exc
 
 
 def _profile(loaded: LoadedConfig, session_factory_: object, use_draft: bool) -> Profile:
@@ -145,12 +148,22 @@ def _make_scorer(
     return JobScorer(decisions, effective, cfg.scoring, cfg.score_threshold)
 
 
-def discover(config: Path = ConfigOpt, data_dir: Path | None = DataDirOpt) -> None:
-    """Fetch every target board, dedupe by job id and apply the rule filter."""
+def discover(
+    only: list[str] = typer.Option(
+        [], "--only", help="Only this board: its company name or ats:board:region (repeatable)"
+    ),
+    config: Path = ConfigOpt,
+    data_dir: Path | None = DataDirOpt,
+) -> None:
+    """Fetch every enabled target board, dedupe by job id and apply the rule filter."""
     loaded = load(config, data_dir)
     targets = _targets(loaded)
+    if only and not any(matches_only(c, only) and c.enabled for c in targets.companies):
+        typer.echo(f"No enabled company matches {', '.join(only)}.", err=True)
+        raise typer.Exit(1)
     with session_scope(session_factory(loaded)) as s:
-        report = run_discovery(s, targets)
+        scope: dict[str, Any] = {"only": only} if only else {}  # default call shape unchanged
+        report = run_discovery(s, targets, **scope)
     for b in report.boards:
         status = f"ERROR {b.error}" if b.error else (
             f"{b.fetched} fetched, {b.new} new, {b.changed} changed, "
@@ -158,7 +171,8 @@ def discover(config: Path = ConfigOpt, data_dir: Path | None = DataDirOpt) -> No
         )  # fmt: skip
         typer.echo(f"  {b.company:20} {b.ats:10} {status}")
     typer.echo(
-        f"New jobs: {report.new}, filtered out: {report.filtered_out}, closed: {report.closed}"
+        f"New jobs: {report.new}, filtered out: {report.filtered_out}, "
+        f"repeats skipped: {report.duplicates}, closed: {report.closed}"
     )
     typer.echo(f"Board errors: {len(report.errors)}")
 
@@ -240,12 +254,15 @@ def shortlist(
 def daily(
     limit: int = typer.Option(None, help="Score at most this many new jobs"),
     use_draft: bool = typer.Option(False, "--use-draft"),
+    only: list[str] = typer.Option(
+        [], "--only", help="Only this board: its company name or ats:board:region (repeatable)"
+    ),
     config: Path = ConfigOpt,
     data_dir: Path | None = DataDirOpt,
 ) -> None:
     """discover, then score, then print the shortlist."""
     loaded = load(config, data_dir)
-    discover(config, data_dir)
+    discover(only, config, data_dir)
     _score(loaded, limit, use_draft, None)
     _shortlist(loaded, datetime.now(UTC).date(), None, True)
 

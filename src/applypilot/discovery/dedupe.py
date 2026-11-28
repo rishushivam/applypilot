@@ -24,6 +24,7 @@ class UpsertResult(BaseModel):
 class IngestResult(BaseModel):
     upsert: UpsertResult
     dropped: dict[str, list[str]] = {}
+    duplicates: dict[str, str] = {}  # job id -> the identical copy it repeats
 
 
 def _meta(p: JobPosting) -> str:
@@ -80,8 +81,10 @@ def ingest(
     now = now or datetime.now(UTC)
     up = upsert_jobs(session, postings)
     dropped: dict[str, list[str]] = {}
-    # new jobs, and changed jobs that nobody has scored yet, get (re)filtered
-    for job_id in [*up.new, *up.changed]:
+    duplicates: dict[str, str] = {}
+    # new jobs, and changed jobs that nobody has scored yet, get (re)filtered. Highest id first, so
+    # of two identical new copies the lowest id is the one that stays.
+    for job_id in sorted({*up.new, *up.changed}, reverse=True):
         job = session.get(Job, job_id)
         if job is None or job.state != JobState.NEW.value:
             continue
@@ -89,7 +92,33 @@ def ingest(
         if not res.keep:
             dropped[job_id] = res.reasons
             transition(session, job_id, JobState.SKIPPED, "system", note="; ".join(res.reasons))
-    return IngestResult(upsert=up, dropped=dropped)
+            continue
+        twin = live_twin(session, job)
+        if twin is not None:  # the same posting under another id: scoring it twice is waste
+            duplicates[job_id] = twin
+            transition(session, job_id, JobState.SKIPPED, "system", note=f"duplicate of {twin}")
+    return IngestResult(upsert=up, dropped=dropped, duplicates=duplicates)
+
+
+def live_twin(session: Session, job: Job) -> str | None:
+    """Another job with the same company, title, location and content that is still in play.
+
+    Postings that differ in location are NOT twins here (a role open in two cities is two choices);
+    the jobs page groups those instead."""
+    if not job.content_hash:
+        return None
+    return session.scalars(
+        select(Job.id)
+        .where(
+            Job.id != job.id,
+            Job.company == job.company,
+            Job.title == job.title,
+            Job.location == job.location,
+            Job.content_hash == job.content_hash,
+            Job.state != JobState.SKIPPED.value,
+        )
+        .order_by(Job.id)
+    ).first()
 
 
 def close_missing(session: Session, ats: str, board: str, seen_ids: set[str]) -> list[str]:
@@ -120,7 +149,11 @@ def refilter_new(
     now = now or datetime.now(UTC)
     dropped: dict[str, list[str]] = {}
     for job in session.scalars(select(Job).where(Job.state == JobState.NEW.value)).all():
-        res = filter_posting(posting_from_job(job), criteria, now)
+        try:
+            posting = posting_from_job(job)
+        except ValueError:  # saved without posting details (an old row): leave it alone
+            continue
+        res = filter_posting(posting, criteria, now)
         if not res.keep:
             note = "refilter: " + "; ".join(res.reasons)
             transition(session, job.id, JobState.SKIPPED, "system", note=note)

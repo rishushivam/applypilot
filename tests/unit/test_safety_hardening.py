@@ -240,12 +240,59 @@ def test_allowed_hosts_none_allows_any_public_host_but_still_blocks_private() ->
 
 
 def test_default_allowed_hosts_are_exactly_the_ats_api_hosts() -> None:
+    """Widened on purpose when the extra ATS adapters were added: still an explicit list."""
     assert {
         "boards-api.greenhouse.io",
         "api.lever.co",
         "api.eu.lever.co",
         "api.ashbyhq.com",
+        "api.smartrecruiters.com",
+        "apply.workable.com",
+        "www.careers-page.com",
+        "api.rippling.com",
+        "jobs.jobvite.com",
     } == ATS_API_HOSTS
+
+
+def test_company_subdomain_hosts_match_only_on_a_dot_boundary() -> None:
+    h = Http(sleep=lambda _s: None, resolver=PUBLIC)
+    for ok in (
+        "https://acme.recruitee.com/api/offers/",
+        "https://acme.breezy.hr/json",
+        "https://nvidia.wd5.myworkdayjobs.com/wday/cxs/nvidia/x/jobs",
+        "https://hcbt.fa.em2.oraclecloud.com/hcmRestApi/x",
+        "https://thanal.zohorecruit.in/jobs/Careers",
+    ):
+        h.check_url(ok)
+    for bad in (
+        "https://evilrecruitee.com/api/offers/",
+        "https://recruitee.com/api/offers/",
+        "https://acme.recruitee.com.evil.net/x",
+        "https://breezy.hr.evil.net/json",
+        "https://example.org/x",
+    ):
+        with pytest.raises(AdapterError, match="not an allowed host"):
+            h.check_url(bad)
+
+
+@respx.mock
+def test_post_json_sends_the_body_and_never_follows_a_redirect() -> None:
+    url = "https://apply.workable.com/api/v3/accounts/acme/jobs"
+    route = respx.post(url).mock(return_value=httpx.Response(200, json={"results": []}))
+    h = Http(sleep=lambda _s: None, resolver=PUBLIC)
+    assert h.post_json(url, {"query": ""}) == {"results": []}
+    assert route.calls[0].request.read() == b'{"query":""}'
+    respx.post(url).mock(return_value=httpx.Response(302, headers={"location": "https://x.org/"}))
+    with pytest.raises(AdapterError, match="not followed"):
+        h.post_json(url, {"query": ""})
+
+
+@respx.mock
+def test_get_text_returns_the_body_and_retries_like_get_json() -> None:
+    url = "https://acme.teamtailor.com/jobs.rss"
+    respx.get(url).mock(side_effect=[httpx.Response(503), httpx.Response(200, text="<rss/>")])
+    h = Http(retries=1, sleep=lambda _s: None, resolver=PUBLIC)
+    assert h.get_text(url) == "<rss/>"
 
 
 @respx.mock

@@ -23,7 +23,7 @@ from applypilot.llm.privacy import find_protected
 from applypilot.llm.types import Message
 from applypilot.profile.schema import Profile
 from applypilot.scoring.scorer import job_state, sanitize_posting
-from applypilot.tailor.facts import llm_visible_facts
+from applypilot.tailor.facts import llm_visible_facts, relevant_facts
 from applypilot.tailor.provenance import check_text
 
 MAX_CHARS = 1500
@@ -74,7 +74,12 @@ class LlmEssayDrafter:
         it travels inside the untrusted block and cannot add facts: every claim is still checked
         against the profile."""
         safe, _flagged = sanitize_posting(posting)
-        facts = llm_visible_facts(profile, today)
+        # only what matters for THIS question and job: fewer tokens, nothing irrelevant to stretch
+        facts = relevant_facts(
+            llm_visible_facts(profile, today),
+            f"{question} {instruction} {posting.title}",
+            posting.description[:3000],
+        )
         system = load_prompt("essay_draft")
         user = (
             f"<facts>\n{json.dumps(facts, ensure_ascii=False, indent=1)}\n</facts>\n\n"
@@ -110,6 +115,12 @@ class LlmEssayDrafter:
                 continue
             cost += res.cost_usd
             text = res.parsed.answer.strip()
+            if not text and not res.parsed.source_ids:  # nothing relevant: believe it
+                return EssayResult(
+                    text=None,
+                    reason="nothing in your profile is relevant here: write this one yourself",
+                    cost_usd=cost,
+                )
             problems: list[str] = []
             if not text:
                 problems.append("empty answer")

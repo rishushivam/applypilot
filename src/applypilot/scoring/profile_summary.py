@@ -50,7 +50,7 @@ def profile_summary(profile: Profile, today: date) -> dict[str, Any]:
         }
         for e in profile.experiences
     ]
-    return {
+    summary: dict[str, Any] = {
         "target_roles": profile.preferences.roles,
         "preferred_locations": profile.preferences.locations,
         "years_experience": years_of_experience(profile, today),
@@ -58,15 +58,25 @@ def profile_summary(profile: Profile, today: date) -> dict[str, Any]:
         "skills": [s.name for s in profile.skills],
         "education": [f"{e.degree}, {e.institution}" for e in profile.education],
     }
+    # only when the user set them: an unset preference must not change what the scorer is shown
+    if profile.preferences.tech_stack:
+        summary["preferred_tech"] = profile.preferences.tech_stack
+    if profile.preferences.work_modes:
+        summary["preferred_work_modes"] = profile.preferences.work_modes
+    return summary
 
 
 def effective_profile(profile: Profile, search: SearchCriteria) -> Profile:
-    """targets.yaml wins for roles/locations when set; dealbreakers from both are combined."""
+    """targets.yaml wins for roles, places, tech and work mode when set; dealbreakers merge."""
     prefs = profile.preferences.model_copy(deep=True)
     if search.roles:
         prefs.roles = list(search.roles)
     if search.locations:
         prefs.locations = list(search.locations)
+    if search.tech_stack:
+        prefs.tech_stack = list(search.tech_stack)
+    if search.work_modes:
+        prefs.work_modes = list(search.work_modes)
     seen = {d.lower() for d in prefs.dealbreakers}
     prefs.dealbreakers = [
         *prefs.dealbreakers,

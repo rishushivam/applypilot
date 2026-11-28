@@ -18,7 +18,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import structlog
-from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from applypilot.apply import safety
@@ -105,7 +104,9 @@ class Worker:
                 *(["--yes"] if task.payload == "live" and not self._dry_run else []),
             ]
         if task.kind == "discover":
-            return ["daily"]
+            # a scoped run names one board (ats:board:region); anything else is the full run
+            key = task.payload.removeprefix("only:") if task.payload.startswith("only:") else ""
+            return ["daily", "--only", key] if _BOARD_KEY.fullmatch(key) else ["daily"]
         if (
             task.kind == "handoff" and task.job_id
         ):  # a visible Chrome; the panel ends it, not a terminal
@@ -144,15 +145,11 @@ class Worker:
             self._finish(task_id, True, out, error=None)
             await self._say(f"Manual: {found}\n{_last_line(res.stderr or res.stdout)}")
         else:
-            self._finish(
-                task_id,
-                False,
-                out,
-                f"exit {res.returncode}: {_last_line(res.stderr or res.stdout)}",
-                retry=False,
-            )
+            why = describe_exit(res.returncode, res.stderr or res.stdout)
+            # a discovery run only adds what is missing, so trying again is safe; the rest never are
+            again = self._finish(task_id, False, out, why, retry=kind == "discover")
             if kind == "discover":
-                await self._say(f"Discovery failed: {_last_line(res.stderr or res.stdout)}")
+                await self._say(f"Discovery failed: {why}" + (" (retrying)" if again else ""))
             else:
                 await self._say(
                     f"{kind} failed for {found}: {_last_line(res.stderr or res.stdout)}"
@@ -160,9 +157,10 @@ class Worker:
 
     def _finish(
         self, task_id: int, ok: bool, out: str, error: str | None = None, retry: bool = False
-    ) -> None:
+    ) -> bool:
+        """Record the end. True when the task was queued to run again."""
         with self._factory() as s:
-            tasks.finish(s, task_id, ok, out, error, retry)
+            return tasks.finish(s, task_id, ok, out, error, retry).state == "pending"
 
     async def _after_ok(self, kind: str, job_id: str | None) -> None:
         if not job_id:
@@ -207,17 +205,23 @@ class Worker:
                 await asyncio.wait_for(stop.wait(), BEAT_S)
 
 
+_BOARD_KEY = re.compile(r"[A-Za-z0-9._-]+:[A-Za-z0-9._-]+:(global|eu)")
+_INTERRUPTED = (130, 143, -2, -15)  # Ctrl-C, SIGTERM (an app restart stops its children)
+
+
 def _last_line(text: str) -> str:
+    """The last line that says something: not a job id marker, not a startup NOTE."""
     lines = [
         ln.strip()
         for ln in text.strip().splitlines()
-        if ln.strip() and not ln.startswith("JOB_ID=")
+        if ln.strip() and not ln.startswith(("JOB_ID=", "NOTE:"))
     ]
     return (lines[-1] if lines else "")[:200]
 
 
-def due_jobs(session: Session) -> list[str]:
-    return [
-        j
-        for j in session.scalars(select(Job.id).where(Job.state == JobState.AWAITING_REVIEW.value))
-    ]
+def describe_exit(returncode: int, text: str) -> str:
+    """Why a command ended, in words. An interrupt is named as one instead of quoting whatever the
+    program happened to print last."""
+    if returncode in _INTERRUPTED:
+        return f"exit {returncode}: stopped while running (the app was stopped or restarted)"
+    return f"exit {returncode}: {_last_line(text) or 'no message; see the task output'}"

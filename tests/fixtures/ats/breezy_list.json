@@ -1,0 +1,142 @@
+[
+ {
+  "id": "da464d516375",
+  "friendly_id": "da464d516375-account-manager",
+  "name": "Account Manager",
+  "url": "https://atlasprimary.breezy.hr/p/da464d516375-account-manager",
+  "published_date": "2026-07-27T03:24:57.214Z",
+  "type": {
+   "id": "fullTime",
+   "name": "Full-Time"
+  },
+  "location": {
+   "country": {
+    "name": "United States",
+    "id": "US"
+   },
+   "is_remote": true,
+   "name": "United States",
+   "primary": true,
+   "remote_details": {
+    "value": "hybrid",
+    "label": "Hybrid (Some remote, some in person)"
+   },
+   "id": "7673689438db"
+  },
+  "department": "Sales",
+  "salary": "",
+  "company": {
+   "name": "Manifest Health",
+   "logo_url": null,
+   "friendly_id": "atlasprimary",
+   "isMultipleLocationsEnabled": true
+  },
+  "locations": [
+   {
+    "country": {
+     "name": "United States",
+     "id": "US"
+    },
+    "is_remote": true,
+    "name": "United States",
+    "primary": true,
+    "remote_details": {
+     "value": "hybrid",
+     "label": "Hybrid (Some remote, some in person)"
+    },
+    "id": "7673689438db"
+   }
+  ]
+ },
+ {
+  "id": "c8af7246ddba",
+  "friendly_id": "c8af7246ddba-assistant-project-coordinator-qualitative-quantitative",
+  "name": "Assistant Project Coordinator (Qualitative/Quantitative)",
+  "url": "https://atlasprimary.breezy.hr/p/c8af7246ddba-assistant-project-coordinator-qualitative-quantitative",
+  "published_date": "2026-06-04T17:54:13.610Z",
+  "type": {
+   "id": "fullTime",
+   "name": "Full-Time"
+  },
+  "location": {
+   "country": {
+    "name": "India",
+    "id": "IN"
+   },
+   "primary": true,
+   "is_remote": false,
+   "name": "India",
+   "id": "24495a3a7b4d"
+  },
+  "department": "Operations",
+  "salary": "",
+  "company": {
+   "name": "Manifest Health",
+   "logo_url": null,
+   "friendly_id": "atlasprimary",
+   "isMultipleLocationsEnabled": true
+  },
+  "locations": [
+   {
+    "country": {
+     "name": "India",
+     "id": "IN"
+    },
+    "primary": true,
+    "is_remote": false,
+    "name": "India",
+    "id": "24495a3a7b4d"
+   }
+  ]
+ },
+ {
+  "id": "11ed0501683a",
+  "friendly_id": "11ed0501683a-bidding-solutions-manager",
+  "name": "Bidding Solutions Manager",
+  "url": "https://atlasprimary.breezy.hr/p/11ed0501683a-bidding-solutions-manager",
+  "published_date": "2026-05-09T01:44:55.112Z",
+  "type": {
+   "id": "fullTime",
+   "name": "Full-Time"
+  },
+  "location": {
+   "country": {
+    "name": "United States",
+    "id": "US"
+   },
+   "state": {
+    "id": "NJ",
+    "name": "New Jersey"
+   },
+   "city": "Princeton",
+   "primary": true,
+   "is_remote": false,
+   "name": "Princeton, NJ"
+  },
+  "department": "Sales",
+  "salary": "$35,000 \u2013 $45,000 / year",
+  "company": {
+   "name": "Manifest Health",
+   "logo_url": null,
+   "friendly_id": "atlasprimary",
+   "isMultipleLocationsEnabled": true
+  },
+  "locations": [
+   {
+    "country": {
+     "name": "United States",
+     "id": "US"
+    },
+    "state": {
+     "id": "NJ",
+     "name": "New Jersey"
+    },
+    "city": "Princeton",
+    "primary": true,
+    "is_remote": false,
+    "name": "Princeton, NJ",
+    "id": "861189009b96"
+   }
+  ]
+ }
+]

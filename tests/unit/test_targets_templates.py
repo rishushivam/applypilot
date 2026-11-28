@@ -23,7 +23,7 @@ def test_missing_targets_file_explains_how_to_create_it(tmp_path: Path) -> None:
 
 def test_targets_validation() -> None:
     with pytest.raises(ValidationError):
-        Targets.model_validate({"companies": [{"name": "X", "ats": "workday", "board": "x"}]})
+        Targets.model_validate({"companies": [{"name": "X", "ats": "taleo", "board": "x"}]})
     with pytest.raises(ValidationError):
         Targets.model_validate({"search": {"seniority": ["wizard"]}})
     with pytest.raises(ValidationError, match="duplicate"):

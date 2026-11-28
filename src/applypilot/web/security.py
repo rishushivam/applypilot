@@ -121,7 +121,7 @@ class Sessions:
         if not cookie or cookie.count(".") != 1:
             return None
         payload, sig = cookie.split(".")
-        if not hmac.compare_digest(sig, self._sign(payload)):
+        if not _same(sig, self._sign(payload)):
             return None
         try:
             data = json.loads(_unb64(payload))
@@ -131,8 +131,14 @@ class Sessions:
         return sess if sess.expires > self._clock() else None
 
 
+def _same(a: str, b: str) -> bool:
+    """Constant-time equality for strings a client controls. Bytes, because comparing str objects
+    with non-ASCII characters raises, and a header must never turn into a server error."""
+    return hmac.compare_digest(a.encode(), b.encode())
+
+
 def csrf_ok(session: Session, sent: str | None) -> bool:
-    return bool(sent) and hmac.compare_digest(session.csrf, sent or "")
+    return bool(sent) and _same(session.csrf, sent or "")
 
 
 # ---- login rate limit ----------------------------------------------------------------------------

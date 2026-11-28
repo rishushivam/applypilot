@@ -96,6 +96,93 @@ def web_password() -> None:
         raise typer.Exit(2) from exc
 
 
+def ext_token(
+    config: Path = ConfigOpt,
+    data_dir: Path | None = DataDirOpt,
+) -> None:
+    """Print the token the browser extension needs (paste it into the extension once)."""
+    from applypilot.web.extension_api import load_token
+
+    loaded = load(config, data_dir)
+    typer.echo(load_token(loaded.data_dir))
+
+
+def learned(
+    config: Path = ConfigOpt,
+    data_dir: Path | None = DataDirOpt,
+) -> None:
+    """List the answers the tool learned from you (typed in the panel or on a form), newest first."""
+    from applypilot.apply import memory
+    from applypilot.core.db import session_scope
+
+    loaded = load(config, data_dir)
+    with session_scope(session_factory(loaded)) as s:
+        rows = memory.learned(s)
+        if not rows:
+            typer.echo(
+                "Nothing learned yet. Answers you type on a form are kept here for next time."
+            )
+            return
+        for r in rows:
+            kind = "note" if r.source == "user_note" else "answer"
+            typer.echo(f"[{kind}] {r.normalized_question[:70]}\n    -> {r.answer[:110]}")
+
+
+def forget(
+    words: str = typer.Argument(..., help="Words from the question to forget, e.g. 'python react'"),
+    config: Path = ConfigOpt,
+    data_dir: Path | None = DataDirOpt,
+) -> None:
+    """Delete learned answers whose question contains these words."""
+    from applypilot.apply import memory
+    from applypilot.core.db import session_scope
+
+    loaded = load(config, data_dir)
+    with session_scope(session_factory(loaded)) as s:
+        n = memory.forget(s, words)
+    typer.echo(f"Forgot {n} learned answer(s).")
+
+
+def cloudflare_check(
+    config: Path = ConfigOpt,
+    data_dir: Path | None = DataDirOpt,
+) -> None:
+    """Make one tiny real call to each Cloudflare piece the config uses (decision, text, extraction)."""
+    from applypilot.cloudflare_check import format_checks, run_checks
+
+    loaded = load(config, data_dir)
+    checks = run_checks(loaded)
+    typer.echo(format_checks(checks))
+    if any(c.status == "FAIL" for c in checks):
+        raise typer.Exit(1)
+    if loaded.config.decision.jev_tasks == []:
+        typer.echo(
+            "\nNext: run the 50-job comparison (`uv run applypilot eval run --help`); if it looks right, "
+            "set decision.jev_tasks to [score, tailor_select, field_map] in your config."
+        )
+
+
+def job_facts_cmd(
+    job_id: str = typer.Argument(..., help="A tracked job's id"),
+    config: Path = ConfigOpt,
+    data_dir: Path | None = DataDirOpt,
+) -> None:
+    """Read the facts a job posting states (years, remote, location, deadline, tools) with Clairic."""
+    from applypilot.job_facts import job_facts
+    from applypilot.llm.clairic import ExtractionError
+
+    loaded = load(config, data_dir)
+    try:
+        rows = job_facts(loaded, session_factory(loaded), job_id)
+    except (ValueError, ExtractionError) as exc:
+        typer.echo(f"Cannot read facts: {exc}", err=True)
+        raise typer.Exit(1) from exc
+    for r in rows:
+        said = f'  "{r["quote"]}"' if r["quote"] else ""
+        shown = r["value"] if r["found"] else "not stated"
+        typer.echo(f"{r['label']:<28} {shown}{said}")
+
+
 def gen_secret() -> None:
     """Make a random SESSION_SECRET. Paste the line into .env."""
     typer.echo("Add this line to .env:\n\nSESSION_SECRET=" + new_secret())

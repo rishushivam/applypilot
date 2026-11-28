@@ -24,6 +24,12 @@ _RULES: list[tuple[re.Pattern[str], Kind]] = [
     (re.compile(p, re.I), k)
     for p, k in (
         (
+            r"(credit|debit) card|card number|\bcvv\b|\bcvc\b|card security|one[- ]time (code|password)"
+            r"|\botp\b|verification code|\biban\b|routing number|bank account|account number"
+            r"|\bifsc\b|\bswift (code|bic)",
+            Kind("financial", "extra.financial"),
+        ),
+        (
             r"opt[- ]?in|consent|\bagree\b|acknowledg|gdpr|privacy (policy|notice)|terms (and|&) "
             r"conditions|subscribe|newsletter|marketing|talent (community|network|pool)"
             r"|receive .{0,30}(messages|e-?mails|texts|sms|whatsapp|updates)",
@@ -46,6 +52,12 @@ _RULES: list[tuple[re.Pattern[str], Kind]] = [
             Kind("salary", "salary_expectation"),
         ),
         (r"criminal|convict|felony|misdemeanou?r|arrest", Kind("criminal", "extra.criminal_history")),
+        (
+            r"family member|relatives?\b|spouse|immediate family|business relationship"
+            r"|conflicts? of interest|government (official|employee)|public official"
+            r"|related to (an? )?(employee|director|officer)",
+            Kind("relationship", "extra.relationship_disclosure"),
+        ),
         (r"veteran|military|armed forces", Kind("veteran", "demographics.veteran_status")),
         (
             r"disabilit|disabled|handicap|chronic condition",

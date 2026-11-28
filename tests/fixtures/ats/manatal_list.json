@@ -1,0 +1,49 @@
+{
+ "count": 3,
+ "next": null,
+ "previous": null,
+ "results": [
+  {
+   "id": 4521874,
+   "hash": "W396XVWW",
+   "position_name": "AI-Driven Full-Stack Developer",
+   "description": "<p><strong>Role:</strong> AI-Driven Full-Stack Developer<br/><strong>Job Ref Id:</strong> JD-1295<br/><strong>Competence level:</strong> Mid-level<br/><strong>Start date:</strong> 2026-11-10<br/><strong>End date:</strong> 2027-11-30<br/><strong>Extension option:</strong> Yes<br/><strong>Scope:</strong> 100%<br/><strong>Location:</strong> Stockholm<br/><strong>Remote work:</strong> No<br/><strong>Language:</strong> English<br/><strong>Application deadline:</strong> 2026-11-08<br/><strong>Number of consultants:</strong> 1<br/><strong>Security clearance:</strong> No</p><p>\u00a0</p><p><strong>About the assignment</strong></p>We are looking for an AI-Driven Full-Stack Developer. We're building internal tools that help marketing teams plan smarter across global and local markets. Claude Code and similar agentic tools will be a core part of how we design, write, and ship software \u2014 every day. We move fast, we ship to production, and we're looking for someone who wants to work that way too.<p>\u00a0</p><p><strong>Responsibilities</strong></p><ul><li>Own features end-to-end \u2014 from talking to stakeholders to writing code to watching it go live.</li><li>Work across the full stack and integrate AI capabilities into real product surfaces.</li><li>Help define how we build as the team grows.</li></ul><p>\u00a0</p><p><strong>Requirements</strong></p><p><strong>Mandatory</strong></p><ul><li><p>You're a solid full-stack developer with 3-5 years of shipping real products.</p></li><li><p>You've built and depl",
+   "country": "Sweden",
+   "state": "",
+   "city": "Stockholm",
+   "address": "",
+   "zipcode": "",
+   "location_display": "Stockholm, Sweden",
+   "is_salary_visible": false,
+   "is_pinned_in_career_page": false
+  },
+  {
+   "id": 4276412,
+   "hash": "RY9VV37X",
+   "position_name": "AWS IOT Engineer",
+   "description": "<p><strong>Company Description</strong></p>\n<p>We are a consulting company with a bunch of technology-interested and happy people!</p>\n<p>We love technology, we love design and we love quality. Our diversity makes us unique and creates an inclusive and welcoming workplace where each individual is highly valued.<br/><br/>With us, each individual is her/himself and respects others for who they are and we believe that when a fantastic mix of people gather and share their knowledge, experiences and ideas, we can help our customers on a completely different level.</p>\n<p>We are looking for you who want to grow with us!<br/><br/>With us, you have great opportunities to take real steps in your career and the opportunity to take great responsibility.</p>\n<p><strong>Job Summary</strong></p>\n<p>We are looking for an experienced AWS IoT Engineer with strong expertise in AWS IoT services, data engineering, and serverless application development. The ideal candidate should have hands-on experience in designing and developing scalable IoT solutions on AWS.</p>\n<p><strong>Key Responsibilities</strong></p>\n<ul><li>Design and develop IoT solutions using AWS cloud services.</li><li>Build secure and scalable applications using AWS Lambda and API Gateway.</li><li>Develop REST APIs and data processing solutions.</li><li>Implement data ingestion and storage using AWS services.</li><li>Work with streaming technologies for real-time data processing.</li><li>Collaborate with cross-functional teams to",
+   "country": "India",
+   "state": "Telangana",
+   "city": "Hyderabad",
+   "address": "",
+   "zipcode": "",
+   "location_display": "Hyderabad, Telangana, India",
+   "is_salary_visible": false,
+   "is_pinned_in_career_page": false
+  },
+  {
+   "id": 4512279,
+   "hash": "5W7W3RRR",
+   "position_name": "C++ Architect / Adaptive autosar",
+   "description": "<ul><li>Job Description<p><strong>Company Description</strong></p><p>We are a consulting company with a bunch of technology-interested and happy people!</p><p>We love technology, we love design and we love quality. Our diversity makes us unique and creates an inclusive and welcoming workplace where each individual is highly valued.<br/><br/>With us, each individual is her/himself and respects others for who they are and we believe that when a fantastic mix of people gather and share their knowledge, experiences and ideas, we can help our customers on a completely different level.</p><p>We are looking for you who want to grow with us!<br/><br/>With us, you have great opportunities to take real steps in your career and the opportunity to take great responsibility.</p></li><li><p></p><p><strong>JOB DESCRIPTION:</strong></p></li><li><p><strong>Note: Exp - 10 + Years\u00a0</strong></p><p>Seeking a highly skilled and motivated Software Engineer specialising in C++ and Adaptive</p><p>AUTOSAR to join their ADAS development team. In this role, you will be responsible for designing and implementing the Vehicle Abstraction Layer (VAL). Your primary goal will be to decouple high-level ADAS perception and planning algorithms from the underlying vehicle hardware and communication protocols, ensuring seamless integration, scalability, and safety-critical performance.</p><p><strong>Key Responsibilities</strong></p><p>1.Architect &amp; Develop VAL: Design and develop robust Vehicle Abstraction Lay",
+   "country": "India",
+   "state": "Karnataka",
+   "city": "Bangalore",
+   "address": "",
+   "zipcode": "",
+   "location_display": "Bangalore, Karnataka, India",
+   "is_salary_visible": false,
+   "is_pinned_in_career_page": false
+  }
+ ]
+}

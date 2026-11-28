@@ -173,7 +173,7 @@ def _terms(text: str) -> list[str]:
         first = start or bool(_SENTENCE_END.search(before))
         start = False
         for part in re.split(r"[-/]", tok):
-            if not part:
+            if not part or part == "I":  # the pronoun is not a claim to verify
                 continue
             inner_capital = bool(re.search(r"[a-z][A-Z]", part))
             odd = bool(re.search(r"[\d+#]", part)) or inner_capital

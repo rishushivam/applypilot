@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}Discovery{% endblock %}
+{% block body %}
+<div class="card">
+  <h1>Discovery</h1>
+  <p class="muted">Say what you want and which companies to watch. It fetches their open jobs, drops what does not fit, scores the rest, and lists the best on <a href="/jobs">Jobs</a>, where <b>Fill this</b> takes over.</p>
+  {% if problem %}<div class="hint-box err-box"><b>Your targets file cannot be used:</b> {{ problem }}. Fix <code>data/targets.yaml</code>; saving here would back it up and replace it.</div>{% endif %}
+  {% if empty %}<ol class="steps">
+    <li><b>Add companies</b> below: pick suggestions or search by name or link.</li>
+    <li><b>Set what you want</b>: roles, places, work mode.</li>
+    <li><b>Find jobs</b>: this page runs it and shows progress.</li>
+    <li><b>Review matches</b> on Jobs, then <b>Fill this</b>.</li>
+  </ol>{% endif %}
+  <div class="runbar">
+    <form method="post" action="/discovery/run">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="primary" type="submit" {% if queued or not enabled %}disabled{% endif %}>Find jobs now</button>
+    </form>
+    <div class="runstate" role="status" aria-live="polite">
+      {% if progress %}<span class="dot running"></span><b>Running:</b> {{ progress.done }} of {{ progress.total }} companies done. Refresh to see more.
+      {% elif queued %}<span class="dot running"></span><b>Queued.</b> It starts when the worker is free.
+      {% elif history %}<span class="dot {{ 'ok' if history[0].state == 'done' else 'failing' if history[0].state == 'failed' else 'never' }}"></span>Last run {{ history[0].created }}: <b>{{ history[0].state }}</b>{% if history[0].took %} in {{ history[0].took }}{% endif %}{% if history[0].error %}<span class="err"> ({{ history[0].error }})</span>{% endif %}
+      {% else %}<span class="muted">No run yet.</span>{% endif %}
+      {% if not enabled %}<span class="muted"> Add or switch on a company to start.</span>{% endif %}
+    </div>
+  </div>
+  <p class="muted">Runs also happen once a day by themselves. {{ enabled }} {{ 'company is' if enabled == 1 else 'companies are' }} switched on.</p>
+</div>
+
+<div class="card" id="preferences">
+  <h2>What to look for</h2>
+  <p class="muted">Used by every run, and by the scorer. One item per line, or separated by commas. Leave a box empty to allow anything.</p>
+  <form method="post" action="/discovery/preferences">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="formgrid">
+      <label>Roles you want <small class="muted">(a title must match one)</small>
+        <textarea name="roles" rows="3" placeholder="backend engineer&#10;platform engineer">{{ search.roles|join('\n') }}</textarea></label>
+      <label>Places <small class="muted">(use "remote" for remote jobs)</small>
+        <textarea name="locations" rows="3" placeholder="Gurugram&#10;Bengaluru&#10;remote">{{ search.locations|join('\n') }}</textarea></label>
+      <label>Preferred tech <small class="muted">(helps the match explanation and scoring)</small>
+        <textarea name="tech_stack" rows="3" placeholder="Python&#10;Redis&#10;Kafka">{{ search.tech_stack|join('\n') }}</textarea></label>
+      <label>Must mention one of these <small class="muted">(title or description)</small>
+        <textarea name="include_keywords" rows="3" placeholder="payments">{{ search.include_keywords|join('\n') }}</textarea></label>
+    </div>
+    <fieldset class="checks"><legend>Level</legend>
+      {% for lvl in seniority_levels %}<label><input type="checkbox" name="seniority" value="{{ lvl }}" {% if lvl in search.seniority %}checked{% endif %}>{{ lvl }}</label>{% endfor %}
+    </fieldset>
+    <fieldset class="checks"><legend>Work mode <small class="muted">(only applied when a posting states one)</small></legend>
+      {% for m in ['remote', 'hybrid', 'onsite'] %}<label><input type="checkbox" name="work_modes" value="{{ m }}" {% if m in search.work_modes %}checked{% endif %}>{{ m }}</label>{% endfor %}
+    </fieldset>
+    <div class="formgrid">
+      <label>Minimum yearly salary <small class="muted">(only when a posting lists pay)</small>
+        <input type="text" name="min_salary" inputmode="numeric" value="{{ search.min_salary or '' }}" placeholder="2000000"></label>
+      <label>Currency
+        <input type="text" name="salary_currency" maxlength="3" value="{{ search.salary_currency or '' }}" placeholder="INR"></label>
+      <label>Ignore postings older than (days)
+        <input type="text" name="max_posting_age_days" inputmode="numeric" value="{{ search.max_posting_age_days or '' }}" placeholder="60"></label>
+    </div>
+    <details class="more"><summary>Exclusions and dealbreakers</summary>
+      <div class="formgrid">
+        <label>Drop if the title has
+          <textarea name="excluded_title_keywords" rows="3" placeholder="intern&#10;new grad">{{ search.excluded_title_keywords|join('\n') }}</textarea></label>
+        <label>Drop if title or description has
+          <textarea name="excluded_keywords" rows="3" placeholder="clearance">{{ search.excluded_keywords|join('\n') }}</textarea></label>
+        <label>Never show these companies
+          <textarea name="excluded_companies" rows="3">{{ search.excluded_companies|join('\n') }}</textarea></label>
+        <label>Dealbreakers <small class="muted">(judged from the posting text when scoring)</small>
+          <textarea name="dealbreakers" rows="3" placeholder="requires on-site work outside India">{{ search.dealbreakers|join('\n') }}</textarea></label>
+      </div>
+    </details>
+    <label class="choice"><input type="checkbox" name="recheck" value="1" checked>Also re-check the jobs still waiting to be scored against these preferences</label>
+    <button class="primary" type="submit">Save preferences</button>
+  </form>
+</div>
+
+<div class="card" id="companies">
+  <h2>Companies <small class="muted">({{ rows|length }})</small></h2>
+  {% if rows %}<table>
+    <thead><tr><th>Company</th><th>Status</th><th>Last run</th><th>Jobs</th><th></th></tr></thead>
+    <tbody>
+    {% for r in rows %}{% set c = r.company %}
+    <tr>
+      <td><b>{{ c.name }}</b><div class="fm">{{ c.ats }}/{{ c.board }}{% if c.region == 'eu' %} (eu){% endif %}{% if c.industry %} &middot; {{ c.industry }}{% endif %}{% if c.location %} &middot; {{ c.location }}{% endif %}</div>{% if c.note %}<div class="fm">{{ c.note }}</div>{% endif %}</td>
+      <td><span class="dot {{ r.state }}"></span>{{ {'ok': 'Working', 'failing': 'Failing', 'never': 'Not run yet', 'off': 'Paused'}[r.state] }}{% if r.detail %}<div class="fm {{ 'err' if r.state == 'failing' else '' }}">{{ r.detail }}</div>{% endif %}</td>
+      <td>{{ r.last_run }}{% if r.state == 'failing' and r.last_ok != 'never' %}<div class="fm">last worked {{ r.last_ok }}</div>{% endif %}</td>
+      <td>{% if r.state in ('ok', 'failing') or r.live_jobs %}<b>{{ r.live_jobs }}</b> in play<div class="fm">{{ r.fetched }} listed &middot; {{ r.new }} new &middot; {{ r.filtered }} filtered{% if r.duplicates %} &middot; {{ r.duplicates }} repeats{% endif %}</div>{% else %}<span class="muted">-</span>{% endif %}</td>
+      <td class="acts">
+        {% if c.enabled %}<form method="post" action="/discovery/run" class="row"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="only" value="{{ c.key }}"><button type="submit" {% if queued %}disabled{% endif %}>Run now</button></form>{% endif %}
+        <form method="post" action="/discovery/company/toggle" class="row"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="key" value="{{ c.key }}"><button class="ghost" type="submit">{{ 'Pause' if c.enabled else 'Resume' }}</button></form>
+        <form method="post" action="/discovery/company/remove" class="row"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="key" value="{{ c.key }}"><button class="ghost" type="submit">Remove</button></form>
+      </td>
+    </tr>{% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="empty">No companies yet. Add some below.</p>{% endif %}
+</div>
+
+<div class="card" id="add">
+  <h2>Add a company</h2>
+  <p class="muted">Type its name, or paste a link to any of its jobs (Greenhouse, Lever, Ashby, Workday, Workable, SmartRecruiters, Zoho Recruit, Recruitee, Teamtailor and more). It checks the job board and shows what it would find.</p>
+  <form method="post" action="/discovery/company/probe" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="text" name="query" value="{{ query }}" maxlength="200" placeholder="Stripe, or https://boards.greenhouse.io/stripe/jobs/123" aria-label="Company name or job link" required>
+    <button class="primary" type="submit">Check</button>
+  </form>
+  {% if probes is not none %}
+    {% if probes %}{% for p in probes %}
+    <div class="list-item">
+      <div><b>{{ p.name }}</b> <span class="tag blue">{{ p.ats }}/{{ p.board }}</span>
+        <div class="sub">{{ p.open_jobs }} open{% if p.checked and p.checked < p.open_jobs %} (first {{ p.checked }} checked){% endif %} &middot; <b>{{ p.matching }}</b> match your preferences</div>
+        {% if p.titles %}<div class="sub">e.g. {{ p.titles|join('; ') }}</div>{% endif %}</div>
+      {% if (p.ats ~ ':' ~ p.board|lower ~ ':' ~ p.region) in have %}<span class="tag green">Already added</span>
+      {% else %}<form method="post" action="/discovery/company/add"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="name" value="{{ p.name }}"><input type="hidden" name="ats" value="{{ p.ats }}"><input type="hidden" name="board" value="{{ p.board }}"><input type="hidden" name="region" value="{{ p.region }}">
+        <button class="primary" type="submit">Add</button></form>{% endif %}
+    </div>{% endfor %}
+    {% else %}<p class="hint-box">Nothing found for "{{ query }}". This tool reads 18 job-board systems. Workday and Oracle need a link to one of the company's jobs, because the board name cannot be guessed. A company on its own careers site cannot be added.</p>{% endif %}
+  {% endif %}
+</div>
+
+<div class="card" id="suggestions">
+  <h2>Suggested companies</h2>
+  <p class="muted">Boards that were checked to exist, ranked against your preferences. Nothing is added until you press Add.</p>
+  {% for sg in suggestions %}{% set e = sg.entry %}
+  <div class="list-item">
+    <div><b>{{ e.name }}</b> <span class="muted">{{ e.industry }} &middot; {{ e.hq }}</span>
+      <div class="sub">{% for w in sg.why %}<span class="tag green">{{ w }}</span>{% else %}<span class="muted">general suggestion</span>{% endfor %}</div></div>
+    <div class="acts">
+      <form method="post" action="/discovery/company/probe" class="row"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="query" value="{{ e.name }}"><button class="ghost" type="submit">Check</button></form>
+      <form method="post" action="/discovery/company/add" class="row"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="name" value="{{ e.name }}"><input type="hidden" name="ats" value="{{ e.ats }}"><input type="hidden" name="board" value="{{ e.board }}"><input type="hidden" name="region" value="{{ e.region }}"><input type="hidden" name="industry" value="{{ e.industry }}"><input type="hidden" name="location" value="{{ e.hq }}">
+        <button type="submit">Add</button></form>
+    </div>
+  </div>{% else %}<p class="empty">You have added everything in the starter list.</p>{% endfor %}
+</div>
+
+<div class="card" id="runs">
+  <h2>Recent runs</h2>
+  {% for t in history %}
+  <div class="list-item"><div>
+    <span class="tag {{ 'green' if t.state == 'done' else 'red' if t.state == 'failed' else 'blue' }}">{{ t.state }}</span>
+    {{ t.scope }} <span class="muted">&middot; {{ t.created }}{% if t.took %} &middot; {{ t.took }}{% endif %}{% if t.attempts > 1 %} &middot; attempt {{ t.attempts }}{% endif %}</span>
+    {% if t.error %}<div class="sub err">{{ t.error }}</div>{% endif %}
+    {% if t.output %}<details class="more"><summary>Output</summary><pre class="out">{{ t.output }}</pre></details>{% endif %}
+  </div></div>
+  {% else %}<p class="empty">Nothing has run yet.</p>{% endfor %}
+</div>
+{% endblock %}

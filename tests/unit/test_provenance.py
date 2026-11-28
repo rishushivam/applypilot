@@ -276,6 +276,16 @@ def test_inner_capital_and_digit_tokens_count_as_terms() -> None:
     )
 
 
+def test_the_pronoun_i_is_not_a_claim() -> None:
+    # essays are written in the first person; "I" mid-sentence must not read as a proper noun
+    assert "term_not_in_sources" not in kinds(
+        with_bullet("Scaled Metro bookings 16x, and I owned the Redis pipeline.", "exp:ixigo:b1")
+    )
+    assert "term_not_in_sources" in kinds(
+        with_bullet("Scaled Metro bookings 16x, and Zorblax owned the pipeline.", "exp:ixigo:b1")
+    )
+
+
 def test_first_word_capitalisation_alone_is_not_a_claim() -> None:
     assert check_resume(
         with_bullet(

@@ -11,7 +11,6 @@ import shutil
 import signal
 import subprocess  # noqa: S404
 import time
-from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import IO, Any
@@ -27,6 +26,7 @@ from applypilot.backup import latest_backup_age_hours, run_backup
 from applypilot.core.config import LoadedConfig
 from applypilot.core.db import session_scope
 from applypilot.core.states import reconcile_stuck
+from applypilot.extension_service import ExtensionService
 from applypilot.web.app import WebDeps, create_app
 from applypilot.web.security import SecurityError, resolve_binds
 from applypilot.worker import tasks
@@ -38,14 +38,6 @@ LOCK_FILE = "run.lock"
 BACKUP_HOUR = 3  # local time: the nightly backup runs after 03:00
 SUMMARY_HOUR = 20  # Sunday evening: the weekly summary to Telegram
 TAILSCALE_PATHS = ("/Applications/Tailscale.app/Contents/MacOS/Tailscale",)
-
-
-class QuietServer(uvicorn.Server):
-    """A uvicorn server that leaves signals to `serve` (one Ctrl-C stops everything)."""
-
-    @contextlib.contextmanager
-    def capture_signals(self) -> Iterator[None]:
-        yield
 
 
 class AlreadyRunning(RuntimeError):
@@ -126,6 +118,8 @@ class Services:
             allowed_hosts=allowed_hosts(binds, self.cfg.web.allowed_hosts),
             live_confirmed=lambda: safety.live_confirmed(self.data_dir),
             ai_draft=self.ai_draft,
+            ext=ExtensionService(self.loaded, self.factory).hooks(),
+            job_facts=self.job_facts if self.cfg.extraction.enabled else None,
         )
 
     def ai_draft(
@@ -150,6 +144,11 @@ class Services:
             _build_llm_client(self.loaded, recorder), protected_values(self.loaded, profile, today)
         )
         return service.ai_draft(session, job_id, field_name, instruction, drafter, profile, today)
+
+    def job_facts(self, job_id: str) -> list[dict[str, Any]]:
+        from applypilot.job_facts import job_facts
+
+        return job_facts(self.loaded, self.factory, job_id)
 
     async def serve_web(self) -> None:
         deps = self.web_deps()

@@ -27,7 +27,7 @@
   <div class="card"><h2>Status</h2>
     <p>Worker: {% if worker_age is none %}<b class="err">not running</b>{% elif worker_age < 180 %}<b class="ok-t">alive</b> <small class="muted">({{ worker_age|int }}s ago)</small>{% else %}<b class="err">stale ({{ worker_age|int }}s)</b>{% endif %}</p>
     <p>Queue: {{ pending }} task(s)</p>
-    <p>Last discovery: {{ last_discovery or 'never' }}</p>
+    <p>Last discovery: {{ last_discovery or 'never' }}. <a href="/discovery">Set up what to look for</a></p>
     <p>Spend today: <b>${{ '%.3f'|format(spent) }}</b> of ${{ '%.2f'|format(cap) }}</p>
     <p>Sending: {% if dry_run %}<span class="tag grey">dry run</span>{% else %}<span class="tag red">live</span>{% endif %} cap {{ apply_cap }} a day</p>
   </div>

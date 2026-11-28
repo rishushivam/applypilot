@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import contextlib
 import re
-from collections.abc import Callable
 from pathlib import Path
 from types import TracebackType
 from typing import TYPE_CHECKING, Any, Literal, Protocol
@@ -910,15 +909,3 @@ class FormBrowser:
             else "no new confirmation signal within the wait"
         )
         return SubmitReport(clicked=True, confirmed=False, detail=why, final_url=page.url)
-
-
-def make_browser_factory(
-    profile_dir: Path,
-    chrome_path: Path | None,
-    headless: bool,
-    allow_local: bool = False,
-) -> Callable[[], FormBrowser]:
-    def factory() -> FormBrowser:
-        return FormBrowser(profile_dir, chrome_path, headless, allow_local)
-
-    return factory

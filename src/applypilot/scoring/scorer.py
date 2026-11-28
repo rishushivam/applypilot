@@ -408,7 +408,13 @@ def score_pending(session: Session, scorer: JobScorer, limit: int | None = None)
         if job is None:
             continue
         try:
-            r = scorer.score(posting_from_job(job), job_id)
+            posting = posting_from_job(job)
+        except ValueError:  # saved without posting details: it cannot be judged; carry on
+            log.warning("score.unreadable_posting", job_id=job_id)
+            out.failed.append(job_id)
+            continue
+        try:
+            r = scorer.score(posting, job_id)
         except DecisionError as exc:  # unavailable backends, privacy guard, oversize state
             log.warning("score.failed", job_id=job_id, error=str(exc)[:200])
             out.failed.append(job_id)

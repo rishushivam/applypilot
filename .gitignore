@@ -1,5 +1,6 @@
 .env
 data/*
+data-*/
 !data/*.example.yaml
 !data/*.example.csv
 .venv/
@@ -11,3 +12,5 @@ __pycache__/
 config.yaml
 .DS_Store
 config.live.yaml
+config.*.yaml
+!config.*.example.yaml

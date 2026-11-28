@@ -143,7 +143,34 @@ class AtsAdapter(Protocol):
 
 
 ATS_API_HOSTS = frozenset(
-    {"boards-api.greenhouse.io", "api.lever.co", "api.eu.lever.co", "api.ashbyhq.com"}
+    {
+        "boards-api.greenhouse.io",
+        "api.lever.co",
+        "api.eu.lever.co",
+        "api.ashbyhq.com",
+        "api.smartrecruiters.com",
+        "apply.workable.com",
+        "www.careers-page.com",
+        "api.rippling.com",
+        "jobs.jobvite.com",
+    }
+)
+# platforms that give each company its own subdomain: `{company}.recruitee.com`. A host matches only
+# when it ENDS with one of these (they start with a dot), so `evilrecruitee.com` and
+# `x.recruitee.com.evil.net` never do. The company part is a validated board name, never free text.
+ATS_HOST_SUFFIXES = (
+    ".recruitee.com",
+    ".breezy.hr",
+    ".pinpointhq.com",
+    ".bamboohr.com",
+    ".teamtailor.com",
+    ".freshteam.com",
+    ".myworkdayjobs.com",
+    ".oraclecloud.com",
+    ".zohorecruit.com",
+    ".zohorecruit.in",
+    ".zohorecruit.eu",
+    ".hire.trakstar.com",
 )
 MAX_REDIRECTS = 3
 Resolver = Callable[[str], list[str]]
@@ -231,6 +258,7 @@ class Http:
         sleep: Callable[[float], None] = time.sleep,
         allowed_hosts: frozenset[str] | None = ATS_API_HOSTS,
         resolver: Resolver = _system_resolver,
+        allowed_suffixes: tuple[str, ...] = ATS_HOST_SUFFIXES,
         allow_http: bool = False,
         trust_env: bool = True,
         clock: Callable[[], float] = time.monotonic,
@@ -247,6 +275,7 @@ class Http:
         self._retries = retries
         self._sleep = sleep
         self._allowed = allowed_hosts
+        self._suffixes = allowed_suffixes
         self._resolver = resolver
         self._allow_http = allow_http
 
@@ -256,7 +285,11 @@ class Http:
         schemes = ("https", "http") if self._allow_http else ("https",)
         if parts.scheme not in schemes or not host:
             raise AdapterError(f"blocked: only {'/'.join(schemes)} URLs are allowed ({url})")
-        if self._allowed is not None and host not in self._allowed:
+        if (
+            self._allowed is not None
+            and host not in self._allowed
+            and not host.endswith(self._suffixes)
+        ):
             raise AdapterError(f"blocked: host {host} is not an allowed host")
         try:
             ipaddress.ip_address(host)
@@ -269,12 +302,12 @@ class Http:
         if not addresses or not all(is_public_address(a) for a in addresses):
             raise AdapterError(f"blocked: {host} resolves to a non-public address")
 
-    def get_json(self, url: str, params: dict[str, Any] | None = None) -> Any:
+    def _retrying(self, url: str, call: Callable[[], Any]) -> Any:
         last = ""
         for attempt in range(self._retries + 1):
             wait = 1.0 * (attempt + 1)
             try:
-                return self._fetch(url, params)
+                return call()
             except _Retry as r:
                 last, wait = r.reason, r.wait
             except httpx.HTTPError as exc:
@@ -282,6 +315,26 @@ class Http:
             if attempt < self._retries:
                 self._sleep(wait)
         raise AdapterError(f"giving up on {url}: {last}")
+
+    def get_json(self, url: str, params: dict[str, Any] | None = None) -> Any:
+        return self._retrying(url, lambda: self._fetch(url, params))
+
+    def post_json(
+        self, url: str, body: dict[str, Any], params: dict[str, Any] | None = None
+    ) -> Any:
+        """POST a JSON body and read JSON back. For the few job boards whose public job list is a
+        search endpoint (Workday, Workable). Same host, address, size and retry rules as get_json;
+        a redirect is an error here, because a POST is never silently replayed elsewhere."""
+        return self._retrying(url, lambda: self._fetch(url, params, method="POST", body=body))
+
+    def get_text(self, url: str, accept: str = "application/xml,text/xml,*/*;q=0.5") -> str:
+        """GET a feed or page as text (RSS, XML, HTML). Errors raise, like get_json."""
+
+        def call() -> str:
+            _f, _s, _c, body = self._get_body(url, None, MAX_BYTES, accept=accept)
+            return body.decode("utf-8", errors="replace")
+
+        return str(self._retrying(url, call))
 
     def get_page(self, url: str, max_bytes: int = PAGE_MAX_BYTES) -> FetchedPage:
         """GET a web page for link intake. Same address checks, redirect cap and retries as the
@@ -321,10 +374,18 @@ class Http:
             return limited
         raise AdapterError(f"giving up on {url}: {last}")
 
-    def _fetch(self, url: str, params: dict[str, Any] | None) -> Any:
-        _final, _status, _ctype, body = self._get_body(url, params, MAX_BYTES)
+    def _fetch(
+        self,
+        url: str,
+        params: dict[str, Any] | None,
+        method: str = "GET",
+        body: dict[str, Any] | None = None,
+    ) -> Any:
+        _final, _status, _ctype, raw = self._get_body(
+            url, params, MAX_BYTES, method=method, json_body=body
+        )
         try:
-            return json.loads(body)
+            return json.loads(raw)
         except ValueError as exc:
             raise AdapterError(f"invalid JSON from {url}") from exc
 
@@ -337,6 +398,8 @@ class Http:
         timeout: float | None = None,
         accept: str | None = None,
         total_s: float = JSON_TOTAL_S,
+        method: str = "GET",
+        json_body: dict[str, Any] | None = None,
     ) -> tuple[str, int, str, bytes]:
         current, query = url, params
         deadline = self._clock() + total_s
@@ -345,9 +408,13 @@ class Http:
             extra: dict[str, Any] = {"timeout": timeout} if timeout is not None else {}
             if accept:
                 extra["headers"] = {"Accept": accept}
-            with self._client.stream("GET", current, params=query, **extra) as resp:
+            with self._client.stream(
+                method, current, params=query, json=json_body, **extra
+            ) as resp:
                 status = resp.status_code
                 if status in (301, 302, 303, 307, 308):
+                    if method != "GET":
+                        raise AdapterError(f"redirect on a {method} to {current}: not followed")
                     location = resp.headers.get("location")
                     if not location:
                         raise AdapterError(f"redirect without Location from {current}")

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:tt="https://teamtailor.com/locations">
+  <channel>
+    <title>Pharmanovia</title>
+    <description>Current job openings</description>
+    <link>https://pharmanovia.teamtailor.com/jobs</link>
+    <item>
+      <title>**Senior Manager-Master Data Management (MDM)</title>
+      <description>&lt;p&gt;&lt;span&gt;We are seeking an experienced Senior Manager to lead Master Data Management (MDM) across Pharmanovia, with a specific focus on our SAP S4/HANA ERP system. The role holder will own our master data strategy, governance framework and day-to-day master data operations, ensuring that material, customer, vendor and finance data is accurate, consistent and compliant across all our markets. This is a hands-on leadership role: you will line manage a Master Data Analyst while working with senior stakeholders across Commercial, Supply Chain, Quality, Regulatory, Finance and IT to drive continuous improvement in data quality.&lt;/span&gt;&lt;/p&gt;</description>
+      <pubDate>Wed, 28 Oct 2026 13:43:13 +0000</pubDate>
+      <link>https://pharmanovia.teamtailor.com/jobs/8631118-senior-manager-master-data-management-mdm</link>
+      <remoteStatus>hybrid</remoteStatus>
+      <guid>755e1d09-bf2a-4f8d-bd9f-432a33bb9270</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Mumbai Office</tt:name>
+          <tt:address>Times Square</tt:address>
+          <tt:zip>400059</tt:zip>
+          <tt:city>Mumbai</tt:city>
+          <tt:country>India</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Business Technology and Analytics</tt:department>
+      <tt:role>Senior Manager, Master Data</tt:role>
+    </item>
+    <item>
+      <title>**Associate Director, Digital Systems, Validation &amp; Governance</title>
+      <description>&lt;p&gt;We are seeking an Associate Director, Digital Systems, Validation &amp;amp; Governance to lead the strategy, oversight and governance of digital systems across the organisation. The role ensures systems are fit for purpose, secure, compliant and maintained throughout their lifecycle, with particular focus on validation, data integrity and risk management. Working closely with business, technology, quality, compliance and operational teams, the Associate Director will strengthen governance, enable effective digital transformation and support reliable, compliant business processes.&lt;/p&gt;&lt;h4&gt;Key Responsibilities&lt;/p&gt;</description>
+      <pubDate>Wed, 28 Oct 2026 12:32:49 +0000</pubDate>
+      <link>https://pharmanovia.teamtailor.com/jobs/8630511-associate-director-digital-systems-validation-governance</link>
+      <remoteStatus>hybrid</remoteStatus>
+      <guid>03ee9114-20d5-4f6b-9870-c71db5d37da5</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Mumbai Office</tt:name>
+          <tt:address>Times Square</tt:address>
+          <tt:zip>400059</tt:zip>
+          <tt:city>Mumbai</tt:city>
+          <tt:country>India</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Business Technology and Analytics</tt:department>
+      <tt:role>Associate Director, Digital Development &amp; Delivery</tt:role>
+    </item>
+    <item>
+      <title>**Senior Executive -Management Accounting</title>
+      <description>&lt;p&gt;We are seeking a Senior Executive in Management Accounting to support &lt;span&gt;accounting and financial management, with a strong background in managing general ledger activities, posting manual journals, conducting balance sheet reconciliations, cost categorizations, cash posting, and participating in transformational finance projects.This role requires strong analytical skills and the ability to collaborate effectively across departments to achieve organizational goals.&lt;/span&gt;&lt;/p&gt;&lt;h4&gt;Key Responsibilities&lt;/p&gt;</description>
+      <pubDate>Wed, 28 Oct 2026 12:04:53 +0000</pubDate>
+      <link>https://pharmanovia.teamtailor.com/jobs/8630324-senior-executive-management-accounting</link>
+      <remoteStatus>hybrid</remoteStatus>
+      <guid>cca60aa6-e27e-44b2-b0e5-ad628ec59854</guid>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Mumbai Office</tt:name>
+          <tt:address>Times Square</tt:address>
+          <tt:zip>400059</tt:zip>
+          <tt:city>Mumbai</tt:city>
+          <tt:country>India</tt:country>
+        </tt:location>
+      </tt:locations>
+      <tt:department>Financial Controls</tt:department>
+      <tt:role/>
+    </item>
+  </channel>
+</rss>

@@ -105,6 +105,25 @@ class JevConfig(_Strict):
     model: str = "jev-latest"
     timeout_s: float = Field(default=10.0, gt=0)
     input_price_per_mtok: float = Field(default=0.042, ge=0)
+    # The slot is named for Jev but speaks the System One contract, which Cloudflare's Clef also
+    # speaks. `label` names the provider in errors; `max_questions` splits a long list across calls
+    # (Clef takes at most 64 per request).
+    label: str = "Jev"
+    max_questions: int | None = Field(default=None, ge=1)
+
+
+class ExtractionConfig(_Strict):
+    """Cloudflare Clairic: reads typed values out of text, each tied to its exact source words.
+    It never writes or chooses, so it is a helper beside the decision and text models. Off by
+    default."""
+
+    enabled: bool = False
+    base_url: str = "https://api.cloudflare.com"
+    path: str = "/client/v4/accounts/YOUR_ACCOUNT_ID/ai/run/@cf/cloudflare/clairic"
+    api_key_env: str = "CLOUDFLARE_API_TOKEN"
+    model: str = "clairic"
+    timeout_s: float = Field(default=20.0, gt=0)
+    input_price_per_mtok: float = Field(default=0.10, ge=0)  # field definitions count as input
 
 
 class BreakerConfig(_Strict):
@@ -235,6 +254,7 @@ class Config(_Strict):
     discovery_time: str = Field(default="07:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     tiers: Tiers
     decision: DecisionConfig = DecisionConfig()
+    extraction: ExtractionConfig = ExtractionConfig()
     scoring: ScoringConfig = ScoringConfig()
     tailor: TailorConfig = TailorConfig()
     paths: PathsConfig = PathsConfig()
@@ -317,7 +337,7 @@ def load_config(
     environ: Mapping[str, str] | None = None,
 ) -> LoadedConfig:
     config = Config.model_validate(yaml.safe_load(path.read_text()) or {})
-    names = {*FIXED_SECRET_NAMES, config.decision.jev.api_key_env}
+    names = {*FIXED_SECRET_NAMES, config.decision.jev.api_key_env, config.extraction.api_key_env}
     names.update(
         t.api_key_env
         for t in (config.tiers.score, config.tiers.map, config.tiers.tailor)

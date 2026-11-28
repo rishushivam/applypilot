@@ -17,7 +17,7 @@ import contextlib
 import hashlib
 import json
 import re
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -856,9 +856,3 @@ def job_state(session: Session, job_id: str) -> str:
 
 def _append_shots(current: str, extra: list[str]) -> str:
     return json.dumps([*json.loads(current or "[]"), *extra])
-
-
-def iter_awaiting(session: Session) -> Iterator[Job]:
-    yield from session.scalars(
-        select(Job).where(Job.state.in_([JobState.AWAITING_REVIEW.value, JobState.APPROVED.value]))
-    )

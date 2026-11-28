@@ -187,6 +187,10 @@ class Mapper:
         self.warnings: list[str] = []
         self._log = structlog.get_logger()
 
+    def fits(self, label: str) -> bool:
+        """Could a short value from the profile (years of experience, company, degree...) answer this?"""
+        return bool(candidates_for(label, self._candidates()))
+
     # ---- step 1: code rules over the profile -------------------------------------------------
 
     def _profile_value(self, f: FormField) -> tuple[str, str] | None:

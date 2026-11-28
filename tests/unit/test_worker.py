@@ -160,11 +160,64 @@ def test_pause_stops_apply_and_submit_tasks_without_running_anything(ctx: dict[s
     assert row(ctx, tid).state == "done"
 
 
-def test_a_failed_discovery_raises_an_alert_message(ctx: dict[str, Any]) -> None:
+def test_a_failed_discovery_is_retried_and_raises_an_alert_only_message_each_time(
+    ctx: dict[str, Any],
+) -> None:
     r = FakeRunner(RunResult(1, "", "Board errors: 3"))
     tid = queue(ctx, "discover")
     run(worker(ctx, r).execute(tid))
-    assert row(ctx, tid).state == "failed" and any("Discovery failed" in e for e in ctx["events"])
+    # discovery only adds what is missing, so it is queued to run again, and the alert says so
+    assert row(ctx, tid).state == "pending"
+    assert any("Discovery failed" in e and "retrying" in e for e in ctx["events"])
+
+
+def test_the_last_discovery_attempt_fails_for_good(ctx: dict[str, Any]) -> None:
+    tid = queue(ctx, "discover")
+    with ctx["factory"]() as s:
+        t = s.get(Task, tid)
+        t.attempts = 3
+        s.commit()
+    run(worker(ctx, FakeRunner(RunResult(1, "", "Board errors: 3"))).execute(tid))
+    t2 = row(ctx, tid)
+    assert t2.state == "failed" and "Board errors: 3" in (t2.error or "")
+    assert not any("retrying" in e for e in ctx["events"])
+
+
+def test_an_interrupted_run_is_named_as_one_not_blamed_on_the_last_line_printed(
+    ctx: dict[str, Any],
+) -> None:
+    noisy = "NOTE: these fixed answers also appear in your profile facts"
+    tid = queue(ctx, "discover")
+    with ctx["factory"]() as s:
+        t = s.get(Task, tid)
+        t.attempts = 3
+        s.commit()
+    run(worker(ctx, FakeRunner(RunResult(130, "", noisy))).execute(tid))
+    err = row(ctx, tid).error or ""
+    assert "stopped while running" in err and "NOTE" not in err
+
+
+def test_failure_text_skips_startup_notes_and_says_when_there_is_nothing_else() -> None:
+    from applypilot.worker.runner import describe_exit
+
+    assert describe_exit(1, "boom\nNOTE: a startup line\n") == "exit 1: boom"
+    assert "no message" in describe_exit(2, "NOTE: only noise")
+    assert "stopped while running" in describe_exit(143, "")
+
+
+def test_a_scoped_run_passes_only_a_well_formed_board_key(ctx: dict[str, Any]) -> None:
+    w = worker(ctx, FakeRunner(RunResult(0, "")))
+    for payload, expected in (
+        ("only:greenhouse:stripe:global", ["daily", "--only", "greenhouse:stripe:global"]),
+        ("2026-10-29", ["daily"]),  # the scheduler's date payload: the full run
+        ("", ["daily"]),
+        ("only:--config=/etc/passwd", ["daily"]),  # never an option smuggled in as a board
+        ("only:greenhouse:a b:global", ["daily"]),
+    ):
+        tid = queue(ctx, "discover", payload=payload)
+        with ctx["factory"]() as s:
+            task = s.get(Task, tid)
+            assert w._args(task) == expected, payload
 
 
 def test_the_loop_runs_queued_tasks_survives_a_crash_and_writes_a_heartbeat(

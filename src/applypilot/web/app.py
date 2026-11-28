@@ -8,6 +8,8 @@ the queue for the worker; the pages only read the database and change review sta
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import json
 import re
 import time
@@ -29,10 +31,23 @@ from applypilot.apply.decisions import append_decision, decisions_path
 from applypilot.apply.essays import EssayResult
 from applypilot.core.config import Config
 from applypilot.core.models import Event, Job, LLMCall, Score, Task
-from applypilot.core.states import IllegalTransition, JobState, transition
+from applypilot.core.states import ConcurrentTransition, IllegalTransition, JobState, transition
 from applypilot.discovery.base import AdapterError, Http, Resolver, _system_resolver
+from applypilot.discovery.dedupe import posting_from_job
+from applypilot.discovery.probe import BoardProbe, probe_company
+from applypilot.discovery.registry import FILLABLE
+from applypilot.discovery.targets import SearchCriteria, TargetsError, load_targets
 from applypilot.intake.link import IntakeError, check_link
+from applypilot.llm.clairic import ExtractionError
+from applypilot.profile.parser import load_latest_profile
+from applypilot.scoring.explain import Explanation, explain_job
 from applypilot.web import heartbeat as hb
+from applypilot.web.discovery_pages import Helpers as DiscoveryHelpers
+from applypilot.web.discovery_pages import ago, duration
+from applypilot.web.discovery_pages import register as register_discovery
+from applypilot.web.extension_api import PREFIX as EXT_PREFIX
+from applypilot.web.extension_api import load_token, register
+from applypilot.web.jobs_query import SORTS, VIEWS, JobRow, JobsFilter, jobs_page
 from applypilot.web.security import (
     LoginLimiter,
     Sessions,
@@ -53,6 +68,7 @@ ATTENTION = (
     JobState.NEEDS_ATTENTION.value,
     JobState.SUBMITTED_UNCONFIRMED.value,
 )
+JOBS_PAGE = 300  # the jobs table shows the best this many; the page says when more match
 MAX_BODY = 200_000
 MAX_UPLOAD_REQUEST = 6_500_000  # a file up to 5 MB plus the form around it
 
@@ -70,6 +86,10 @@ class WebDeps:
     resolver: Resolver = _system_resolver  # how link hosts are resolved (tests inject one)
     # (session, job id, field name, your instruction) -> a model draft for one open text question
     ai_draft: Callable[[Session, str, str, str], EssayResult] | None = None
+    job_facts: Callable[[str], list[dict[str, Any]]] | None = None  # None: extraction is off
+    # (query, search) -> readable boards for a company name or link; None: ask the real job boards
+    probe: Callable[[str, SearchCriteria], list[BoardProbe]] | None = None
+    ext: Any = None  # the extension's hooks (web/extension_api.ExtHooks); None: routes answer 503
 
 
 def _csp() -> str:
@@ -88,6 +108,9 @@ def create_app(deps: WebDeps) -> FastAPI:
         loader=FileSystemLoader(str(HERE / "templates")),
         autoescape=select_autoescape(["html"]),
     )
+    env.filters["ago"] = ago
+    env.globals["fillable"] = FILLABLE  # ATS whose form Fill this can read and fill
+    env.filters["took"] = lambda t: duration(t.started_at, t.finished_at)
 
     def render(request: Request, name: str, status: int = 200, **ctx: Any) -> HTMLResponse:
         sess: WebSession | None = getattr(request.state, "session", None)
@@ -105,8 +128,11 @@ def create_app(deps: WebDeps) -> FastAPI:
         if not host_allowed(request.headers.get("host"), deps.allowed_hosts):
             return PlainResponse("unknown host", 400)
         request.state.session = sessions.read(request.cookies.get(COOKIE))
-        public = request.url.path in PUBLIC_PATHS or request.url.path.startswith("/static/")
-        if request.method == "POST":
+        is_ext = request.url.path.startswith(EXT_PREFIX)  # bearer token, not the cookie: no CSRF
+        public = (
+            request.url.path in PUBLIC_PATHS or request.url.path.startswith("/static/") or is_ext
+        )
+        if request.method == "POST" and not is_ext:
             limit = MAX_UPLOAD_REQUEST if request.url.path.endswith("/upload") else MAX_BODY
             if int(request.headers.get("content-length") or 0) > limit:
                 return PlainResponse("too large", 413)
@@ -160,11 +186,19 @@ def create_app(deps: WebDeps) -> FastAPI:
         return deps.factory()
 
     def flash_redirect(to: str, msg: str, ok: bool = True) -> RedirectResponse:
-        return RedirectResponse(f"{to}?{'ok' if ok else 'err'}={quote(msg[:200])}", 303)
+        base, _, anchor = to.partition("#")  # the message goes in the query, before any #anchor
+        tail = f"#{anchor}" if anchor else ""
+        return RedirectResponse(f"{base}?{'ok' if ok else 'err'}={quote(msg[:200])}{tail}", 303)
 
     def notice(request: Request) -> dict[str, Any]:
         q = request.query_params
         return {"ok": q.get("ok", ""), "err": q.get("err", "")}
+
+    register(app, load_token(deps.data_dir), deps.ext)
+    register_discovery(
+        app, deps, DiscoveryHelpers(render, form, db, flash_redirect, notice),
+        deps.probe or probe_company,
+    )  # fmt: skip
 
     # ---- public ------------------------------------------------------------------------------
     @app.get("/healthz")
@@ -332,38 +366,46 @@ def create_app(deps: WebDeps) -> FastAPI:
         return flash_redirect("/links", "Queued. It appears under Review when the form is filled.")
 
     # ---- jobs --------------------------------------------------------------------------------
+    def search_context(s: Session) -> tuple[SearchCriteria, list[str]]:
+        """Your search preferences and profile skills, for explaining matches (empty if unset)."""
+        try:
+            search = load_targets(deps.data_dir / cfg.paths.targets_file).search
+        except (FileNotFoundError, TargetsError):
+            search = SearchCriteria()
+        profile = load_latest_profile(s)
+        return search, [k.name for k in profile.skills] if profile else []
+
+    def why_for(row: JobRow, search: SearchCriteria, skills: list[str]) -> Explanation | None:
+        try:
+            posting = posting_from_job(row.job)
+        except ValueError:  # a job saved without posting details has nothing to explain
+            return None
+        return explain_job(posting, search, skills, row.detail_json, row.skip_reason or None)
+
+    def _int(text: str | None, default: int = 0) -> int:
+        try:
+            return max(int(text or default), 0)
+        except ValueError:
+            return default
+
     @app.get("/jobs")
     async def jobs(request: Request) -> Response:
-        state = request.query_params.get("state", "")
-        text = request.query_params.get("q", "").strip()[:80]
-        try:
-            min_score = int(request.query_params.get("min", "") or 0)
-        except ValueError:
-            min_score = 0
+        q = request.query_params
+        f = JobsFilter(
+            view=q.get("view", "matches") if q.get("view", "matches") in VIEWS else "matches",
+            state=q.get("state", ""), text=q.get("q", "").strip()[:80],
+            company=q.get("company", "")[:120], source=q.get("source", "")[:30],
+            min_score=min(_int(q.get("min")), 100), sort=q.get("sort", "score"),
+            page=_int(q.get("page"), 1) or 1,
+        )  # fmt: skip
         with db() as s:
-            newest = (
-                select(Score.job_id.label("job_id"), func.max(Score.rowid).label("rid"))
-                .group_by(Score.job_id)
-                .subquery()
-            )
-            q = (
-                select(Job, Score.score, Score.bucket)
-                .outerjoin(newest, newest.c.job_id == Job.id)
-                .outerjoin(Score, Score.rowid == newest.c.rid)
-            )
-            if state:
-                q = q.where(Job.state == state)
-            if text:
-                like = f"%{text}%"
-                q = q.where(Job.company.ilike(like) | Job.title.ilike(like))
-            if min_score:
-                q = q.where(Score.score >= min_score)
-            q = q.order_by(Score.score.desc().nulls_last(), Job.updated_at.desc()).limit(300)
-            rows = [{"job": j, "score": sc, "bucket": bk or ""} for j, sc, bk in s.execute(q).all()]
-            states = [r[0] for r in s.execute(select(Job.state).distinct()).all()]
+            page = jobs_page(s, f)
+            search, skills = search_context(s)
+            items = [(r, why_for(r, search, skills)) for r in page.rows]
+            states = sorted({r[0] for r in s.execute(select(Job.state).distinct()).all()})
         return render(
-            request, "jobs.html", rows=rows, state=state, states=sorted(states), q=text,
-            min_score=min_score or "", **notice(request),
+            request, "jobs.html", items=items, page=page, f=f, views=VIEWS, sorts=SORTS,
+            states=states, **notice(request),
         )  # fmt: skip
 
     @app.post("/jobs/{job_id:path}/apply")
@@ -385,8 +427,9 @@ def create_app(deps: WebDeps) -> FastAPI:
             "/jobs", "Queued: tailoring your resume and filling the form. It appears under Review."
         )
 
-    @app.get("/jobs/{job_id:path}")
-    async def job_detail(request: Request, job_id: str) -> Response:
+    def job_page(
+        request: Request, job_id: str, facts: list[dict[str, Any]] | None = None, status: int = 200
+    ) -> Response:
         with db() as s:
             job = s.get(Job, job_id)
             if job is None:
@@ -403,13 +446,63 @@ def create_app(deps: WebDeps) -> FastAPI:
                 )
             )
             app_row = service.latest_application(s, job_id)
+            scored = s.execute(
+                select(Score.score, Score.bucket, Score.detail_json)
+                .where(Score.job_id == job_id)
+                .order_by(Score.rowid.desc())
+                .limit(1)
+            ).first()
+            skip = next((e.note or "" for e in events if e.to_state == "skipped"), "")
+            search, skills = search_context(s)
+            row = JobRow(
+                job=job, score=scored.score if scored else None,
+                bucket=scored.bucket if scored else "",
+                detail_json=scored.detail_json if scored else None, skip_reason=skip,
+            )  # fmt: skip
+            why = why_for(row, search, skills)
+            posting = None
+            with contextlib.suppress(ValueError):
+                posting = posting_from_job(job)
         return render(
             request,
             "job.html",
+            status=status,
             job=job,
             events=events,
             failure=app_row.failure_reason if app_row else None,
+            facts=facts,
+            facts_ok=deps.job_facts is not None,
+            why=why,
+            score=row.score,
+            bucket=row.bucket,
+            posting=posting,
+            **notice(request),
         )
+
+    @app.get("/jobs/{job_id:path}")
+    async def job_detail(request: Request, job_id: str) -> Response:
+        return job_page(request, job_id)
+
+    @app.post("/jobs/{job_id:path}/facts")
+    async def read_job_facts(request: Request, job_id: str) -> Response:
+        await form(request)
+        if deps.job_facts is None:
+            return flash_redirect(
+                f"/jobs/{quote(job_id, safe=':')}", "Reading facts is off in the config", ok=False
+            )
+        read = deps.job_facts
+        try:
+            # off the event loop: it is a network call
+            facts = await asyncio.to_thread(read, job_id)
+        except (ValueError, ExtractionError) as exc:
+            return flash_redirect(f"/jobs/{quote(job_id, safe=':')}", str(exc), ok=False)
+        except Exception:  # noqa: BLE001 - a failed call is shown, never a stack trace
+            return flash_redirect(
+                f"/jobs/{quote(job_id, safe=':')}",
+                "Could not read the posting; see the log",
+                ok=False,
+            )
+        return job_page(request, job_id, facts)
 
     # ---- review ------------------------------------------------------------------------------
     @app.get("/review/{job_id:path}")
@@ -463,7 +556,7 @@ def create_app(deps: WebDeps) -> FastAPI:
 
     @app.get("/shots/{job_id:path}/{name}")
     async def shot(job_id: str, name: str) -> Response:
-        if not SAFE_FILE.match(name):
+        if not SAFE_FILE.match(name) or job_id.strip("/").startswith("."):
             return PlainResponse("not found", 404)
         folder = deps.data_dir / "applications" / service.safe_dir(job_id)
         path = (folder / name).resolve()
@@ -527,13 +620,19 @@ def create_app(deps: WebDeps) -> FastAPI:
         if deps.ai_draft is None:
             return flash_redirect(to, "AI drafts are not available here", ok=False)
         name = data.get("field", "")
-        try:
+        draft = deps.ai_draft
+
+        def work() -> tuple[Any, str]:
             with db() as s:
-                res = deps.ai_draft(s, job_id, name, data.get("instruction", "")[:600])
+                res = draft(s, job_id, name, data.get("instruction", "")[:600])
                 s.commit()
                 app_row = service.latest_application(s, job_id)
                 fields = service.load_package(app_row).fields if app_row else []
-                label = next((f.label for f in fields if f.name == name), name)
+                return res, next((f.label for f in fields if f.name == name), name)
+
+        try:
+            # off the event loop: a model call takes seconds and must not freeze the whole app
+            res, label = await asyncio.to_thread(work)
         except service.ApplyError as exc:
             return flash_redirect(to, str(exc), ok=False)
         except Exception as exc:  # noqa: BLE001 - a model or network failure is shown, not raised
@@ -699,6 +798,36 @@ def create_app(deps: WebDeps) -> FastAPI:
             tasks.enqueue(s, "apply", job_id=job_id, payload="retry")
             s.commit()
         return flash_redirect("/manual", "Queued a retry.")
+
+    def settle(job_id: str, to: JobState, note: str, done: str) -> Response:
+        """The user's answer to "did the site accept it?" for a submit that was not confirmed."""
+        try:
+            with db() as s:
+                job = s.get(Job, job_id)
+                if job is None or job.state != JobState.SUBMITTED_UNCONFIRMED.value:
+                    return flash_redirect(
+                        "/manual", "That application is not waiting for this.", ok=False
+                    )
+                transition(s, job_id, to, "user", note=note)
+                s.commit()
+        except (IllegalTransition, ConcurrentTransition) as exc:
+            return flash_redirect("/manual", str(exc), ok=False)
+        return flash_redirect("/manual", done)
+
+    @app.post("/manual/{job_id:path}/sent")
+    async def manual_sent(request: Request, job_id: str) -> Response:
+        await form(request)
+        return settle(
+            job_id, JobState.SUBMITTED, "you confirmed the site accepted it", "Marked as sent."
+        )
+
+    @app.post("/manual/{job_id:path}/not-sent")
+    async def manual_not_sent(request: Request, job_id: str) -> Response:
+        await form(request)
+        return settle(
+            job_id, JobState.NEEDS_ATTENTION, "you said it was not sent",
+            "Marked as not sent: retry it or skip it from here.",
+        )  # fmt: skip
 
     @app.post("/manual/{job_id:path}/skip")
     async def manual_skip(request: Request, job_id: str) -> Response:

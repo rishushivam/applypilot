@@ -1,0 +1,83 @@
+{
+ "id": "744000158457129",
+ "name": "Lead Associate  - Admin",
+ "uuid": "1ba2a8eb-df80-4a57-a922-71025672b7ab",
+ "jobId": "95612676-f5eb-468b-81ee-38024c1ab486",
+ "jobAdId": "d7a78fa7-66b2-427b-b0e9-4e8138fed12a",
+ "defaultJobAd": true,
+ "refNumber": "REF112589C_2026286898",
+ "company": {
+  "name": "WNS Global Services",
+  "identifier": "WNSGlobalServices144"
+ },
+ "location": {
+  "city": "Cape Town",
+  "region": "NA",
+  "country": "za",
+  "address": "Stadium on Main 7708 Claremont",
+  "postalCode": "7735",
+  "remote": false,
+  "hybrid": false,
+  "fullLocation": "Cape Town, NA, South Africa"
+ },
+ "customField": [
+  {
+   "fieldId": "COUNTRY",
+   "fieldLabel": "Country/Region",
+   "valueId": "za",
+   "valueLabel": "South Africa"
+  },
+  {
+   "fieldId": "63fe28ee10d13f455a94ca13",
+   "fieldLabel": "Brands",
+   "valueId": "default",
+   "valueLabel": "WNS Global Services"
+  }
+ ],
+ "releasedDate": "2026-10-29T08:22:26.285Z",
+ "postingUrl": "https://jobs.smartrecruiters.com/WNSGlobalServices144/744000158457129-lead-associate-admin",
+ "applyUrl": "https://jobs.smartrecruiters.com/WNSGlobalServices144/744000158457129-lead-associate-admin?oga=true",
+ "jobAd": {
+  "sections": {
+   "companyDescription": {
+    "title": "Company Description",
+    "text": "<p>WNS, part of Capgemini, is an Agentic AI-powered leader in intelligent operations and transformation, serving more than 700 clients across 10 industries, including Banking and Financial Services, Healthcare, Insurance, Shipping and Logistics, and Travel and Hospitality. We bring together deep domain excellence - WNS’ core differentiator - with AI-powered platforms and analytics to help businesses innovate, scale, adapt and build resilience in a world defined by disruption.Our purpose is clear: to enable lasting business value by designing intelligent, human-led solutions that deliver sustainable outcomes and a differentiated impact. With three global headquarters across four continents, operations in 13 countries, 65 delivery centers and more than 66,000 employees, WNS combines scale, expertise and execution to create meaningful, measurable impact.</p>"
+   },
+   "jobDescription": {
+    "title": "Job Description",
+    "text": "<p>To ensure that the client has business continuity in a safe and healthy environment. To ensure that facilities day to day operations are completed satisfactorily by the appropriate personal. Ensure that staff is proactive. Ensure that regular audits are completed and that the concerns found are rectified. Communicate regular with manager and complete weekly and monthly reports. File all documents and have it on hand for audits.Have weekly meetings with onsite staff. Have monthly meetings with suppliers and raise concerns. Ensure that all scheduled work is completed as per scope and that all required documents are received. Oversee all onsite contractors and supervise onsite Facilities operations. Communicate regularly with superior on on-going operations raise any concerns immediately. To be the communication centre and coordinate all services with Service Providers, Vendors, Contractors, Landlords, Local Authorities &amp; Suppliers.</p>"
+   },
+   "qualifications": {
+    "title": "Qualifications",
+    "text": "<p>Essential• Matric/Grade 12 Certificate Preferred• Facilities Management background• Project Management• Computer literate. Microsoft office.6. EXPERIENCE REQUIRED• At least 5 years’ experience• Be able to work independently• Facilities back ground• Health and safety• Project Management experience• General building • Computer literate• Staff managementOWLEDGE AND SKILLS REQUIRED7. Experience Required • Basic office skills • Computer literate • Friendly personality • Team person • Strong personality essential • Customer service orientation • Pride • Hunger to exceed • Leadership skills • Motivated • Able to work under pressure8. Behavioral Traits Required • Formulate strategies and concepts • Planning• Know the industry• Does the extra mile9. Other Specific Requirements• Adapt to system changes• Adapt to structural changes• Adapt to company restructuring • Be flexible with the demands required from Facilities department and business • Be a team member• Be available on standby/contactable</p>"
+   },
+   "additionalInformation": {
+    "title": "Additional Information",
+    "text": ""
+   }
+  }
+ },
+ "active": true,
+ "visibility": "PUBLIC",
+ "industry": {
+  "id": "outsourcing_offshoring",
+  "label": "Outsourcing/Offshoring"
+ },
+ "function": {
+  "id": "administrative",
+  "label": "Administrative"
+ },
+ "experienceLevel": {
+  "id": "entry_level",
+  "label": "Entry Level"
+ },
+ "typeOfEmployment": {
+  "id": "permanent",
+  "label": "Full-time"
+ },
+ "language": {
+  "code": "en",
+  "label": "English",
+  "labelNative": "English (US)"
+ }
+}

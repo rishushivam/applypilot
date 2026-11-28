@@ -120,6 +120,9 @@ class Preferences(_Strict):
     salary_max: int | None = Field(default=None, ge=0)
     salary_currency: str | None = None
     dealbreakers: list[str] = []
+    # optional, and left out of the scorer's input unless set, so existing profiles score as before
+    tech_stack: list[str] = []
+    work_modes: list[str] = []
 
     @model_validator(mode="after")
     def _ordered(self) -> Self:

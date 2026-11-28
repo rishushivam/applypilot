@@ -1,0 +1,67 @@
+{
+ "meta": {
+  "totalCount": 3
+ },
+ "result": [
+  {
+   "id": "220",
+   "jobOpeningName": "Software Test Engineer ",
+   "departmentId": "18593",
+   "departmentLabel": "Corporate Services",
+   "employmentStatusLabel": "Full-Time",
+   "employmentType": null,
+   "location": {
+    "city": "Hyderabad",
+    "state": "TS"
+   },
+   "atsLocation": {
+    "country": null,
+    "state": null,
+    "province": null,
+    "city": null
+   },
+   "isRemote": null,
+   "locationType": "0"
+  },
+  {
+   "id": "222",
+   "jobOpeningName": "Sap Concur Integration Consultant ",
+   "departmentId": "18581",
+   "departmentLabel": "Consulting",
+   "employmentStatusLabel": "Full-Time",
+   "employmentType": null,
+   "location": {
+    "city": "Hyderabad",
+    "state": "TS"
+   },
+   "atsLocation": {
+    "country": null,
+    "state": null,
+    "province": null,
+    "city": null
+   },
+   "isRemote": null,
+   "locationType": "0"
+  },
+  {
+   "id": "227",
+   "jobOpeningName": "Project Manager - ERP Implementations",
+   "departmentId": "18581",
+   "departmentLabel": "Consulting",
+   "employmentStatusLabel": "Full-Time",
+   "employmentType": null,
+   "location": {
+    "city": "Hyderabad",
+    "state": "TS"
+   },
+   "atsLocation": {
+    "country": null,
+    "state": null,
+    "province": null,
+    "city": null
+   },
+   "isRemote": null,
+   "locationType": "0"
+  }
+ ]
+}

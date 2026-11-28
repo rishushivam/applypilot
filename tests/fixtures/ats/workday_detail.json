@@ -1,0 +1,78 @@
+{
+ "jobPostingInfo": {
+  "id": "ac092cf22d13102d0283271eded20000",
+  "title": "GPU Verification Engineer - New College Grad 2026",
+  "jobDescription": "<div><div><p>We are now looking for a GPU Verification Engineer - New College Grad 2026!</p></div><div><p></p><p><span>NVIDIA is seeking best-in-class ASIC Verification Engineers to verify the world\u2019s leading GPUs</span>. This position offers the opportunity to have real impact in a progressive, technology-focused company impacting product lines ranging from consumer graphics to self-driving cars and the growing field of artificial intelligence. We have crafted a team of outstanding people stretching around the globe, whose mission is to push the frontiers of what is possible today and define the platform for the future of computing.</p><p></p><p><b>What You&#39;ll Be Doing:</b></p><ul><li><p>As a member of the GPU verification team, you will be responsible for verifying the ASIC design, architecture and micro-architecture of NVIDIA GPUs and SoCs using sophisticated verification methodologies.</p></li><li><p>You are encouraged to understand the design and its implementation, define the verification scope, develop the test plans and coordinate tasks within the GPU verification teams.</p></li><li><p>Design and develop test generators that will verify and validate the CPU and GPU interactions, memory coherency and consistency.</p></li><li><p>Develop the verification infrastructure using state of the art verification methodologies and tools.</p></li><li><p>Collaborate with architects, designers, pre- and post-silicon verification teams to accomplish your tasks.</p></li></ul><p></",
+  "location": "US, MA, Westford",
+  "postedOn": "Posted Today",
+  "startDate": "2026-10-29",
+  "timeType": "Full time",
+  "jobReqId": "JR2022102",
+  "jobPostingId": "GPU-Verification-Engineer---New-College-Grad-2026_JR2022102",
+  "jobPostingSiteId": "NVIDIAExternalCareerSite",
+  "country": {
+   "descriptor": "United States of America",
+   "id": "bc33aa3152ec42d4995f4791a106ed09"
+  },
+  "canApply": true,
+  "posted": true,
+  "includeResumeParsing": true,
+  "jobRequisitionLocation": {
+   "descriptor": "US, MA, Westford",
+   "country": {
+    "descriptor": "United States of America",
+    "id": "bc33aa3152ec42d4995f4791a106ed09",
+    "alpha2Code": "US"
+   }
+  },
+  "externalUrl": "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite/job/US-MA-Westford/GPU-Verification-Engineer---New-College-Grad-2026_JR2022102",
+  "questionnaireId": "2f2764b3a82910064296831695150000"
+ },
+ "hiringOrganization": {
+  "name": "2100 NVIDIA USA",
+  "url": ""
+ },
+ "similarJobs": [
+  {
+   "title": "GPU Verification Engineer",
+   "externalPath": "/job/US-MA-Westford/GPU-Verification-Engineer_JR2015943",
+   "timeType": "Full time",
+   "locationsText": "US, MA, Westford",
+   "postedOn": "Posted 30+ Days Ago",
+   "startDate": "2026-08-10"
+  },
+  {
+   "title": "Senior ASIC Design Verification Infrastructure and Tools Engineer \u2013 GPU",
+   "externalPath": "/job/US-CA-Santa-Clara/Senior-ASIC-Design-Verification-Infrastructure-and-Tools-Engineer---GPU_JR2022848",
+   "timeType": "Full time",
+   "locationsText": "5 Locations",
+   "postedOn": "Posted 30+ Days Ago",
+   "startDate": "2026-08-13"
+  },
+  {
+   "title": "Senior ASIC Design Verification Engineer - LPU",
+   "externalPath": "/job/US-CA-Santa-Clara/Senior-ASIC-Design-Verification-Engineer---LPU_JR2026352",
+   "timeType": "Full time",
+   "locationsText": "6 Locations",
+   "postedOn": "Posted 30+ Days Ago",
+   "startDate": "2026-09-22"
+  },
+  {
+   "title": "Senior GPU Architect",
+   "externalPath": "/job/US-CA-Santa-Clara/Senior-GPU-Architect_JR2015492",
+   "timeType": "Full time",
+   "locationsText": "4 Locations",
+   "postedOn": "Posted 16 Days Ago",
+   "startDate": "2026-10-13"
+  },
+  {
+   "title": "Senior ASIC Verification Engineer - HSIO",
+   "externalPath": "/job/US-MA-Westford/Senior-ASIC-Verification-Engineer---HSIO_JR2023479",
+   "timeType": "Full time",
+   "locationsText": "2 Locations",
+   "postedOn": "Posted 30+ Days Ago",
+   "startDate": "2026-08-18"
+  }
+ ],
+ "userAuthenticated": false
+}

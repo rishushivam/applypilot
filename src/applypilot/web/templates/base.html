@@ -15,6 +15,7 @@
   <a class="brand" href="/">ApplyPilot</a>
   <nav>
     <a href="/" {% if path == '/' %}class="on"{% endif %}>Home</a>
+    <a href="/discovery" {% if path.startswith('/discovery') %}class="on"{% endif %}>Discovery</a>
     <a href="/jobs" {% if path.startswith('/jobs') %}class="on"{% endif %}>Jobs</a>
     <a href="/links" {% if path.startswith('/links') %}class="on"{% endif %}>Add a link</a>
     <a href="/manual" {% if path.startswith('/manual') %}class="on"{% endif %}>Needs me</a>
